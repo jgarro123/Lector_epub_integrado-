@@ -1,0 +1,553 @@
+<mxfile host="app.diagrams.net" version="24.0.0">
+  <diagram id="arquitectura" name="1. Arquitectura">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="950" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="title" value="MI lector — Arquitectura general (v0.1)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="700" height="40" as="geometry"/>
+        </mxCell>
+
+        <!-- PC -->
+        <mxCell id="pc" value="PC (Windows) — app MI lector" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="420" height="330" as="geometry"/>
+        </mxCell>
+        <mxCell id="pc_ui" value="Interfaz&#xa;Biblioteca · Lector · Ajustes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1A1A1A;" vertex="1" parent="pc">
+          <mxGeometry x="20" y="45" width="380" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="pc_epub" value="Motor EPUB&#xa;(foliate-js)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1A1A1A;" vertex="1" parent="pc">
+          <mxGeometry x="20" y="115" width="180" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="pc_auth" value="Auth&#xa;(OAuth 2.0 + PKCE)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1A1A1A;" vertex="1" parent="pc">
+          <mxGeometry x="220" y="115" width="180" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="pc_cache" value="Caché local&#xa;SQLite: libros, progreso, notas&#xa;+ EPUB descargados" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1A1A1A;" vertex="1" parent="pc">
+          <mxGeometry x="20" y="190" width="180" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="pc_sync" value="Módulo Sync&#xa;(al abrir / al cerrar / manual)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1A1A1A;" vertex="1" parent="pc">
+          <mxGeometry x="220" y="190" width="180" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="pc_stack" value="Tauri 2 (recomendado) · o Flutter" style="text;html=1;fontSize=11;fontStyle=2;align=center;verticalAlign=middle;" vertex="1" parent="pc">
+          <mxGeometry x="20" y="295" width="380" height="25" as="geometry"/>
+        </mxCell>
+
+        <!-- Android -->
+        <mxCell id="an" value="Android — app MI lector" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="450" width="420" height="330" as="geometry"/>
+        </mxCell>
+        <mxCell id="an_ui" value="Interfaz&#xa;Biblioteca · Lector · Ajustes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1A1A1A;" vertex="1" parent="an">
+          <mxGeometry x="20" y="45" width="380" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="an_epub" value="Motor EPUB&#xa;(foliate-js)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1A1A1A;" vertex="1" parent="an">
+          <mxGeometry x="20" y="115" width="180" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="an_auth" value="Auth&#xa;(OAuth 2.0 + PKCE)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1A1A1A;" vertex="1" parent="an">
+          <mxGeometry x="220" y="115" width="180" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="an_cache" value="Caché local&#xa;SQLite: libros, progreso, notas&#xa;+ EPUB descargados" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1A1A1A;" vertex="1" parent="an">
+          <mxGeometry x="20" y="190" width="180" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="an_sync" value="Módulo Sync&#xa;(al abrir / al cerrar / manual)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1A1A1A;" vertex="1" parent="an">
+          <mxGeometry x="220" y="190" width="180" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="an_stack" value="Mismo código que la versión de PC (APK instalado a mano)" style="text;html=1;fontSize=11;fontStyle=2;align=center;verticalAlign=middle;" vertex="1" parent="an">
+          <mxGeometry x="20" y="295" width="380" height="25" as="geometry"/>
+        </mxCell>
+
+        <!-- Google Cloud -->
+        <mxCell id="gc" value="Google Cloud (tu proyecto · gratis)" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="560" y="80" width="300" height="700" as="geometry"/>
+        </mxCell>
+        <mxCell id="gc_oauth" value="Google Identity&#xa;OAuth 2.0" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="gc">
+          <mxGeometry x="50" y="90" width="200" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="gc_api" value="Google Drive API v3" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="gc">
+          <mxGeometry x="50" y="330" width="200" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="gc_note" value="Pantalla de consentimiento en modo Production (evita que la sesión caduque a los 7 días).&#xa;Permisos: drive.file + drive.appdata.&#xa;Sin revisión de Google; verás el aviso de «app no verificada»." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=8;spacingRight=8;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="gc">
+          <mxGeometry x="20" y="500" width="260" height="130" as="geometry"/>
+        </mxCell>
+
+        <!-- Google Drive -->
+        <mxCell id="dr" value="Google Drive (tu cuenta · 15 GB gratis)" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="940" y="80" width="380" height="700" as="geometry"/>
+        </mxCell>
+        <mxCell id="dr_books" value="&lt;b&gt;Carpeta visible: MI lector/Libros/&lt;/b&gt;&lt;br&gt;&lt;br&gt;• libro-1.epub&lt;br&gt;• libro-2.epub&lt;br&gt;• … (subidos desde la app)" style="shape=folder;tabWidth=80;tabHeight=14;tabPosition=left;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=20;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#1A1A1A;" vertex="1" parent="dr">
+          <mxGeometry x="20" y="50" width="340" height="170" as="geometry"/>
+        </mxCell>
+        <mxCell id="dr_appdata" value="&lt;b&gt;appDataFolder (oculta, solo la ve la app)&lt;/b&gt;&lt;br&gt;&lt;br&gt;• library.json — catálogo de libros&lt;br&gt;• progress/{id}.json — posición de lectura&lt;br&gt;• annotations/{id}.json — marcadores y notas&lt;br&gt;• collections.json — colecciones&lt;br&gt;• settings.json — preferencias" style="shape=folder;tabWidth=80;tabHeight=14;tabPosition=left;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=20;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#1A1A1A;" vertex="1" parent="dr">
+          <mxGeometry x="20" y="260" width="340" height="220" as="geometry"/>
+        </mxCell>
+        <mxCell id="dr_note" value="Con drive.file la app solo ve los archivos que ella misma creó o subió: por eso los libros se añaden desde la app." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=8;spacingRight=8;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="dr">
+          <mxGeometry x="20" y="510" width="340" height="80" as="geometry"/>
+        </mxCell>
+
+        <!-- Aristas internas -->
+        <mxCell id="e_pc1" value="lee" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;fontSize=10;" edge="1" parent="1" source="pc_epub" target="pc_cache">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_pc2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=classic;endArrow=classic;" edge="1" parent="1" source="pc_sync" target="pc_cache">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_an1" value="lee" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;fontSize=10;" edge="1" parent="1" source="an_epub" target="an_cache">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_an2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=classic;endArrow=classic;" edge="1" parent="1" source="an_sync" target="an_cache">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Aristas hacia Google -->
+        <mxCell id="e1" value="login / token" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=classic;strokeColor=#82b366;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.3;" edge="1" parent="1" source="pc_auth" target="gc_oauth">
+          <mxGeometry x="0.6" relative="1" as="geometry"><Array as="points"><mxPoint x="470" y="222.5"/><mxPoint x="470" y="188"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=classic;strokeColor=#82b366;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.7;" edge="1" parent="1" source="an_auth" target="gc_oauth">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="490" y="592.5"/><mxPoint x="490" y="212"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e3" value="sube / baja" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;startArrow=classic;endArrow=classic;strokeColor=#d79b00;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.3;" edge="1" parent="1" source="pc_sync" target="gc_api">
+          <mxGeometry x="0.6" relative="1" as="geometry"><Array as="points"><mxPoint x="520" y="297.5"/><mxPoint x="520" y="431"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;startArrow=classic;endArrow=classic;strokeColor=#d79b00;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.7;" edge="1" parent="1" source="an_sync" target="gc_api">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="540" y="667.5"/><mxPoint x="540" y="459"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e5" value="EPUB" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;startArrow=classic;endArrow=classic;strokeColor=#d79b00;fontSize=10;exitX=1;exitY=0.3;entryX=0;entryY=0.5;" edge="1" parent="1" source="gc_api" target="dr_books">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" value="JSON" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;startArrow=classic;endArrow=classic;strokeColor=#d79b00;fontSize=10;exitX=1;exitY=0.7;entryX=0;entryY=0.5;" edge="1" parent="1" source="gc_api" target="dr_appdata">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Principios -->
+        <mxCell id="principios" value="&lt;b&gt;Principios&lt;/b&gt;&lt;br&gt;1) Offline-first: cada dispositivo lee y escribe primero en su caché local.&lt;br&gt;2) El Drive es almacenamiento y sincronización, NO una base de datos abierta en vivo.&lt;br&gt;3) Conflictos: gana el cambio más reciente; en el progreso de lectura, la posición más avanzada.&lt;br&gt;4) Los libros se añaden desde la app (permiso drive.file)." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;verticalAlign=top;spacingLeft=12;spacingTop=6;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="810" width="1280" height="100" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <diagram id="flujos" name="2. Flujos">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="850" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="f_title" value="MI lector — Flujos principales (v0.1)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="700" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="f_leyenda" value="Leyenda:  blanco = app · naranja = Google Drive · amarillo = caché local" style="text;html=1;fontSize=11;fontStyle=2;align=right;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="820" y="20" width="500" height="40" as="geometry"/>
+        </mxCell>
+
+        <!-- Carril A: Añadir libro -->
+        <mxCell id="la" value="1. Añadir libro" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="400" height="720" as="geometry"/>
+        </mxCell>
+        <mxCell id="a0" value="Inicio" style="ellipse;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1A1A1A;" vertex="1" parent="la">
+          <mxGeometry x="150" y="45" width="100" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="a1" value="Elegir un archivo .epub&#xa;del dispositivo" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1A1A1A;" vertex="1" parent="la">
+          <mxGeometry x="70" y="110" width="260" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="a2" value="Extraer metadatos&#xa;(título, autor, portada, idioma)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1A1A1A;" vertex="1" parent="la">
+          <mxGeometry x="70" y="190" width="260" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="a3" value="Subir el EPUB a&#xa;Drive: MI lector/Libros/" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#1A1A1A;" vertex="1" parent="la">
+          <mxGeometry x="70" y="275" width="260" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="a4" value="Añadir la entrada a library.json&#xa;(appDataFolder)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#1A1A1A;" vertex="1" parent="la">
+          <mxGeometry x="70" y="360" width="260" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="a5" value="Guardar libro y metadatos&#xa;en la caché local" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1A1A1A;" vertex="1" parent="la">
+          <mxGeometry x="70" y="445" width="260" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="a6" value="Aparece en la biblioteca&#xa;de todos tus dispositivos" style="ellipse;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1A1A1A;" vertex="1" parent="la">
+          <mxGeometry x="70" y="530" width="260" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_note" value="Sin conexión: se guarda en local y se sube en la próxima sincronización." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=8;spacingRight=8;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="la">
+          <mxGeometry x="50" y="620" width="300" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="ea1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a0" target="a1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ea2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a1" target="a2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ea3" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a2" target="a3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ea4" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a3" target="a4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ea5" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a4" target="a5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ea6" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a5" target="a6"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <!-- Carril B: Abrir y leer -->
+        <mxCell id="lb" value="2. Abrir y leer" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="480" y="80" width="400" height="720" as="geometry"/>
+        </mxCell>
+        <mxCell id="b0" value="Inicio" style="ellipse;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1A1A1A;" vertex="1" parent="lb">
+          <mxGeometry x="90" y="45" width="100" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="b1" value="Elegir un libro&#xa;en la biblioteca" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1A1A1A;" vertex="1" parent="lb">
+          <mxGeometry x="20" y="110" width="240" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="b2" value="¿EPUB en la&#xa;caché local?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1A1A1A;" vertex="1" parent="lb">
+          <mxGeometry x="40" y="185" width="200" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="b3" value="Descargar el EPUB&#xa;desde Drive" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#1A1A1A;" vertex="1" parent="lb">
+          <mxGeometry x="270" y="200" width="120" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="b4" value="Abrir con el motor EPUB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1A1A1A;" vertex="1" parent="lb">
+          <mxGeometry x="20" y="310" width="240" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="b5" value="Ir a la última posición&#xa;(progreso local o de Drive)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1A1A1A;" vertex="1" parent="lb">
+          <mxGeometry x="20" y="390" width="240" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="b6" value="Leer: guardar el progreso en local&#xa;cada pocos segundos" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1A1A1A;" vertex="1" parent="lb">
+          <mxGeometry x="20" y="475" width="240" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="b7" value="Al cerrar el libro:&#xa;lanzar la sincronización" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1A1A1A;" vertex="1" parent="lb">
+          <mxGeometry x="20" y="560" width="240" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="b8" value="Fin" style="ellipse;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1A1A1A;" vertex="1" parent="lb">
+          <mxGeometry x="90" y="645" width="100" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="eb1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b0" target="b1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eb2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b1" target="b2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eb3" value="No" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;fontSize=10;" edge="1" parent="1" source="b2" target="b3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eb4" value="Sí" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;fontSize=10;" edge="1" parent="1" source="b2" target="b4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eb5" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="b3" target="b4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eb6" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b4" target="b5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eb7" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b5" target="b6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eb8" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b6" target="b7"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eb9" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b7" target="b8"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <!-- Carril C: Sincronizar -->
+        <mxCell id="lc" value="3. Sincronizar" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="920" y="80" width="400" height="720" as="geometry"/>
+        </mxCell>
+        <mxCell id="c0" value="Disparador: abrir la app,&#xa;cerrar un libro o botón «Sincronizar»" style="ellipse;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="lc">
+          <mxGeometry x="50" y="45" width="300" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="c1" value="Bajar de Drive los JSON&#xa;modificados desde la última sincronización" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#1A1A1A;" vertex="1" parent="lc">
+          <mxGeometry x="20" y="130" width="360" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="c2" value="Comparar con los datos locales" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontColor=#1A1A1A;" vertex="1" parent="lc">
+          <mxGeometry x="20" y="210" width="360" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="c3" value="¿Conflicto?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1A1A1A;" vertex="1" parent="lc">
+          <mxGeometry x="40" y="285" width="160" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="c4" value="Resolver:&#xa;• progreso → la posición más avanzada&#xa;• resto → gana el más reciente" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=8;fontSize=11;fillColor=#ffffff;strokeColor=#666666;fontColor=#1A1A1A;" vertex="1" parent="lc">
+          <mxGeometry x="220" y="280" width="170" height="95" as="geometry"/>
+        </mxCell>
+        <mxCell id="c5" value="Subir los cambios locales a Drive" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#1A1A1A;" vertex="1" parent="lc">
+          <mxGeometry x="20" y="410" width="360" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="c6" value="Actualizar la caché local y guardar&#xa;la hora de la última sincronización" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1A1A1A;" vertex="1" parent="lc">
+          <mxGeometry x="20" y="490" width="360" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="c7" value="Fin" style="ellipse;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1A1A1A;" vertex="1" parent="lc">
+          <mxGeometry x="150" y="575" width="100" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="ec1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="c0" target="c1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ec2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="c1" target="c2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ec3" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;exitX=0.25;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c2" target="c3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ec4" value="Sí" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;fontSize=10;" edge="1" parent="1" source="c3" target="c4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ec5" value="No" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;fontSize=10;exitX=0.5;exitY=1;entryX=0.25;entryY=0;" edge="1" parent="1" source="c3" target="c5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ec6" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;exitX=0.5;exitY=1;entryX=0.83;entryY=0;" edge="1" parent="1" source="c4" target="c5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ec7" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="c5" target="c6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ec8" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="c6" target="c7"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <diagram id="modelo" name="3. Modelo de datos">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1250" pageHeight="700" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="m_title" value="MI lector — Modelo de datos (v0.1)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="700" height="40" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="libro" value="Libro" style="swimlane;rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="260" height="250" as="geometry"/>
+        </mxCell>
+        <mxCell id="libro_f" value="id (uuid)&#xa;titulo&#xa;autor&#xa;idioma&#xa;portada (miniatura)&#xa;driveFileId&#xa;hash (sha-256)&#xa;tamaño&#xa;añadidoEn&#xa;actualizadoEn&#xa;borrado (sí / no)" style="text;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=4;whiteSpace=wrap;" vertex="1" parent="libro">
+          <mxGeometry y="30" width="260" height="220" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="progreso" value="Progreso" style="swimlane;rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="400" y="80" width="260" height="170" as="geometry"/>
+        </mxCell>
+        <mxCell id="progreso_f" value="libroId&#xa;posicion (CFI)&#xa;porcentaje&#xa;capitulo&#xa;dispositivo&#xa;actualizadoEn" style="text;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=4;whiteSpace=wrap;" vertex="1" parent="progreso">
+          <mxGeometry y="30" width="260" height="140" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="anotacion" value="Anotación" style="swimlane;rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="400" y="300" width="260" height="240" as="geometry"/>
+        </mxCell>
+        <mxCell id="anotacion_f" value="id (uuid)&#xa;libroId&#xa;tipo: marcador | subrayado | nota&#xa;cfiInicio / cfiFin&#xa;textoSeleccionado&#xa;nota&#xa;color&#xa;creadoEn&#xa;actualizadoEn&#xa;borrado (sí / no)" style="text;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=4;whiteSpace=wrap;" vertex="1" parent="anotacion">
+          <mxGeometry y="30" width="260" height="210" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="coleccion" value="Colección" style="swimlane;rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="400" width="260" height="140" as="geometry"/>
+        </mxCell>
+        <mxCell id="coleccion_f" value="id (uuid)&#xa;nombre&#xa;libroIds [ ]&#xa;actualizadoEn&#xa;borrado (sí / no)" style="text;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=4;whiteSpace=wrap;" vertex="1" parent="coleccion">
+          <mxGeometry y="30" width="260" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="ajustes" value="Ajustes" style="swimlane;rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="760" y="80" width="260" height="170" as="geometry"/>
+        </mxCell>
+        <mxCell id="ajustes_f" value="tema (claro / oscuro / sepia)&#xa;fuente&#xa;tamañoLetra&#xa;interlineado&#xa;márgenes&#xa;actualizadoEn" style="text;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=4;whiteSpace=wrap;" vertex="1" parent="ajustes">
+          <mxGeometry y="30" width="260" height="140" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="donde" value="&lt;b&gt;Dónde vive cada cosa en Drive (appDataFolder)&lt;/b&gt;&lt;br&gt;• Libro → library.json&lt;br&gt;• Progreso → progress/{libroId}.json&lt;br&gt;• Anotación → annotations/{libroId}.json&lt;br&gt;• Colección → collections.json&lt;br&gt;• Ajustes → settings.json&lt;br&gt;&lt;br&gt;En local: las mismas entidades como tablas SQLite.&lt;br&gt;«borrado» es un borrado lógico, para que borrar también se sincronice.&lt;br&gt;CFI: la forma estándar de EPUB de señalar una posición exacta del texto." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;spacingRight=10;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="760" y="300" width="440" height="240" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="r1" value="1 : 1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=ERmandOne;startArrow=ERmandOne;fontSize=11;exitX=1;exitY=0.25;entryX=0;entryY=0.5;" edge="1" parent="1" source="libro" target="progreso"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="r2" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=ERmany;startArrow=ERmandOne;fontSize=11;exitX=1;exitY=0.75;entryX=0;entryY=0.3;" edge="1" parent="1" source="libro" target="anotacion"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="r3" value="N : N" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=ERmany;startArrow=ERmany;fontSize=11;" edge="1" parent="1" source="coleccion" target="libro"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="arquitectura-v02" name="4. Arquitectura v0.2">
+    <mxGraphModel dx="1400" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1360" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="v2_title" value="MI lector — Arquitectura v0.2 (notas + Claude)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="700" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_leyenda" value="Borde rojo discontinuo = novedad respecto a la v0.1" style="text;html=1;fontSize=11;fontStyle=2;align=right;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="860" y="20" width="460" height="40" as="geometry"/>
+        </mxCell>
+
+        <!-- App -->
+        <mxCell id="v2_app" value="App MI lector — PC (Windows) y Android · mismo código" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="460" height="520" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_lector" value="Lector EPUB&#xa;(foliate-js)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1A1A1A;" vertex="1" parent="v2_app">
+          <mxGeometry x="20" y="45" width="200" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_notas" value="Herramientas de notas&#xa;subrayado · margen · capítulo · cuaderno&#xa;paleta del libro (~5 colores) · hilos" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;dashed=1;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="v2_app">
+          <mxGeometry x="240" y="45" width="200" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_vis" value="Sección de notas&#xa;filtros: libro · autor · etiqueta" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;dashed=1;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="v2_app">
+          <mxGeometry x="20" y="125" width="200" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_consultar" value="① Consultar a Claude&#xa;selección + pregunta libre" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;dashed=1;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="v2_app">
+          <mxGeometry x="240" y="135" width="200" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_avisos" value="⑤ Avisos&#xa;nueva nota de Claude" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;dashed=1;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="v2_app">
+          <mxGeometry x="20" y="205" width="200" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_auth" value="Auth&#xa;(OAuth 2.0 + PKCE)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1A1A1A;" vertex="1" parent="v2_app">
+          <mxGeometry x="240" y="215" width="200" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_cache" value="Copia local (SQLite)&#xa;libros · progreso · notas · consultas&#xa;+ EPUB descargados" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="v2_app">
+          <mxGeometry x="20" y="285" width="200" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_sync" value="Módulo Sync&#xa;escribe solo su archivo de notas,&#xa;lee todos y combina por id" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;dashed=1;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="v2_app">
+          <mxGeometry x="240" y="295" width="200" height="75" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_upd" value="Actualizador&#xa;Windows: actualizador de Tauri&#xa;Android: aviso + instalador" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;dashed=1;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="v2_app">
+          <mxGeometry x="240" y="400" width="200" height="75" as="geometry"/>
+        </mxCell>
+
+        <!-- Google Cloud -->
+        <mxCell id="v2_gc" value="Google Cloud (un solo proyecto · gratis)" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="580" y="80" width="300" height="330" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_oauth" value="Google Identity&#xa;OAuth 2.0" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="v2_gc">
+          <mxGeometry x="50" y="50" width="200" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_gctxt" value="El mismo proyecto sirve a la app y al MCP:&#xa;así los dos pueden leer appDataFolder." style="text;html=1;fontSize=11;fontStyle=2;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="v2_gc">
+          <mxGeometry x="10" y="115" width="280" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_api" value="Google Drive API v3" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="v2_gc">
+          <mxGeometry x="50" y="170" width="200" height="70" as="geometry"/>
+        </mxCell>
+
+        <!-- Claude -->
+        <mxCell id="v2_cl" value="Claude como asistente de lectura" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#b85450;dashed=1;strokeWidth=2;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="960" y="80" width="360" height="520" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_claude" value="Claude (escritorio · móvil)&#xa;② tú: «revisa mi consulta»" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="v2_cl">
+          <mxGeometry x="30" y="45" width="300" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_mcp" value="&lt;b&gt;Servidor MCP «MI lector»&lt;/b&gt;&lt;br&gt;&lt;i&gt;actúa como un dispositivo más&lt;/i&gt;&lt;br&gt;&lt;br&gt;estado_lectura · consultas_pendientes&lt;br&gt;leer_pasaje · buscar_en_libro&lt;br&gt;listar_notas · listar_etiquetas&lt;br&gt;crear_nota · editar_nota (solo de Claude)&lt;br&gt;obtener_grafo · tramo_nuevo · actualizar_grafo (v2)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="v2_cl">
+          <mxGeometry x="30" y="135" width="300" height="190" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_filtros" value="&lt;b&gt;Filtros del servidor&lt;/b&gt;&lt;br&gt;• sin spoilers: corta en la posición máxima leída&lt;br&gt;• contexto mínimo: un pasaje por llamada&lt;br&gt;• nunca modifica ni borra notas del usuario" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;spacingLeft=10;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="v2_cl">
+          <mxGeometry x="30" y="345" width="300" height="85" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_fases" value="Fase 1: MCP local en el PC (Claude escritorio).&#xa;Fase 2: MCP remoto, p. ej. Cloudflare Workers (gratis) → también desde Claude móvil." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=8;spacingRight=8;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="v2_cl">
+          <mxGeometry x="30" y="445" width="300" height="65" as="geometry"/>
+        </mxCell>
+
+        <!-- Google Drive -->
+        <mxCell id="v2_dr" value="Google Drive (tu cuenta · 15 GB gratis)" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="580" y="640" width="740" height="320" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_books" value="&lt;b&gt;Carpeta visible:&lt;br&gt;MI lector/Libros/&lt;/b&gt;&lt;br&gt;&lt;br&gt;• *.epub&lt;br&gt;(subidos desde la app)" style="shape=folder;tabWidth=80;tabHeight=14;tabPosition=left;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=20;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#1A1A1A;" vertex="1" parent="v2_dr">
+          <mxGeometry x="20" y="45" width="220" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_appdata" value="&lt;b&gt;appDataFolder (oculta)&lt;/b&gt;&lt;br&gt;• library.json — catálogo&lt;br&gt;• palettes/{libro}.json — paleta del libro&lt;br&gt;• progress/{libro}.json — posición máxima&lt;br&gt;• annotations/{libro}/&lt;br&gt;&#160;&#160;&#160;&#160;– pc.json&lt;br&gt;&#160;&#160;&#160;&#160;– android.json&lt;br&gt;&#160;&#160;&#160;&#160;– claude.json ← escrito por el MCP (④)&lt;br&gt;• graph/{libro}/ — grafo, uno por dispositivo (v2)&lt;br&gt;• settings.json" style="shape=folder;tabWidth=80;tabHeight=14;tabPosition=left;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=20;fillColor=#ffffff;strokeColor=#b85450;dashed=1;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="v2_dr">
+          <mxGeometry x="260" y="45" width="300" height="260" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_drnote" value="Cada dispositivo —y Claude— escribe solo su archivo de notas. Todos leen todos y combinan nota a nota: ninguna nota se pierde." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=8;spacingRight=8;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="v2_dr">
+          <mxGeometry x="580" y="45" width="145" height="200" as="geometry"/>
+        </mxCell>
+
+        <!-- Despliegue y notas inferiores -->
+        <mxCell id="v2_gh" value="GitHub Releases&#xa;versiones firmadas&#xa;(APK + instalador de Windows)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;dashed=1;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="640" width="240" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_firma" value="• Guardar a salvo la clave de firma del APK.&#xa;• Datos con schemaVersion: una versión vieja no borra los campos que no entiende." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=8;spacingRight=8;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="740" width="240" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_flujo" value="&lt;b&gt;Flujo de una consulta&lt;/b&gt;&lt;br&gt;① Seleccionas un texto → «Consultar a Claude»; la consulta sube al Drive.&lt;br&gt;② En Claude dices «revisa mi consulta».&lt;br&gt;③ El MCP lee la consulta y el pasaje (solo hasta lo leído).&lt;br&gt;④ Claude crea la nota en claude.json.&lt;br&gt;⑤ La app la sincroniza y te avisa.&lt;br&gt;&lt;br&gt;&lt;b&gt;Reglas&lt;/b&gt;&lt;br&gt;• La app es simple; Claude organiza con etiquetas libres.&lt;br&gt;• Claude nunca modifica ni borra tus notas." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;spacingRight=8;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="300" y="700" width="260" height="260" as="geometry"/>
+        </mxCell>
+
+        <!-- Aristas -->
+        <mxCell id="v2_e_cache" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=classic;endArrow=classic;" edge="1" parent="1" source="v2_sync" target="v2_cache">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_e_auth" value="login" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=classic;strokeColor=#82b366;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v2_auth" target="v2_oauth">
+          <mxGeometry x="0.6" relative="1" as="geometry"><Array as="points"><mxPoint x="530" y="322.5"/><mxPoint x="530" y="160"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="v2_e_sync" value="① ⑤" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;startArrow=classic;endArrow=classic;strokeColor=#d79b00;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.7;" edge="1" parent="1" source="v2_sync" target="v2_api">
+          <mxGeometry x="0.6" relative="1" as="geometry"><Array as="points"><mxPoint x="560" y="412.5"/><mxPoint x="560" y="299"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="v2_e_cl" value="llama herramientas" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;strokeColor=#9673a6;fontSize=10;" edge="1" parent="1" source="v2_claude" target="v2_mcp">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_e_mcpauth" value="login" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=classic;strokeColor=#82b366;fontSize=10;exitX=0;exitY=0.15;entryX=1;entryY=0.5;" edge="1" parent="1" source="v2_mcp" target="v2_oauth">
+          <mxGeometry x="0.6" relative="1" as="geometry"><Array as="points"><mxPoint x="910" y="243.5"/><mxPoint x="910" y="160"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="v2_e_mcpapi" value="③ ④" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;startArrow=classic;endArrow=classic;strokeColor=#d79b00;fontSize=10;exitX=0;exitY=0.4;entryX=1;entryY=0.586;" edge="1" parent="1" source="v2_mcp" target="v2_api">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_e_books" value="EPUB" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;startArrow=classic;endArrow=classic;strokeColor=#d79b00;fontSize=10;exitX=0.3;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="v2_api" target="v2_books">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_e_appdata" value="JSON" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;startArrow=classic;endArrow=classic;strokeColor=#d79b00;fontSize=10;exitX=0.7;exitY=1;entryX=0.3;entryY=0;" edge="1" parent="1" source="v2_api" target="v2_appdata">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v2_e_gh" value="nuevas versiones" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=classic;strokeColor=#b85450;fontSize=10;exitX=1;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="v2_gh" target="v2_upd">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="grafo" name="5. Grafo de personajes">
+    <mxGraphModel dx="1400" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1360" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="g_title" value="MI lector — Grafo de personajes (v0.1)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="700" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="g_sub" value="Para ti: quién es quién · Para Claude: la memoria compacta del libro, sin spoilers" style="text;html=1;fontSize=11;fontStyle=2;align=right;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="760" y="20" width="560" height="40" as="geometry"/>
+        </mxCell>
+
+        <!-- Carril A: flujo -->
+        <mxCell id="g_flow" value="Actualizar el grafo (manual)" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="400" height="600" as="geometry"/>
+        </mxCell>
+        <mxCell id="g1" value="① Tú lo pides&#xa;botón «Actualizar grafo» o en Claude: «actualiza el grafo»" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_flow">
+          <mxGeometry x="30" y="45" width="340" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="g2" value="② El servidor MCP prepara el tramo nuevo&#xa;sin IA y con presupuesto fijo (ver embudo →)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_flow">
+          <mxGeometry x="30" y="135" width="340" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="g3" value="③ Claude lee el grafo actual + los candidatos&#xa;y aplica cambios dentro de los límites" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_flow">
+          <mxGeometry x="30" y="225" width="340" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="g4" value="④ La app muestra el resumen&#xa;«Claude añadió 3 personajes y 2 relaciones»&#xa;[ Deshacer ]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_flow">
+          <mxGeometry x="30" y="315" width="340" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="g5" value="⑤ Tú editas lo que quieras&#xa;Claude nunca toca lo que creaste tú" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_flow">
+          <mxGeometry x="30" y="410" width="340" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="g_fnote" value="Se guarda «grafo actualizado hasta la posición X»: la próxima vez solo se procesa lo nuevo." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=8;spacingRight=8;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_flow">
+          <mxGeometry x="30" y="500" width="340" height="70" as="geometry"/>
+        </mxCell>
+
+        <!-- Carril B: embudo -->
+        <mxCell id="g_emb" value="② Embudo del servidor: contexto controlado" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="480" y="80" width="400" height="600" as="geometry"/>
+        </mxCell>
+        <mxCell id="f1" value="Tramo nuevo&#xa;desde la última actualización hasta tu posición máxima" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_emb">
+          <mxGeometry x="20" y="45" width="360" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="f2" value="Nombres propios&#xa;(mayúscula a mitad de frase)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_emb">
+          <mxGeometry x="40" y="125" width="320" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="f3" value="Filtro: ≥ 2 menciones&#xa;o ya está en el grafo (nombre o alias)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_emb">
+          <mxGeometry x="60" y="200" width="280" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="f4" value="Máximo 15 nombres, por frecuencia" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_emb">
+          <mxGeometry x="80" y="280" width="240" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="f5" value="2–3 frases por nombre&#xa;(≤ 200 caracteres cada una)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_emb">
+          <mxGeometry x="100" y="350" width="200" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="f6" value="Lo que lee Claude: unos pocos KB,&#xa;sin importar lo largo del capítulo" style="ellipse;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_emb">
+          <mxGeometry x="70" y="430" width="260" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="f_note" value="El texto completo nunca llega a Claude en una actualización." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=8;spacingRight=8;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_emb">
+          <mxGeometry x="20" y="520" width="360" height="55" as="geometry"/>
+        </mxCell>
+
+        <!-- Carril C: reglas -->
+        <mxCell id="g_reg" value="Reglas de curación" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="920" y="80" width="400" height="600" as="geometry"/>
+        </mxCell>
+        <mxCell id="r_text" value="&lt;b&gt;Curado, simple y elemental&lt;/b&gt;&lt;br&gt;1. Solo personajes y grupos (sin lugares).&lt;br&gt;2. Solo lo relevante: ¿importará dentro de 50 páginas?&lt;br&gt;3. Solo hechos explícitos de lo ya leído.&lt;br&gt;4. Se reescribe, no se acumula: sin historial.&lt;br&gt;5. Un personaje = un nodo, con sus alias.&lt;br&gt;&lt;br&gt;&lt;b&gt;Límites iniciales (a afinar)&lt;/b&gt;&lt;br&gt;• descripción ≤ 120 caracteres&lt;br&gt;• relación ≤ 40 caracteres&lt;br&gt;• por actualización: ≤ 5 nodos nuevos y ≤ 10 cambios&lt;br&gt;• ~40 nodos: al superarlo, Claude fusiona o retira antes de añadir&lt;br&gt;• el servidor rechaza lo que exceda los límites" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;spacingRight=8;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_reg">
+          <mxGeometry x="20" y="45" width="360" height="290" as="geometry"/>
+        </mxCell>
+        <mxCell id="r_model" value="&lt;b&gt;Modelo mínimo&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Nodo:&lt;/b&gt; tipo (persona | grupo) · nombre · alias · descripción · desde · autor&lt;br&gt;&lt;br&gt;&lt;b&gt;Relación:&lt;/b&gt; de → a · tipo (texto libre) · desde · autor&lt;br&gt;&lt;br&gt;&lt;b&gt;Estado:&lt;/b&gt; actualizado hasta la posición X · última actualización (para Deshacer)&lt;br&gt;&lt;br&gt;&lt;b&gt;Archivos:&lt;/b&gt; graph/{libro}/{dispositivo}.json" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;spacingRight=8;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_reg">
+          <mxGeometry x="20" y="355" width="360" height="220" as="geometry"/>
+        </mxCell>
+
+        <!-- Ejemplo -->
+        <mxCell id="g_ej" value="Ejemplo: lo que ves en la app y lo que lee Claude" style="swimlane;rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;startSize=30;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="720" width="1280" height="240" as="geometry"/>
+        </mxCell>
+        <mxCell id="n_pedro" value="Pedro · persona&#xa;capitán del Esperanza&#xa;desde cap. 1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#9673a6;dashed=1;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_ej">
+          <mxGeometry x="40" y="85" width="190" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="n_ana" value="Ana · persona&#xa;hermana de Pedro&#xa;desde cap. 2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_ej">
+          <mxGeometry x="360" y="40" width="190" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="n_trip" value="La tripulación · grupo&#xa;marineros del Esperanza&#xa;desde cap. 1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#9673a6;dashed=1;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_ej">
+          <mxGeometry x="360" y="130" width="190" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="n_leyenda" value="Borde punteado morado = creado por Claude · borde continuo = creado por ti" style="text;html=1;fontSize=11;fontStyle=2;align=left;verticalAlign=middle;" vertex="1" parent="g_ej">
+          <mxGeometry x="20" y="205" width="560" height="25" as="geometry"/>
+        </mxCell>
+        <mxCell id="n_txt" value="obtener_grafo → lo que lee Claude&#xa;&#xa;Pedro (persona; alias: el capitán) — capitán del Esperanza · cap. 1&#xa;Ana (persona) — hermana de Pedro · cap. 2&#xa;La tripulación (grupo) — marineros del Esperanza · cap. 1&#xa;Ana → Pedro: hermana · cap. 2&#xa;Pedro → La tripulación: capitán de · cap. 1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;align=left;verticalAlign=top;spacingLeft=12;spacingTop=10;fontFamily=Courier New;fontSize=11;fontColor=#1A1A1A;" vertex="1" parent="g_ej">
+          <mxGeometry x="620" y="40" width="630" height="180" as="geometry"/>
+        </mxCell>
+
+        <!-- Aristas -->
+        <mxCell id="ge1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="g1" target="g2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ge2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="g2" target="g3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ge3" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="g3" target="g4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ge4" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="g4" target="g5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ge_det" value="detalle" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;dashed=1;strokeColor=#9673a6;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="g2" target="f1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="fe1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;strokeColor=#9673a6;" edge="1" parent="1" source="f1" target="f2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="fe2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;strokeColor=#9673a6;" edge="1" parent="1" source="f2" target="f3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="fe3" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;strokeColor=#9673a6;" edge="1" parent="1" source="f3" target="f4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="fe4" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;strokeColor=#9673a6;" edge="1" parent="1" source="f4" target="f5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="fe5" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;strokeColor=#9673a6;" edge="1" parent="1" source="f5" target="f6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ne1" value="hermana · cap. 2" style="html=1;endArrow=classic;fontSize=10;exitX=0;exitY=0.5;entryX=1;entryY=0.3;" edge="1" parent="1" source="n_ana" target="n_pedro"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ne2" value="capitán de · cap. 1" style="html=1;endArrow=classic;fontSize=10;exitX=1;exitY=0.7;entryX=0;entryY=0.5;" edge="1" parent="1" source="n_pedro" target="n_trip"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

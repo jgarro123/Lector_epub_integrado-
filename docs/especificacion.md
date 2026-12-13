@@ -1,0 +1,267 @@
+# MI lector — Especificación inicial
+
+> Versión 0.1 · 2026-12-13 · Documento vivo: lo marcado como **[en discusión]** todavía no está decidido.
+
+## 0. Visión
+
+MI lector es un lector de EPUB personal, para Android y PC (Windows). **El lector es el medio; el producto es el sistema de notas**: un conjunto de herramientas de anotación superior, compartido entre todos los dispositivos sin perder nunca nada.
+
+El segundo pilar es **Claude como asistente de lectura**, a través de un servidor MCP: Claude genera notas a partir de consultas (una palabra, un concepto, un hecho histórico), sin spoilers y gastando poco contexto. Más adelante, también construye grafos de personajes.
+
+La conversación con Claude ocurre en Claude (escritorio o móvil), no dentro de la app. La app y Claude se comunican a través de los datos compartidos en el Drive.
+
+## 1. Principios
+
+1. **Ninguna nota se pierde.** La sincronización combina nota a nota; nunca sobrescribe un archivo entero con otro.
+2. **Offline-first.** Todo funciona sin conexión y se sincroniza después.
+3. **Google Drive es la copia maestra.** La copia local de cada dispositivo se puede reconstruir desde el Drive.
+4. **Sin spoilers.** Claude nunca ve ni revela texto posterior a lo que el usuario ya leyó.
+5. **Contexto mínimo.** Las herramientas de Claude devuelven fragmentos pequeños, no capítulos enteros.
+6. **Todo gratis** en uso personal.
+
+## 2. Sistema de notas
+
+### 2.1 Alcance base (ideas del usuario)
+
+- **Paleta amplia de colores**, con un selector completo.
+- **Paleta del libro:** unos 5 colores guardados por libro, para tenerlos a mano. Se pueden usar más colores cuando se quiera.
+- **Subrayar** un fragmento y, al **tocar el subrayado**, ver su nota.
+- **Notas compartidas** entre todos los dispositivos (§5).
+
+**Criterio rector (decidido el 2026-12-13):** la app se mantiene simple y flexible, sin moldes. La inteligencia para organizar (agrupar, etiquetar, relacionar) la pone Claude al escribir sus notas, no la app con reglas fijas. El usuario lee de todo (novela, ensayo, historia…), así que las herramientas no se diseñan para un solo género.
+
+### 2.2 Decidido para v1
+
+- **Notas a varias escalas:** subrayado, subrayado con nota, nota al margen (en un punto, sin subrayar), nota de capítulo y **cuaderno del libro** (reflexiones generales).
+- **Longitud libre:** nota breve (se muestra como globo al tocar) o larga (ficha en Markdown).
+- **Etiquetas libres**, sin catálogo fijo. Claude las pone con criterio al crear sus notas (ver §3.4); el usuario puede añadir las suyas si quiere.
+- **Enlaces sencillos entre notas**, también entre libros: una nota puede apuntar a otra.
+- **Sección de visualización de notas:** todas las notas de un libro, o de toda la biblioteca, con filtros simples: libro, autor (yo / Claude) y etiqueta.
+- **Notas de Claude** distinguibles a simple vista (§3.4).
+- Todo vive en la app; exportar se verá más adelante.
+
+### 2.3 Descartado por ahora
+
+| Idea | Motivo |
+|---|---|
+| Significado fijo por color y plantillas de paleta | Complejidad que no se quiere en la app; el color es libre |
+| Glosario automático y tarjetas de repaso | Las consultas a Claude son impredecibles; en su lugar, Claude agrupa con etiquetas |
+| Vincular notas a personajes y lugares (entidades) | Complejidad innecesaria |
+| Exportar a Markdown / Obsidian | Más adelante |
+
+### 2.4 Pendiente de discutir
+
+- Estilos de marca (fondo, línea inferior, ondulado).
+- Búsqueda de texto dentro de las notas.
+- Mapa de notas sobre la barra de progreso.
+- Historial de versiones de cada nota.
+
+### 2.5 Modelo de datos de una nota (borrador)
+
+```text
+Nota
+  id               uuid
+  libroId
+  autor            yo | claude
+  dispositivo      dónde se creó
+  tipo             subrayado | nota_margen | nota_capitulo | nota_libro | consulta
+  ancla            (vacía en nota_libro)
+    cfi            posición exacta EPUB
+    cita           texto subrayado
+    prefijo/sufijo unas palabras antes y después, para volver a encontrar el texto
+                   si la posición falla (enfoque W3C Web Annotation)
+  estilo
+    color          hex (libre; las notas de Claude no usan color, ver §3.4)
+  contenido        Markdown
+  longitud         breve | larga
+  etiquetas        [ ]  texto libre
+  enlaces          [notaId]  (pueden ser de otro libro)
+  respondeA        notaId (opcional): convierte notas sueltas en un hilo
+  consulta         solo en tipo consulta:
+    pregunta       texto libre (puede ir vacío)
+    estado         pendiente | respondida
+  creadoEn / actualizadoEn
+  version          contador que sube con cada edición
+  borrado          sí / no (borrado lógico, para que el borrado se sincronice)
+
+Paleta del libro
+  libroId
+  colores          [hex]  (unos 5 guardados; se puede usar cualquier otro color)
+```
+
+## 3. Claude como asistente de lectura (MCP)
+
+### 3.1 Qué hace
+
+El caso esencial: **una consulta en el momento** que termina en una nota.
+- Explicar una palabra o un concepto.
+- Detallar un hecho histórico o una referencia cultural.
+- Responder una duda sobre lo leído.
+
+El resultado es una **nota breve o larga**, según la situación, anclada al pasaje y marcada como escrita por Claude. Claude es un *generador de notas*.
+
+### 3.2 Flujo de una consulta
+
+1. En la app, el usuario selecciona un texto → **"Consultar a Claude"**. Puede escribir una pregunta o dejarla vacía.
+2. La app guarda una **consulta pendiente** (una nota de tipo `consulta`) y se sincroniza al Drive.
+3. En Claude, el usuario dice algo como "revisa mi consulta". Claude lee las consultas pendientes, que ya traen la selección y su contexto: no hace falta copiar ni pegar nada.
+4. Claude responde en el chat y crea la nota anclada al pasaje.
+5. La nota aparece en la app, en todos los dispositivos.
+
+### 3.3 Reglas
+
+- **Sin spoilers:** el servidor MCP corta todo texto en la **posición máxima alcanzada** (no en la actual: si el usuario vuelve atrás, sigue habiendo leído lo posterior). Además, las instrucciones de las herramientas prohíben a Claude revelar trama futura que conozca por su cuenta, por ejemplo de libros famosos.
+- **Poco contexto:** cada llamada devuelve como máximo un pasaje (la selección + su párrafo, con un límite de caracteres). Las notas se listan en formato compacto.
+- **Autoría visible:** toda nota de Claude lleva `autor = claude` y se distingue en la app.
+
+### 3.4 Cómo interactuamos: el contrato (decidido el 2026-12-13)
+
+**Idea central:** la app es el lugar de las notas, Claude es el lugar de la conversación, y **la nota es lo que queda**.
+
+**Desde la app (usuario → Claude)**
+1. **Un solo gesto:** seleccionar → "Consultar a Claude", con una pregunta en texto libre opcional. Sin menús de tipos de consulta: Claude interpreta qué hace falta (definición, contexto histórico, explicación…).
+2. **Responder a una nota de Claude** ("profundiza", "no entendí", "¿y esto qué tiene que ver con…?") crea una nueva consulta enlazada con `respondeA`. Así cada pasaje puede tener un **hilo** de notas.
+3. Un **aviso** en la app cuando llegan notas nuevas de Claude con la sincronización.
+
+**Desde Claude (Claude → app)**
+4. También se puede empezar en Claude sin pasar por la app ("¿qué significa X en lo que estoy leyendo?"). Claude usa `estado_lectura` y `buscar_en_libro` para ubicarse.
+5. **Notas autocontenidas:** la nota se entiende sola, sin el chat. Nada de "como te dije antes".
+6. **Longitud según la consulta:** una palabra → nota breve; un contexto histórico → nota larga. Si el usuario pide una longitud, manda la del usuario.
+7. **Etiquetas con criterio, sin molde:** antes de etiquetar, Claude consulta las etiquetas que ya existen (`listar_etiquetas`) y reutiliza las que encajen; solo crea una nueva si ninguna sirve. Pone 1 o 2 por nota (por ejemplo `vocabulario`, `contexto histórico`, `referencia`). Las agrupaciones emergen del uso, no de un catálogo fijo.
+8. **Enlaces cuando aporten:** si Claude nota una conexión clara con otra nota (también de otro libro), la enlaza y lo dice en la nota.
+
+**Reglas de confianza**
+9. **Claude nunca modifica ni borra notas del usuario.** Solo crea las suyas y puede editar las suyas. Para comentar una nota del usuario, crea una respuesta (`respondeA`).
+10. **Las notas de Claude se distinguen a simple vista:** un estilo propio (por ejemplo, un borde punteado y un pequeño icono), sin gastar colores de la paleta del usuario.
+11. El usuario puede editar o borrar cualquier nota de Claude, y "quedársela": al editarla pasa a ser suya.
+
+### 3.5 Herramientas (borrador, pocas y simples)
+
+| Herramienta | Qué hace |
+|---|---|
+| `estado_lectura` | Libro actual, capítulo, posición y consultas pendientes |
+| `consultas_pendientes` | Lista las consultas con su selección, su contexto y el hilo si lo hay |
+| `leer_pasaje` | Texto alrededor de un ancla, con límite de tamaño y nunca más allá de lo leído |
+| `buscar_en_libro` | Busca un término en lo ya leído y devuelve fragmentos cortos |
+| `listar_notas` | Notas de un libro o de la biblioteca, con filtros (etiqueta, autor), en formato compacto |
+| `listar_etiquetas` | Etiquetas existentes y cuántas notas tiene cada una |
+| `crear_nota` | Crea una nota de Claude anclada a un pasaje (o como respuesta a otra); si responde a una consulta, la marca como respondida |
+| `editar_nota` | Edita una nota **de Claude** (nunca una del usuario) |
+| `obtener_grafo` | El grafo del libro en formato texto compacto (v2) |
+| `tramo_nuevo` | Nombres candidatos del tramo no procesado, con 2 o 3 frases cada uno (v2, §4.3) |
+| `actualizar_grafo` | Aplica los cambios de Claude dentro de los límites; el servidor rechaza lo que los exceda (v2) |
+
+### 3.6 Dónde corre el servidor MCP [en discusión]
+
+- **Opción A — local en el PC:** fácil y gratis, pero solo sirve desde Claude en el PC.
+- **Opción B — remoto** (por ejemplo, Cloudflare Workers, con plan gratuito): se añade como conector personalizado y funciona también desde Claude en el móvil.
+- En ambos casos usa **el mismo proyecto de Google Cloud** que la app, porque solo así puede leer la carpeta oculta `appDataFolder`.
+- Propuesta: empezar con A y pasar a B cuando el flujo esté probado.
+
+## 4. Grafo de personajes (v2) — decidido el 2026-12-13
+
+### 4.1 Para qué sirve
+
+1. **Para el usuario:** ver quién es quién y cómo se relacionan.
+2. **Para Claude:** es la **memoria compacta del libro**. Antes de responder una consulta, Claude lee el grafo (unos cientos de palabras) en vez de buscar en el texto. Como solo contiene lo ya leído, es **sin spoilers por construcción**.
+
+El grafo es independiente de las notas: no se vinculan notas a personajes (§2.3).
+
+### 4.2 Principio rector: curado, simple y elemental
+
+El grafo **no debe crecer sin control**. Cada dato que entra tiene que ganarse su sitio.
+
+1. **Solo personajes y grupos.** Sin lugares.
+2. **Solo lo relevante.** Criterio: "¿le importará al lector recordarlo dentro de 50 páginas?". Las apariciones de paso no entran.
+3. **Solo hechos explícitos** del texto leído. Nada de suposiciones ni de conocimiento externo sobre el libro.
+4. **Se reescribe, no se acumula.** Si una relación o una descripción cambia, se reemplaza. No se guarda historial.
+5. **Un personaje = un nodo**, con sus alias (apodos, apellidos, diminutivos), para evitar duplicados.
+6. **Límites.** Son valores iniciales, para ir afinando:
+   - descripción de un nodo: ≤ 120 caracteres (una línea);
+   - tipo de relación: ≤ 40 caracteres;
+   - por actualización: ≤ 5 nodos nuevos y ≤ 10 cambios en total;
+   - tamaño orientativo: 40 nodos. Al superarlo, Claude primero fusiona o retira sus nodos menos relevantes, y solo después añade.
+
+### 4.3 Cómo se actualiza (manual)
+
+Reutiliza el mecanismo de las consultas (§3.2):
+
+1. **El usuario lo pide:** botón "Actualizar grafo" en la app, o en Claude "actualiza el grafo".
+2. **El servidor MCP prepara el tramo nuevo**, sin IA y con presupuesto fijo:
+   - texto desde la última actualización hasta la posición máxima leída;
+   - nombres propios (palabras con mayúscula a mitad de frase);
+   - solo los que tienen ≥ 2 menciones o ya están en el grafo (por nombre o alias);
+   - como máximo 15 nombres, por frecuencia;
+   - 2 o 3 frases por nombre, de ≤ 200 caracteres cada una.
+
+   **El texto completo nunca llega a Claude** en una actualización. El tamaño de lo que lee no depende de lo largo del capítulo.
+3. **Claude** lee el grafo actual y los candidatos, y aplica los cambios dentro de los límites de §4.2.
+4. **La app muestra un resumen** ("Claude añadió 3 personajes y 2 relaciones") con **Deshacer**, que revierte la actualización completa.
+5. **El usuario edita libremente.** Claude nunca modifica ni borra nodos o relaciones creados por el usuario: solo añade, o edita los suyos.
+
+Se guarda "grafo actualizado hasta la posición X", para que la siguiente vez solo se procese lo nuevo.
+
+### 4.4 Modelo de datos
+
+```text
+Nodo
+  id, libroId
+  tipo             persona | grupo
+  nombre
+  alias            [ ]
+  descripcion      ≤ 120 caracteres
+  desde            posición del libro donde aparece
+  autor            yo | claude
+  actualizacionId  para Deshacer (solo nodos de Claude)
+  actualizadoEn, version, borrado
+
+Relacion
+  id, libroId
+  de, a            nodoId
+  tipo             texto libre ≤ 40 caracteres ("hermana", "le debe dinero")
+  desde
+  autor, actualizacionId, actualizadoEn, version, borrado
+
+EstadoGrafo
+  libroId
+  actualizadoHasta posición
+  ultimaActualizacion  { id, fecha, resumen }
+```
+
+Archivos: `graph/{libroId}/{dispositivoId}.json`, con la misma regla de §5 (cada uno escribe el suyo; Claude escribe `claude.json`).
+
+### 4.5 En la app
+
+- **Móvil:** ver el grafo (zoom con los dedos, tocar un nodo para ver su ficha y sus relaciones) y editar mediante formularios.
+- **PC:** además, mover nodos. La edición visual "tipo draw.io" queda para más adelante.
+- Los nodos y relaciones de Claude se distinguen igual que sus notas (borde punteado).
+- Tecnología candidata: Cytoscape.js (disposición automática y gestos táctiles).
+
+## 5. Sincronización (resumen)
+
+- Los EPUB van en `MI lector/Libros/`; los datos van como JSON en `appDataFolder`.
+- **Cada dispositivo escribe solo en su propio archivo** (`annotations/{libroId}/{dispositivoId}.json`). Todos leen todos y combinan por `id` de nota; si una nota se editó en dos sitios, gana la `version` más alta y la otra queda en el historial.
+- **El servidor MCP de Claude es un "dispositivo" más**, con su propio archivo, así que nunca entra en conflicto con la app.
+- El progreso de lectura usa otra regla: gana la posición más avanzada.
+
+## 6. Despliegue de nuevas versiones [en discusión]
+
+| Opción | Android | Windows | Coste |
+|---|---|---|---|
+| **Actualizador propio + GitHub Releases** | La app detecta la versión nueva, descarga el APK y abre el instalador de Android (un toque para confirmar) | El actualizador de Tauri instala la versión firmada | Gratis |
+| **Obtainium** | App de código abierto que vigila GitHub Releases e instala las actualizaciones | — | Gratis |
+| **Firebase App Distribution** | Aviso de versión nueva e instalación desde la app de Firebase | — | Gratis |
+| **Google Play (prueba interna)** | Actualización automática como cualquier app | — | 25 USD, pago único |
+
+Propuesta: GitHub Releases como fuente única, con el actualizador de Tauri en Windows y un aviso dentro de la app en Android.
+
+Requisitos que valen para cualquier opción:
+- **Guardar a salvo la clave de firma del APK.** Si se pierde, las actualizaciones dejan de instalarse sobre la versión existente y habría que desinstalar.
+- **Versionar el formato de los datos** (`schemaVersion`). Durante un tiempo convivirán dispositivos con versiones distintas de la app: una versión antigua debe conservar los campos que no entiende, y no borrarlos al reescribir.
+
+## 7. Decisiones abiertas
+
+1. Tecnología de la app: Tauri 2 + foliate-js (recomendada) o Flutter.
+2. Los puntos pendientes de §2.4.
+3. MCP local o remoto, y cuándo pasar de uno a otro.
+4. Sistema de despliegue de versiones.

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <title>MI lector</title>
+    <script type="module" src="/src/main.ts" defer></script>
+  </head>
+
+  <body>
+    <!-- Barra superior: nombre de la app, título del libro abierto y botón para abrir -->
+    <header id="barra">
+      <span class="marca">MI lector</span>
+      <span id="titulo-libro"></span>
+      <button id="btn-abrir">Abrir EPUB</button>
+      <input id="selector" type="file" accept=".epub,application/epub+zip" hidden />
+    </header>
+
+    <!-- Aviso de versión nueva: oculto hasta que se detecte una en GitHub -->
+    <div id="aviso-version" hidden>
+      <span id="aviso-texto"></span>
+      <button id="btn-descargar">Descargar</button>
+      <button id="btn-cerrar-aviso" aria-label="Cerrar aviso">✕</button>
+    </div>
+
+    <!-- Zona donde se dibuja el libro -->
+    <main id="zona-lectura">
+      <div id="bienvenida">
+        <h1>MI lector</h1>
+        <p>Toca <strong>Abrir EPUB</strong> para empezar a leer.</p>
+        <p class="tenue">El último libro que abras se recordará, junto con tu posición.</p>
+      </div>
+    </main>
+
+    <!-- Barra inferior: pasar página, progreso y versión instalada -->
+    <footer id="pie">
+      <button id="btn-anterior" aria-label="Página anterior">‹</button>
+      <span id="progreso"></span>
+      <button id="btn-siguiente" aria-label="Página siguiente">›</button>
+      <span id="version"></span>
+    </footer>
+  </body>
+</html>

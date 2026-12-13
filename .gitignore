@@ -1,0 +1,15 @@
+# Dependencias y compilados
+node_modules/
+dist/
+target/
+
+# Secretos de firma: NUNCA al repositorio
+*.jks
+*.keystore
+keystore.properties
+
+# Configuración local de Claude Code
+.claude/settings.local.json
+
+# APK y artefactos que genera scripts/publicar.ps1
+dist-publicar/
