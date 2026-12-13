@@ -10,7 +10,8 @@
     "tauri": "tauri",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "verificar": "tsc && vitest run && playwright test"
+    "verificar": "npm run secretos && tsc && vitest run && playwright test",
+    "secretos": "node ../scripts/revisar-secretos.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

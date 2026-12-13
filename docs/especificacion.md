@@ -13,7 +13,7 @@ La conversación con Claude ocurre en Claude (escritorio o móvil), no dentro de
 ## 1. Principios
 
 1. **Ninguna nota se pierde.** La sincronización combina nota a nota; nunca sobrescribe un archivo entero con otro.
-2. **Offline-first.** Todo funciona sin conexión y se sincroniza después.
+2. **Offline-first.** Todo funciona sin conexión y se sincroniza después. La copia local vive en **IndexedDB**, la base de datos interna del navegador de la app (decidido el 2026-12-13, en lugar de SQLite: no añade plugins nativos y ya está probada).
 3. **Google Drive es la copia maestra.** La copia local de cada dispositivo se puede reconstruir desde el Drive.
 4. **Sin spoilers.** Claude nunca ve ni revela texto posterior a lo que el usuario ya leyó.
 5. **Contexto mínimo.** Las herramientas de Claude devuelven fragmentos pequeños, no capítulos enteros.
@@ -259,9 +259,30 @@ Requisitos que valen para cualquier opción:
 - **Guardar a salvo la clave de firma del APK.** Si se pierde, las actualizaciones dejan de instalarse sobre la versión existente y habría que desinstalar.
 - **Versionar el formato de los datos** (`schemaVersion`). Durante un tiempo convivirán dispositivos con versiones distintas de la app: una versión antigua debe conservar los campos que no entiende, y no borrarlos al reescribir.
 
-## 7. Decisiones abiertas
+## 7. Decisiones
 
-1. Tecnología de la app: Tauri 2 + foliate-js (recomendada) o Flutter.
-2. Los puntos pendientes de §2.4.
-3. MCP local o remoto, y cuándo pasar de uno a otro.
-4. Sistema de despliegue de versiones.
+Tomadas el 2026-12-13:
+- **Tecnología:** Tauri 2 + TypeScript + foliate-js. El MCP también irá en TypeScript, para compartir el paquete `core`.
+- **Despliegue:** GitHub Releases + aviso dentro de la app (v1). Ver `docs/publicar-version.md`.
+- **Copia local:** IndexedDB.
+- **Calidad:** nada se compila ni se publica sin que pase `npm run verificar` (ver `CLAUDE.md`).
+
+Abiertas:
+1. Los puntos pendientes de §2.4.
+2. MCP local o remoto, y cuándo pasar de uno a otro.
+
+## 8. Hoja de ruta
+
+Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre bases probadas. Cada fase termina en una versión instalable que pasa por `verificar`.
+
+| Fase | Qué | Versión |
+|---|---|---|
+| ✅ Base | Lector, actualizaciones, pruebas | v0.1.0 |
+| 0 | **Prueba de riesgo:** iniciar sesión con Google y escribir/leer un JSON en `appDataFolder`, desde la tablet y desde el PC. Si falla en Android, se evalúa Capacitor antes de seguir | v0.1.x |
+| 1 | Biblioteca (varios libros, identificados por hash) y paquete `core` compartido | v0.2 |
+| 2 | **Notas v1 en local** (§2.2), con el modelo preparado para sincronizar | v0.3 |
+| 3 | Motor de sincronización como lógica pura, con pruebas exhaustivas (sin red) | — |
+| 4 | Conectar el Drive como transporte; prueba real PC ↔ tablet | v0.4 |
+| 5 | Claude por MCP, local en el PC | v0.5 |
+| 6 | Grafo de personajes | v0.6 |
+| Después | MCP remoto, versión de Windows con actualizador, compilación en la nube | — |

@@ -24,4 +24,5 @@ Lector de EPUB personal (Android + Windows) cuyo núcleo es un sistema de notas 
 
 - El usuario está aprendiendo TypeScript: código claro, con comentarios en español que expliquen el porqué.
 - Textos de la interfaz en español.
-- Secretos de firma fuera del repositorio (ver `docs/publicar-version.md`). El repositorio es público.
+- **El repositorio es público: ningún secreto entra en él.** La clave de firma y su contraseña viven en `%USERPROFILE%\.milector\`; la credencial OAuth, en `app/.env.local` (ignorado). `scripts/revisar-secretos.mjs` lo comprueba en `verificar` y antes de cada commit (`git config core.hooksPath scripts/git-hooks`). Nunca saltarse ese control.
+- Los tokens de acceso a Google Drive se guardan solo en el dispositivo, nunca en el repositorio ni en archivos del Drive.

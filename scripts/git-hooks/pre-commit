@@ -1,0 +1,3 @@
+#!/bin/sh
+# Antes de cada commit: bloquea si algún archivo contiene credenciales.
+node scripts/revisar-secretos.mjs || exit 1
