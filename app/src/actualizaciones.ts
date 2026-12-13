@@ -19,8 +19,19 @@ interface ReleaseGitHub {
   assets: { name: string; browser_download_url: string }[];
 }
 
-export async function buscarActualizacion(versionInstalada: string): Promise<Actualizacion | null> {
-  const respuesta = await fetch(`https://api.github.com/repos/${REPOSITORIO}/releases/latest`, {
+export type Plataforma = "android" | "escritorio";
+
+/**
+ * Pregunta a GitHub por la última versión publicada.
+ * `plataforma` y `pedir` tienen valores por defecto; las pruebas los sustituyen
+ * para simular otro dispositivo o una respuesta de GitHub sin usar internet.
+ */
+export async function buscarActualizacion(
+  versionInstalada: string,
+  plataforma: Plataforma = detectarPlataforma(),
+  pedir: typeof fetch = (...args) => fetch(...args),
+): Promise<Actualizacion | null> {
+  const respuesta = await pedir(`https://api.github.com/repos/${REPOSITORIO}/releases/latest`, {
     headers: { Accept: "application/vnd.github+json" },
   });
   if (!respuesta.ok) return null; // sin internet, sin versiones publicadas, etc.: no molestamos
@@ -29,7 +40,7 @@ export async function buscarActualizacion(versionInstalada: string): Promise<Act
   const version = release.tag_name.replace(/^v/, "");
   if (!esMasNueva(version, versionInstalada)) return null;
 
-  const extension = esAndroid() ? ".apk" : ".exe";
+  const extension = plataforma === "android" ? ".apk" : ".exe";
   const archivo = release.assets.find((a) => a.name.toLowerCase().endsWith(extension));
   return { version, url: archivo?.browser_download_url ?? release.html_url };
 }
@@ -50,6 +61,6 @@ export function esMasNueva(a: string, b: string): boolean {
   return false;
 }
 
-function esAndroid() {
-  return /android/i.test(navigator.userAgent);
+export function detectarPlataforma(): Plataforma {
+  return /android/i.test(navigator.userAgent) ? "android" : "escritorio";
 }

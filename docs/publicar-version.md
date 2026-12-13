@@ -17,6 +17,7 @@ Desde la carpeta del proyecto, en PowerShell:
 ```
 
 El script:
+0. ejecuta `npm run verificar` (tipos + pruebas unitarias + pruebas de extremo a extremo); **si algo falla, se detiene sin publicar**;
 1. pone la versión en `app/package.json`, la única fuente del número de versión;
 2. compila el APK firmado (arm64 + armv7 en un solo archivo);
 3. hace commit, crea la etiqueta `v0.1.1` y la sube a GitHub;

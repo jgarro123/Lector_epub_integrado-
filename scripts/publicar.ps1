@@ -5,6 +5,7 @@
     .\scripts\publicar.ps1 -Version 0.1.1 -Notas "Qué cambia en esta versión"
 
   Pasos que hace:
+    0. Ejecuta "npm run verificar" (tipos + pruebas). Si algo falla, se detiene sin publicar.
     1. Pone el número de versión en app/package.json (la única fuente de la versión).
     2. Compila el APK firmado para Android (arm64 + armv7 en un solo archivo).
     3. Hace commit, crea la etiqueta vX.Y.Z y lo sube a GitHub.
@@ -25,9 +26,14 @@ gh auth status *> $null
 if ($LASTEXITCODE -ne 0) { throw "No has iniciado sesión en GitHub CLI: ejecuta 'gh auth login'." }
 if (git -C $raiz tag --list "v$Version") { throw "La etiqueta v$Version ya existe." }
 
-Write-Host "1/4 Versión $Version en app/package.json" -ForegroundColor Cyan
 Push-Location $app
 try {
+  # Regla del proyecto: nunca se compila ni se publica sin que pasen todas las pruebas.
+  Write-Host "0/4 Verificando: tipos, pruebas unitarias y pruebas de extremo a extremo" -ForegroundColor Cyan
+  npm run verificar
+  if ($LASTEXITCODE -ne 0) { throw "Las pruebas fallaron: no se publica nada." }
+
+  Write-Host "1/4 Versión $Version en app/package.json" -ForegroundColor Cyan
   npm version $Version --no-git-tag-version --allow-same-version | Out-Null
 
   Write-Host "2/4 Compilando el APK firmado (tarda unos minutos)" -ForegroundColor Cyan
