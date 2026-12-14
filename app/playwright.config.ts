@@ -8,18 +8,18 @@ export default defineConfig({
   timeout: 30_000,
   reporter: "list",
   use: {
-    baseURL: "http://localhost:1420",
+    // Puerto propio para las pruebas (no el 1420 de desarrollo): así nunca prueban por error
+    // una app que otra sesión o tú tengáis abierta con otro código.
+    baseURL: "http://localhost:1430",
     channel: "msedge",
     viewport: { width: 1000, height: 700 },
   },
   webServer: {
-    command: "npm run dev",
-    url: "http://localhost:1420",
-    reuseExistingServer: true,
+    command: "npm run dev -- --port 1430 --strictPort",
+    url: "http://localhost:1430",
+    reuseExistingServer: false,
     timeout: 60_000,
-    // Credencial falsa para las pruebas (Google está simulado). Tiene prioridad sobre app/.env.local
-    // cuando Playwright arranca el servidor; si ya estaba arrancado, se usa la real (da igual: todo
-    // lo que habla con Google se intercepta).
+    // Credencial falsa para las pruebas (Google está simulado). Tiene prioridad sobre app/.env.local.
     env: {
       VITE_GOOGLE_CLIENT_ID: "id-de-prueba.apps.googleusercontent.com",
       VITE_GOOGLE_CLIENT_SECRET: "secreto-de-prueba",
