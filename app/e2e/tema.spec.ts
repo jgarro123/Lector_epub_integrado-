@@ -74,3 +74,15 @@ test("cada ficha de la biblioteca lleva su signatura, sacada de la huella del li
   const id = (await ficha.getAttribute("data-libro-id"))!;
   await expect(ficha.locator(".libro-signatura")).toHaveText(`${id.slice(0, 4)}·${id.slice(4, 8)}`);
 });
+
+test("las marcas del libro se mezclan como un resaltador de día y se atenúan de noche", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await preparar(page);
+  await page.locator("#selector").setInputFiles(LIBRO);
+  await expect(page.locator("#progreso")).toContainText("%");
+  const mezcla = () =>
+    page.evaluate(() => getComputedStyle(document.querySelector("foliate-view")!).getPropertyValue("--overlayer-highlight-blend-mode").trim());
+  expect(await mezcla()).toBe("multiply");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(mezcla).toBe("normal");
+});

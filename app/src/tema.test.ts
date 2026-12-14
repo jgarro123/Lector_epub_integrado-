@@ -13,7 +13,7 @@ import {
   TEMAS,
   type Modo,
 } from "./tema";
-import { estilosLibro } from "./tema-libro";
+import { estilosLibro, trazoLegible } from "./tema-libro";
 import { signatura } from "./ficha";
 
 describe("aritmética de color", () => {
@@ -171,6 +171,21 @@ describe("estilos del libro", () => {
 
   it("incluye las fuentes que se le pasen, porque el libro no ve las de la app", () => {
     expect(estilosLibro(derivarTokens(TEMAS[0].claro, "claro"), "claro", "@font-face{x}")).toMatch(/^@font-face\{x\}/);
+  });
+});
+
+describe("trazo de las marcas de línea y ondulado", () => {
+  const claro = derivarTokens(TEMAS[0].claro, "claro").papel;
+  const oscuro = derivarTokens(TEMAS[0].oscuro, "oscuro").papel;
+
+  it("un amarillo de resaltador se oscurece sobre papel claro hasta verse (≥ 3:1)", () => {
+    const trazo = trazoLegible("#f2c94c", claro);
+    expect(contraste(trazo, claro)).toBeGreaterThanOrEqual(3);
+    expect(luminancia(trazo)).toBeLessThan(luminancia("#f2c94c"));
+  });
+
+  it("de noche, un color claro ya destaca y no se toca", () => {
+    expect(trazoLegible("#f2c94c", oscuro)).toBe("#f2c94c");
   });
 });
 

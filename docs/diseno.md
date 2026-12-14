@@ -129,6 +129,19 @@ Es una **lista de fichas** (decidido con el usuario), no una cuadrícula. Se con
 - **Lo de Claude nunca usa colores de la paleta**, ni del tema ni del usuario. Se distingue por **forma**: trazo punteado o discontinuo en `--claude`, un asterisco dibujado (seis rayos, no un emoji) y la palabra «Claude». Vale para sus notas, sus marcas en el texto, su ficha en el cajón y sus espinas en el mapa.
 - **Los subrayados del usuario** son suyos y libres. Se pintan translúcidos, con su color al `--fuerza-marca` sobre el papel, sin cambiar el color del texto. Así cualquier color se lee en claro y en oscuro, y el tema nunca choca con ellos.
 
+### Subrayar y anotar (entrega 2.1)
+
+- **Dónde:** la barra de selección y el globo de la nota son **hojas fijas abajo**, pegadas encima del pie (`--alto-pie`), porque en Android el menú del sistema (Copiar, Compartir) sale encima de la selección. Suben con una animación corta, que se desactiva si el dispositivo pide menos movimiento.
+- **Colores:** cuadritos de tinta, como tampones, con un borde del mismo color algo oscurecido. El elegido lleva un marco de tinta. El «+» (selector amplio de color) va con borde discontinuo.
+- **Estilos:** cada botón muestra cómo queda la marca («Fondo» resaltado, «Línea» subrayada, «Ondulado» con onda), en Newsreader y con el color de la nota.
+- **El globo es una ficha:** un encabezado «Tu nota» con la línea roja debajo, la cita entre comillas angulares y marcada con el mismo estilo que en el libro, y la nota escrita **sobre los renglones** de la ficha. El editor usa los mismos renglones: se escribe en la ficha. Las acciones van al pie, tras una línea discontinua. «Borrar» se vuelve sello al primer toque y «✕» va en la esquina.
+- **Nota larga** (`.larga`, más de unos 280 caracteres o varios párrafos): la ficha crece hasta el 72 % de la altura y la letra sube a 18 px.
+- **Nota de Claude** (`.de-claude`, Fase 5): borde y encabezado discontinuos en `--claude`, sin colores de la paleta.
+- **Marcas dentro del libro** (foliate las dibuja en SVG sobre el texto):
+  - **Fondo:** de día, opacidad 0,55 con mezcla `multiply`, como la tinta de un resaltador sobre papel (el texto sigue negro). De noche, opacidad 0,3 con mezcla normal.
+  - **Línea y ondulado:** el color se ajusta lo justo para destacar sobre el papel, con contraste ≥ 3 (`trazoLegible` en `tema-libro.ts`). Un amarillo de resaltador, por ejemplo, se vuelve ocre de día. El color guardado en la nota no cambia.
+- **Paleta de partida de cada libro** (`core/paleta.ts`): `#f2c94c #8fcf7a #7fb8e6 #f19a8e #bb9be6`. Se comprobó sobre Manila en claro y en oscuro, y se queda.
+
 ## 7. La página (el lector)
 
 `estilosLibro()` (`app/src/tema-libro.ts`) genera el CSS que foliate inyecta en cada capítulo con `renderer.setStyles()`. `main.ts` lo vuelve a aplicar cuando cambia el tema (`Lector.ponerEstilos`).

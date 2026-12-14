@@ -3,6 +3,7 @@
 // Además de mostrar el libro, aquí se gestionan la selección de texto y las marcas
 // (subrayados) que dibuja foliate encima del texto.
 import "foliate-js/view.js";
+import { colorDeTrazo } from "./tema-libro";
 import { Overlayer } from "foliate-js/overlayer.js";
 import type { Ancla, EstiloMarca } from "./core/notas";
 
@@ -95,8 +96,9 @@ export class Lector {
       const { draw, annotation } = (e as CustomEvent).detail;
       const marca = this.marcas.get(annotation.value);
       if (!marca) return;
-      if (marca.estilo === "linea") draw(Overlayer.underline, { color: marca.color, width: 2 });
-      else if (marca.estilo === "ondulado") draw(Overlayer.squiggly, { color: marca.color, width: 2 });
+      // Las líneas finas se dibujan con un color que destaque sobre el papel (ver tema-libro.ts).
+      if (marca.estilo === "linea") draw(Overlayer.underline, { color: colorDeTrazo(marca.color), width: 2 });
+      else if (marca.estilo === "ondulado") draw(Overlayer.squiggly, { color: colorDeTrazo(marca.color), width: 2 });
       else draw(Overlayer.highlight, { color: marca.color });
     });
     // Tocar una marca: foliate nos dice cuál.

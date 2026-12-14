@@ -1,8 +1,8 @@
 // Cómo se tiñe el texto del libro con el tema (ver docs/diseno.md, «La página»).
 // foliate inyecta este CSS en cada capítulo con renderer.setStyles().
-import type { Modo, Tokens } from "./tema";
+import { temaActual, type Modo, type Tokens } from "./tema";
 import { FUENTE_PAGINA } from "./fuentes";
-import { mezclar } from "./tema-color";
+import { asegurarContraste, mezclar } from "./tema-color";
 
 /**
  * CSS para el interior del libro.
@@ -43,4 +43,20 @@ hr { border: 0; border-top: 1px solid ${tokens.borde}; }
 /* Imágenes de noche: un poco menos brillantes, para no deslumbrar. */
 ${modo === "oscuro" ? "img, svg { filter: brightness(0.88); }" : ""}
 `;
+}
+
+/**
+ * Color con que se dibuja una marca de LÍNEA u ONDULADO.
+ * Un amarillo de resaltador sirve como fondo, pero como línea fina sobre papel claro casi no
+ * se ve: aquí se oscurece (o, de noche, se aclara) lo justo para que el trazo destaque (≥ 3:1).
+ * El color guardado en la nota no cambia: solo cómo se dibuja.
+ */
+export function trazoLegible(color: string, papel: string): string {
+  return asegurarContraste(color, [papel], 3);
+}
+
+/** trazoLegible con el papel del tema que esté puesto. */
+export function colorDeTrazo(color: string): string {
+  const papel = temaActual()?.tokens.papel;
+  return papel ? trazoLegible(color, papel) : color;
 }

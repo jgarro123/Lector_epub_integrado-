@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Exploración · La página a tu medida (panel Aa)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<!-- Solo para el prototipo: en la app, las fuentes elegidas irán empaquetadas, sin internet. -->
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&family=Literata:ital,opsz,wght@0,7..72,300..700;1,7..72,300..700&family=Source+Serif+4:ital,opsz,wght@0,8..60,300..700;1,8..60,300..700&family=EB+Garamond:ital,wght@0,400..700;1,400..700&family=Crimson+Pro:ital,wght@0,300..700;1,300..700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Alegreya:ital,wght@0,400..700;1,400..700&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Gentium+Book+Plus:ital,wght@0,400;0,700;1,400&family=Atkinson+Hyperlegible+Next:ital,wght@0,300..700;1,300..700&family=IBM+Plex+Serif:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap" rel="stylesheet" />
+<style>
+/* Prototipo del panel «Aa»: la página del libro a la medida de cada dispositivo.
+   A la izquierda, el panel tal como sería (en la app sube desde abajo, sobre la página).
+   A la derecha, una página de prueba que cambia en vivo. */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+:root {
+  --papel: #ebe2cc; --tinta: #262422; --acento: #a53426; --apoyo: #2f5f8f;
+  --superficie: #ded5c1; --hundido: #cec6b3; --borde: #bfb8a6; --tenue: #55514b; --renglon: #acb4b5;
+  --mesa: #bfb8a6;
+}
+[data-modo="oscuro"] {
+  --papel: #1e1d1a; --tinta: #e8dfcb; --acento: #e67c64; --apoyo: #86aee0;
+  --superficie: #282723; --hundido: #34322d; --borde: #413e39; --tenue: #9e998d; --renglon: #3b4248;
+  --mesa: #0e0e0c;
+}
+body { font-family: "IBM Plex Mono", monospace; font-size: 13px; background: var(--mesa); color: var(--tinta); min-height: 100vh; }
+.escena { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 28px; padding: 28px; align-items: start; min-height: 100vh; background: var(--mesa); color: var(--tinta); }
+
+/* ---------- El panel Aa (una ficha) ---------- */
+.panel {
+  position: sticky; top: 20px; background: var(--papel); border: 1px solid var(--borde);
+  box-shadow: 0 24px 40px -26px rgb(0 0 0 / .55); max-height: calc(100vh - 40px); overflow: auto;
+}
+.panel > header {
+  display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 2px solid var(--tinta);
+  text-transform: uppercase; letter-spacing: .06em; font-weight: 600; font-size: 12.5px; position: sticky; top: 0; background: var(--papel); z-index: 2;
+}
+.panel > header .aa { font-family: "Newsreader", serif; font-size: 20px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.panel > header .relleno { flex: 1; }
+.seccion { padding: 14px 18px 16px; border-bottom: 1px solid var(--borde); }
+.seccion h3 { margin: 0 0 10px; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; display: flex; justify-content: space-between; }
+.seccion h3 span { font-weight: 400; color: var(--tenue); letter-spacing: .04em; text-transform: none; }
+
+button {
+  font: inherit; font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--tinta); background: var(--papel); border: 1.5px solid var(--tinta); border-radius: 0;
+  min-height: 34px; padding: 0 10px; box-shadow: 2px 2px 0 var(--tinta); cursor: pointer;
+}
+button:active { transform: translate(2px, 2px); box-shadow: none; }
+button.activo { background: var(--tinta); color: var(--papel); }
+
+/* Catálogo de letras: fichitas con un "Aa" y una línea de muestra */
+.fuentes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fuente {
+  text-align: left; text-transform: none; letter-spacing: 0; padding: 8px 10px 9px; min-height: 0; box-shadow: none;
+  border: 1px solid var(--borde); background: var(--superficie); display: flex; flex-direction: column; gap: 2px;
+}
+.fuente:active { transform: none; }
+.fuente .muestra { font-size: 26px; line-height: 1; }
+.fuente .nombre { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; }
+.fuente .nota { font-size: 10px; color: var(--tenue); line-height: 1.3; }
+.fuente.activo { background: var(--superficie); color: var(--tinta); border: 1.5px solid var(--tinta); box-shadow: 2px 2px 0 var(--tinta); }
+.fuente.activo .nombre::after { content: " ✓"; color: var(--acento); }
+
+/* Regla: el tamaño se elige sobre una regla de imprenta, con A− y A+ */
+.regla-ctl { display: flex; align-items: center; gap: 10px; }
+.regla-ctl button { width: 44px; font-family: "Newsreader", serif; text-transform: none; font-size: 15px; letter-spacing: 0; }
+.regla-ctl button.grande { font-size: 21px; }
+.regla { flex: 1; position: relative; height: 36px; cursor: pointer; }
+.regla .marcas { position: absolute; left: 0; right: 0; bottom: 8px; height: 10px;
+  background: repeating-linear-gradient(90deg, var(--tenue) 0 1px, transparent 1px calc(100% / 18)) bottom / 100% 6px no-repeat,
+              repeating-linear-gradient(90deg, var(--tinta) 0 1px, transparent 1px calc(100% / 3.6)) bottom / 100% 10px no-repeat,
+              linear-gradient(var(--tenue), var(--tenue)) bottom / 100% 1px no-repeat; }
+.regla .cursor { position: absolute; bottom: 4px; width: 2px; height: 22px; margin-left: -1px; background: var(--acento); }
+.regla .cursor::after { content: attr(data-valor); position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 600; color: var(--acento); white-space: nowrap; }
+
+.opciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.opciones button { flex: 1; }
+/* iconitos dibujados con líneas: interlineado y márgenes */
+.icono { display: block; margin: 0 auto 3px; width: 26px; }
+.icono i { display: block; height: 2px; background: currentColor; }
+.opciones button { padding: 6px 6px 5px; }
+
+.ficha-config {
+  margin: 0; padding: 12px 18px 14px; background: var(--superficie); font-size: 11.5px; line-height: 1.7;
+  white-space: pre-wrap; border-top: 1.5px solid var(--acento);
+}
+.pie-panel { display: flex; gap: 8px; padding: 12px 18px 16px; }
+
+/* ---------- La vista previa ---------- */
+.lado { display: flex; flex-direction: column; gap: 14px; align-items: center; min-width: 0; }
+.barra-vista { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.barra-vista .cpl { color: var(--tenue); margin-left: 6px; }
+.barra-vista .cpl b { color: var(--tinta); }
+.dispositivo {
+  background: var(--papel); border: 1px solid var(--borde); overflow: hidden; display: flex; flex-direction: column;
+  box-shadow: 0 30px 60px -36px rgb(0 0 0 / .6); transition: width .3s, height .3s;
+}
+.dispositivo[data-tipo="tablet"] { width: min(600px, 100%); height: 900px; border-radius: 18px; }
+.dispositivo[data-tipo="pc"] { width: 100%; max-width: 1080px; height: 660px; border-radius: 6px; }
+.dispositivo > header {
+  flex: none; display: flex; justify-content: space-between; padding: 10px 18px; border-bottom: 2px solid var(--tinta);
+  font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+}
+.dispositivo > header i { font-family: "Newsreader", serif; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--tenue); }
+.dispositivo > footer { flex: none; padding: 8px 18px; border-top: 2px solid var(--tinta); text-align: center; font-size: 11px; color: var(--tenue); letter-spacing: .06em; }
+.hoja { flex: 1; min-height: 0; overflow: hidden; padding: var(--margen-v) var(--margen-h); }
+/* La página: todo sale de variables que mueve el panel */
+.texto {
+  font-family: var(--letra); font-size: var(--tam); line-height: var(--interlineado); font-weight: var(--grosor);
+  font-optical-sizing: auto; color: var(--tinta);
+  /* nunca más ancha que la hoja; lo que no cabe en la página no se ve (como al paginar) */
+  max-width: min(var(--ancho), 100%); margin: 0 auto; column-count: var(--columnas); column-gap: 6%; column-fill: auto; height: 100%; overflow: hidden;
+  text-align: var(--alineacion); hyphens: var(--guiones); -webkit-hyphens: var(--guiones);
+  text-rendering: optimizeLegibility;
+}
+.texto[data-columnas="2"] { max-width: min(calc(var(--ancho) * 2 + 6%), 100%); }
+.texto h2 { font-weight: 500; font-size: 1.5em; line-height: 1.2; margin: 0 0 .9em; text-align: left; }
+.texto p { margin: 0; }
+.texto[data-parrafos="sangria"] p + p { text-indent: 1.5em; }
+.texto[data-parrafos="espacio"] p + p { margin-top: .8em; }
+</style>
+</head>
+<body>
+<div class="escena" id="escena" data-modo="claro">
+  <aside class="panel" id="panel"></aside>
+  <div class="lado">
+    <div class="barra-vista" id="barra-vista"></div>
+    <div class="dispositivo" id="dispositivo" data-tipo="tablet">
+      <header><span>‹ Biblioteca</span><i id="titulo-vista">María</i><span>Aa · Notas</span></header>
+      <div class="hoja"><div class="texto" id="texto"></div></div>
+      <footer id="pie-vista">pág. 12 de 214 · 34 %</footer>
+    </div>
+  </div>
+</div>
+<script>
+// ---------- Catálogo de candidatas (todas libres, licencia OFL) ----------
+const FUENTES = [
+  { id: "newsreader", nombre: "Newsreader", css: "'Newsreader'", nota: "La actual. Editorial, con tamaño óptico", variable: true },
+  { id: "literata", nombre: "Literata", css: "'Literata'", nota: "La de Google Play Libros. Hecha para leer libros en pantalla", variable: true },
+  { id: "source-serif", nombre: "Source Serif 4", css: "'Source Serif 4'", nota: "Sobria y muy clara, de Adobe", variable: true },
+  { id: "eb-garamond", nombre: "EB Garamond", css: "'EB Garamond'", nota: "Garamond clásica, del siglo XVI. Pide tamaño grande", variable: true },
+  { id: "crimson", nombre: "Crimson Pro", css: "'Crimson Pro'", nota: "Clásica de libro antiguo, más ligera", variable: true },
+  { id: "spectral", nombre: "Spectral", css: "'Spectral'", nota: "Elegante y fina, pensada para pantalla", variable: false },
+  { id: "alegreya", nombre: "Alegreya", css: "'Alegreya'", nota: "Caligráfica y viva, de una diseñadora argentina", variable: true },
+  { id: "caslon", nombre: "Libre Caslon", css: "'Libre Caslon Text'", nota: "La de los libros ingleses del XVIII", variable: false },
+  { id: "gentium", nombre: "Gentium Book", css: "'Gentium Book Plus'", nota: "Muy legible, con todos los acentos del mundo", variable: false },
+  { id: "plex-serif", nombre: "IBM Plex Serif", css: "'IBM Plex Serif'", nota: "Hermana de la letra de la interfaz", variable: false },
+  { id: "atkinson", nombre: "Atkinson Hyperlegible", css: "'Atkinson Hyperlegible Next'", nota: "Sin serifa, diseñada para baja visión", variable: true },
+];
+
+const TEXTOS = {
+  maria: {
+    titulo: "María",
+    pie: "pág. 12 de 214 · 34 %",
+    html: `<h2>Capítulo I</h2>
+<p>Era yo niño aún cuando me alejaron de la casa paterna para que diera principio a mis estudios en el colegio del doctor Lorenzo María Lleras, establecido en Bogotá hacía pocos años, y famoso en toda la República por aquel tiempo.</p>
+<p>En la noche víspera de mi viaje, después de la velada, entró a mi cuarto una de mis hermanas, y sin decirme una sola palabra cariñosa, porque los sollozos le embargaban la voz, cortó de mi cabeza unos cabellos: cuando salió, habían rodado por mi cuello algunas lágrimas suyas.</p>
+<p>Me dormí llorando y experimenté como un vago presentimiento de muchas penas que debía sufrir después. Esos cabellos quitados a una cabeza infantil; aquella precaución del amor contra la muerte delante de tanta vida, hicieron que durante el sueño vagase mi alma por todos los sitios donde había pasado, sin comprenderlo, las horas más felices de mi existencia.</p>
+<p><i>Prueba de cursiva:</i> «¿Qué hacer en el Cauca, sin ti?», pensaba yo mientras la diligencia avanzaba lentamente por el camino, y el valle se perdía a mis espaldas entre la niebla de la tarde.</p>`,
+  },
+  quijote: {
+    titulo: "Don Quijote de la Mancha",
+    pie: "pág. 3 de 1.248 · 0 %",
+    html: `<h2>Capítulo primero</h2>
+<p>En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor. Una olla de algo más vaca que carnero, salpicón las más noches, duelos y quebrantos los sábados, lentejas los viernes, algún palomino de añadidura los domingos, consumían las tres partes de su hacienda.</p>
+<p>El resto della concluían sayo de velarte, calzas de velludo para las fiestas, con sus pantuflos de lo mismo, y los días de entresemana se honraba con su vellorí de lo más fino. Tenía en su casa una ama que pasaba de los cuarenta, y una sobrina que no llegaba a los veinte, y un mozo de campo y plaza, que así ensillaba el rocín como tomaba la podadera.</p>
+<p>Frisaba la edad de nuestro hidalgo con los cincuenta años; era de complexión recia, seco de carnes, enjuto de rostro, gran madrugador y amigo de la caza. Quieren decir que tenía el sobrenombre de <i>Quijada</i>, o <i>Quesada</i>, que en esto hay alguna diferencia en los autores que deste caso escriben.</p>`,
+  },
+};
+
+// ---------- Preferencias (por dispositivo, como en la app) ----------
+const INICIAL = {
+  fuente: "newsreader", tam: 19, interlineado: 1.55, margen: "medio", ancho: 65, columnas: 1,
+  alineacion: "justify", guiones: true, grosor: "normal", parrafos: "sangria",
+};
+const INTERLINEADOS = [1.3, 1.45, 1.55, 1.7, 1.9];
+const MARGENES = { estrecho: [16, 18], medio: [32, 44], amplio: [48, 80] }; // [vertical, horizontal] en px
+const ANCHOS = [45, 55, 65, 75];
+const GROSORES = { fino: 340, normal: 400, firme: 470 };
+
+let prefs = { ...INICIAL, ...JSON.parse(localStorage.getItem("proto-tipografia") ?? "{}") };
+let vista = { modo: "claro", dispositivo: "tablet", texto: "maria" };
+
+// ---------- Dibujo del panel ----------
+const lineas = (sep) => `<span class="icono">${[0, 1, 2].map(() => `<i style="margin-bottom:${sep}px"></i>`).join("")}</span>`;
+const margenIcono = (m) => `<span class="icono" style="padding:0 ${m}px; border-left:1.5px solid; border-right:1.5px solid">${[0, 1, 2].map(() => `<i style="margin:2px 0"></i>`).join("")}</span>`;
+
+function panel() {
+  const f = FUENTES.find((x) => x.id === prefs.fuente);
+  return `<header><span class="aa">Aa</span> La página <span class="relleno"></span><span style="font-weight:400;color:var(--tenue)">en esta ${vista.dispositivo === "tablet" ? "tablet" : "PC"}</span></header>
+  <div class="seccion"><h3>Letra <span>${f.nombre}</span></h3>
+    <div class="fuentes">${FUENTES.map((x) => `<button class="fuente ${x.id === prefs.fuente ? "activo" : ""}" data-fuente="${x.id}" style="font-family:${x.css}, serif">
+      <span class="muestra">Aa ñ</span><span class="nombre" style="font-family:'IBM Plex Mono'">${x.nombre}</span><span class="nota" style="font-family:'IBM Plex Mono'">${x.nota}</span></button>`).join("")}</div>
+  </div>
+  <div class="seccion"><h3>Tamaño <span>${prefs.tam} px</span></h3>
+    <div class="regla-ctl"><button data-tam="-1" aria-label="Más pequeña">A</button>
+      <div class="regla" id="regla"><span class="marcas"></span><span class="cursor" style="left:${((prefs.tam - 14) / 18) * 100}%" data-valor="${prefs.tam}"></span></div>
+      <button class="grande" data-tam="1" aria-label="Más grande">A</button></div>
+  </div>
+  <div class="seccion"><h3>Interlineado <span>${prefs.interlineado}</span></h3>
+    <div class="opciones">${INTERLINEADOS.map((v, i) => `<button data-interlineado="${v}" class="${v === prefs.interlineado ? "activo" : ""}">${lineas(2 + i * 1.5)}${v}</button>`).join("")}</div>
+  </div>
+  <div class="seccion"><h3>Márgenes <span>${prefs.margen}</span></h3>
+    <div class="opciones">${Object.keys(MARGENES).map((m, i) => `<button data-margen="${m}" class="${m === prefs.margen ? "activo" : ""}">${margenIcono(1 + i * 3)}${m}</button>`).join("")}</div>
+  </div>
+  <div class="seccion"><h3>Ancho de línea <span>hasta ${prefs.ancho} letras</span></h3>
+    <div class="opciones">${ANCHOS.map((a) => `<button data-ancho="${a}" class="${a === prefs.ancho ? "activo" : ""}">${a}</button>`).join("")}</div>
+  </div>
+  <div class="seccion"><h3>Columnas</h3>
+    <div class="opciones"><button data-columnas="1" class="${prefs.columnas === 1 ? "activo" : ""}">Una</button><button data-columnas="2" class="${prefs.columnas === 2 ? "activo" : ""}">Dos</button></div>
+  </div>
+  <div class="seccion"><h3>Alineación</h3>
+    <div class="opciones"><button data-alineacion="left" class="${prefs.alineacion === "left" ? "activo" : ""}">En bandera</button><button data-alineacion="justify" class="${prefs.alineacion === "justify" ? "activo" : ""}">Justificado</button>
+    <button data-guiones="1" class="${prefs.guiones ? "activo" : ""}">Guiones</button></div>
+  </div>
+  <div class="seccion"><h3>Grosor ${f.variable ? "" : "<span>esta letra solo trae normal y negrita</span>"}</h3>
+    <div class="opciones">${Object.keys(GROSORES).map((g) => `<button data-grosor="${g}" class="${g === prefs.grosor ? "activo" : ""}">${g}</button>`).join("")}</div>
+  </div>
+  <div class="seccion"><h3>Párrafos</h3>
+    <div class="opciones"><button data-parrafos="sangria" class="${prefs.parrafos === "sangria" ? "activo" : ""}">Sangría</button><button data-parrafos="espacio" class="${prefs.parrafos === "espacio" ? "activo" : ""}">Espacio</button></div>
+  </div>
+  <pre class="ficha-config">${fichaConfig()}</pre>
+  <div class="pie-panel"><button id="restablecer">Restablecer</button></div>`;
+}
+
+function fichaConfig() {
+  const f = FUENTES.find((x) => x.id === prefs.fuente);
+  return `TU PÁGINA · ${vista.dispositivo.toUpperCase()} · ${vista.modo.toUpperCase()}
+letra ........ ${f.nombre}
+tamaño ....... ${prefs.tam} px
+interlineado . ${prefs.interlineado}
+márgenes ..... ${prefs.margen}
+ancho ........ ${prefs.ancho} letras
+columnas ..... ${prefs.columnas}
+alineación ... ${prefs.alineacion === "justify" ? "justificado" : "en bandera"}${prefs.guiones ? ", con guiones" : ""}
+grosor ....... ${prefs.grosor}
+párrafos ..... ${prefs.parrafos}`;
+}
+
+function barraVista() {
+  const b = (grupo, valor, texto) => `<button data-${grupo}="${valor}" class="${vista[grupo] === valor ? "activo" : ""}">${texto}</button>`;
+  return `${b("dispositivo", "tablet", "Tablet")}${b("dispositivo", "pc", "PC")}
+    <span style="width:14px"></span>${b("modo", "claro", "Claro")}${b("modo", "oscuro", "Oscuro")}
+    <span style="width:14px"></span>${b("texto", "maria", "María")}${b("texto", "quijote", "Quijote")}
+    <span class="cpl" id="cpl"></span>`;
+}
+
+// ---------- Aplicar a la página ----------
+function aplicar() {
+  const f = FUENTES.find((x) => x.id === prefs.fuente);
+  const t = document.getElementById("texto");
+  const [mv, mh] = MARGENES[prefs.margen];
+  const hoja = t.parentElement;
+  hoja.style.setProperty("--margen-v", mv + "px");
+  hoja.style.setProperty("--margen-h", mh + "px");
+  // De noche, la letra se adelgaza un poco (irradiación), como en la app.
+  const grosor = GROSORES[prefs.grosor] - (vista.modo === "oscuro" ? 30 : 0);
+  Object.entries({
+    "--letra": `${f.css}, Georgia, serif`, "--tam": prefs.tam + "px", "--interlineado": prefs.interlineado,
+    "--ancho": prefs.ancho + "ch", "--columnas": prefs.columnas, "--alineacion": prefs.alineacion,
+    "--guiones": prefs.guiones ? "auto" : "manual", "--grosor": grosor,
+  }).forEach(([k, v]) => t.style.setProperty(k, v));
+  t.dataset.parrafos = prefs.parrafos;
+  t.dataset.columnas = prefs.columnas;
+  const tx = TEXTOS[vista.texto];
+  t.innerHTML = tx.html;
+  document.getElementById("titulo-vista").textContent = tx.titulo;
+  document.getElementById("pie-vista").textContent = tx.pie;
+  document.getElementById("escena").dataset.modo = vista.modo;
+  document.getElementById("dispositivo").dataset.tipo = vista.dispositivo;
+  document.getElementById("panel").innerHTML = panel();
+  document.getElementById("barra-vista").innerHTML = barraVista();
+  localStorage.setItem("proto-tipografia", JSON.stringify(prefs));
+  requestAnimationFrame(medir);
+}
+
+// Cuenta cuántas letras caben de verdad en una línea (lo que más influye en la comodidad).
+function medir() {
+  const p = document.querySelector("#texto p");
+  if (!p) return;
+  const r = document.createRange();
+  r.selectNodeContents(p);
+  const rects = [...r.getClientRects()];
+  const ancho = rects.length ? Math.max(...rects.map((x) => x.width)) : 0;
+  const c = document.createElement("span");
+  c.textContent = "abcdefghijklmnopqrstuvwxyz".repeat(4);
+  c.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap";
+  p.append(c);
+  const porLetra = c.getBoundingClientRect().width / 104;
+  c.remove();
+  const letras = Math.round(ancho / porLetra);
+  const veredicto = letras < 40 ? "corta" : letras <= 75 ? "cómoda" : "larga, cansa la vista";
+  document.getElementById("cpl").innerHTML = `≈ <b>${letras}</b> letras por línea · ${veredicto}`;
+}
+
+// ---------- Interacción ----------
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b?.id === "restablecer") { prefs = { ...INICIAL }; return aplicar(); }
+  const regla = e.target.closest("#regla");
+  if (regla) {
+    const x = (e.clientX - regla.getBoundingClientRect().left) / regla.clientWidth;
+    prefs.tam = Math.round(14 + Math.min(1, Math.max(0, x)) * 18);
+    return aplicar();
+  }
+  if (!b) return;
+  const d = b.dataset;
+  if (d.fuente) prefs.fuente = d.fuente;
+  if (d.tam) prefs.tam = Math.min(32, Math.max(14, prefs.tam + Number(d.tam)));
+  if (d.interlineado) prefs.interlineado = Number(d.interlineado);
+  if (d.margen) prefs.margen = d.margen;
+  if (d.ancho) prefs.ancho = Number(d.ancho);
+  if (d.columnas) prefs.columnas = Number(d.columnas);
+  if (d.alineacion) prefs.alineacion = d.alineacion;
+  if (d.guiones) prefs.guiones = !prefs.guiones;
+  if (d.grosor) prefs.grosor = d.grosor;
+  if (d.parrafos) prefs.parrafos = d.parrafos;
+  if (d.dispositivo) vista.dispositivo = d.dispositivo;
+  if (d.modo) vista.modo = d.modo;
+  if (d.texto) vista.texto = d.texto;
+  aplicar();
+});
+addEventListener("resize", () => requestAnimationFrame(medir));
+document.fonts.ready.then(medir);
+aplicar();
+</script>
+</body>
+</html>
