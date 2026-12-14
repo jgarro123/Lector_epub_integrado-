@@ -322,9 +322,26 @@ test("capítulo solo crea al escribir, conserva una única nota y pide confirmar
   for (const id of ["btn-nota-capitulo", "btn-cuaderno", "hoja-capitulo", "hoja-cuaderno"]) {
     await expect(page.locator("#" + id)).toBeHidden();
   }
+  // Reproduce una reapertura lenta: ya hay porcentaje, pero todavía no ha terminado init.
+  await page.evaluate(() => {
+    const prototipo = customElements.get("foliate-view")!.prototype;
+    const iniciar = prototipo.init;
+    prototipo.init = async function (...args: unknown[]) {
+      await iniciar.apply(this, args);
+      await new Promise<void>((continuar) => {
+        window.addEventListener("terminar-reapertura", () => continuar(), { once: true });
+        document.body.dataset.esperandoVista = "sí";
+      });
+    };
+  });
   await page.locator(".libro-abrir").first().click();
   await expect(page.locator("#progreso")).toContainText("%");
+  await expect(page.locator("body")).toHaveAttribute("data-esperando-vista", "sí");
+  await expect(abrir).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event("terminar-reapertura")));
+  await expect(abrir).toBeEnabled();
   await abrir.click();
+  await expect(editor).toBeVisible();
   await expect(editor).toHaveValue("Un viaje inesperado");
   expect(await contarNotas(page)).toEqual({ vivas: 1, total: 1 });
   await page.locator("#btn-borrar-capitulo").click();

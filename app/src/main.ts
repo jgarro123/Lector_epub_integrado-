@@ -29,6 +29,7 @@ const zona = $("zona-lectura");
 const selector = $<HTMLInputElement>("selector");
 const titulo = $("titulo-libro");
 const progreso = $("progreso");
+const botonCapitulo = $<HTMLButtonElement>("btn-nota-capitulo");
 
 let libroActual: string | null = null; // libroId del libro abierto
 const dispositivo = obtenerDispositivoId(); // promesa: se resuelve una vez y se reutiliza
@@ -92,11 +93,15 @@ async function abrirLibro(libroId: string) {
 
   libroActual = libroId;
   titulo.textContent = libro.titulo;
+  // Foliate anuncia el primer porcentaje antes de terminar de inicializar la vista.
+  // Hasta entonces el lector todavía no puede identificar el capítulo de la nota.
+  botonCapitulo.disabled = true;
   verVista("lector");
   await guardarLibroAbierto(libroId);
   try {
     const marcas = await notas.cargarLibro(libroId); // una marca por pasaje, aunque haya varias notas
     await lector.abrir(archivo, avance?.cfi, marcas);
+    botonCapitulo.disabled = false;
   } catch (error) {
     console.error(error);
     libroActual = null;
