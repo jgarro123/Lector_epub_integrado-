@@ -15,7 +15,7 @@ La conversación con Claude ocurre en Claude (escritorio o móvil), no dentro de
 1. **Ninguna nota se pierde.** La sincronización combina nota a nota; nunca sobrescribe un archivo entero con otro.
 2. **Offline-first.** Todo funciona sin conexión y se sincroniza después. La copia local vive en **IndexedDB**, la base de datos interna del navegador de la app (decidido el 2026-12-13, en lugar de SQLite: no añade plugins nativos y ya está probada).
 3. **Google Drive es la copia maestra.** La copia local de cada dispositivo se puede reconstruir desde el Drive.
-4. **Sin spoilers.** Claude nunca ve ni revela texto posterior a lo que el usuario ya leyó.
+4. **Sin spoilers.** Claude nunca ve ni revela texto posterior a donde está el usuario (§3.3).
 5. **Contexto mínimo.** Las herramientas de Claude devuelven fragmentos pequeños, no capítulos enteros.
 6. **Todo gratis** en uso personal.
 
@@ -110,7 +110,7 @@ El resultado es una **nota breve o larga**, según la situación, anclada al pas
 
 ### 3.3 Reglas
 
-- **Sin spoilers:** el servidor MCP corta todo texto en la **posición máxima alcanzada** (no en la actual: si el usuario vuelve atrás, sigue habiendo leído lo posterior). Además, las instrucciones de las herramientas prohíben a Claude revelar trama futura que conozca por su cuenta, por ejemplo de libros famosos.
+- **Sin spoilers:** el servidor MCP corta todo texto en el **límite de lectura**: el pasaje consultado o, si la consulta empieza en Claude, la **posición actual** del lector. *(Cambiado el 2026-12-13: se descartó la «posición máxima alcanzada», porque hojear un capítulo adelantado la movería y abriría la puerta a spoilers meses después.)* Además, las instrucciones de las herramientas prohíben a Claude revelar trama futura que conozca por su cuenta, por ejemplo de libros famosos.
 - **Poco contexto:** cada llamada devuelve como máximo un pasaje (la selección + su párrafo, con un límite de caracteres). Las notas se listan en formato compacto.
 - **Autoría visible:** toda nota de Claude lleva `autor = claude` y se distingue en la app.
 
@@ -188,7 +188,7 @@ Reutiliza el mecanismo de las consultas (§3.2):
 
 1. **El usuario lo pide:** botón "Actualizar grafo" en la app, o en Claude "actualiza el grafo".
 2. **El servidor MCP prepara el tramo nuevo**, sin IA y con presupuesto fijo:
-   - texto desde la última actualización hasta la posición máxima leída;
+   - texto desde la última actualización hasta la **posición actual** (si la posición actual está antes de lo ya procesado, no hay tramo nuevo);
    - nombres propios (palabras con mayúscula a mitad de frase);
    - solo los que tienen ≥ 2 menciones o ya están en el grafo (por nombre o alias);
    - como máximo 15 nombres, por frecuencia;
@@ -242,7 +242,7 @@ Archivos: `graph/{libroId}/{dispositivoId}.json`, con la misma regla de §5 (cad
 - Los EPUB van en `MI lector/Libros/`; los datos van como JSON en `appDataFolder`.
 - **Cada dispositivo escribe solo en su propio archivo** (`annotations/{libroId}/{dispositivoId}.json`). Todos leen todos y combinan por `id` de nota; si una nota se editó en dos sitios, gana la `version` más alta y la otra queda en el historial.
 - **El servidor MCP de Claude es un "dispositivo" más**, con su propio archivo, así que nunca entra en conflicto con la app.
-- El progreso de lectura usa otra regla: gana la posición más avanzada.
+- El progreso de lectura usa otra regla: gana la posición **más reciente** (la última vez que se leyó, en cualquier dispositivo). No gana la más avanzada, por el mismo motivo que en §3.3: hojear adelante no cuenta como leer.
 
 ## 6. Despliegue de nuevas versiones [en discusión]
 
@@ -294,3 +294,25 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 - **Llaves:** la sesión (accessToken + refreshToken) vive solo en el IndexedDB del dispositivo. «Desconectar» anula el permiso en Google y la borra.
 - **Credencial:** `app/.env.local` (fuera del repositorio) se incrusta al compilar. Google no considera secreto el «client secret» de una app instalada; lo que protege la cuenta es PKCE + el permiso de la persona.
 - **Prueba entre dispositivos:** cada dispositivo escribe solo `prueba-fase0-<dispositivoId>.json` y lee los de los demás (el mismo patrón que usará la sincronización de notas, §5).
+
+### 8.2 Fase 1: Biblioteca y núcleo compartido (v0.2) — especificada el 2026-12-13
+
+**Problema.** Hoy la app solo recuerda «el último libro» y lo reconoce por el nombre del archivo. Las notas necesitan saber de qué libro son, con una respuesta que sea la misma en el PC, en la tablet y en el servidor de Claude.
+
+**Incluye**
+1. **Identidad por contenido:** `libroId` = huella SHA-256 del archivo EPUB. Mismo archivo, mismo libro, se llame como se llame.
+2. **Biblioteca:** cada libro con portada, título, autor y porcentaje leído; el último leído primero; tocar un libro lo abre donde se dejó. El aspecto (cuadrícula de portadas o lista) lo define el trabajo de diseño (`docs/diseno.md`).
+3. **Añadir y quitar** libros en este dispositivo.
+4. **Progreso por libro:** posición actual (CFI), porcentaje y fecha de la última lectura. No se guarda una «posición máxima» (§3.3).
+5. **Migración sin pérdidas** del libro y la posición que ya existen en v0.1.
+6. **Núcleo `core`** en `app/src/core/`: modelo de datos (Libro, Progreso), cálculo del `libroId`, `schemaVersion` y rutas de archivos en el Drive. Regla: nada de pantalla ni de Tauri dentro, para poder moverlo a un paquete propio en la Fase 5, cuando lo use el servidor MCP.
+7. La comprobación de actualizaciones deja de esperar a que cargue el libro.
+
+**No incluye:** notas (Fase 2), subir los libros al Drive y sincronizar (Fase 4), Claude (Fase 5).
+
+**Decisiones**
+- Los libros se suben a `MI lector/Libros/` en la Fase 4, junto con la sincronización. Mientras tanto, se abre el mismo archivo en cada dispositivo y la huella coincide.
+- Sin estanterías ni colecciones por ahora: orden por última lectura y, si la lista crece, un buscador.
+- Otra edición u otro archivo del mismo libro tiene otra huella y es «otro libro». Se acepta: cuando los libros vivan en el Drive, todos los dispositivos usarán el mismo archivo. Si alguna vez hace falta, se añadirá «unir con…».
+
+**Diseño visual:** se trabaja en paralelo en otra sesión (dirección visual, motor de temas a partir de una paleta, `docs/diseno.md`). La Fase 1 construye las pantallas con marcado semántico y las variables del tema; el estilo final se aplica al integrar.
