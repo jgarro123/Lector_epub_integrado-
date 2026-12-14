@@ -89,6 +89,8 @@ body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   -webkit-tap-highlight-color: transparent;
 }
+/* Refuerzo del bloqueo de zoom (ver el meta viewport de index.html): se puede desplazar, no pellizcar. */
+html, body { touch-action: pan-x pan-y; }
 
 ::selection { background: var(--acento-suave); }
 :focus-visible { outline: 2px solid var(--apoyo); outline-offset: 2px; }

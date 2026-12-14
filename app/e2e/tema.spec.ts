@@ -86,3 +86,22 @@ test("las marcas del libro se mezclan como un resaltador de día y se atenúan d
   await page.emulateMedia({ colorScheme: "dark" });
   await expect.poll(mezcla).toBe("normal");
 });
+
+test("el navegador no hace zoom al pellizcar: la app no se encoge ni se queda pegada a un lado", async ({ page }) => {
+  await preparar(page);
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /user-scalable=no/);
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /maximum-scale=1/);
+  await expect(page.locator("html")).toHaveCSS("touch-action", "pan-x pan-y");
+  // Y dentro del libro, igual.
+  await page.locator("#selector").setInputFiles(LIBRO);
+  await expect(page.locator("#progreso")).toContainText("%");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const vista = document.querySelector("foliate-view") as HTMLElement & { renderer: { getContents(): { doc: Document }[] } };
+        const doc = vista.renderer.getContents()[0].doc;
+        return doc.defaultView!.getComputedStyle(doc.documentElement).touchAction;
+      }),
+    )
+    .toBe("pan-x pan-y");
+});

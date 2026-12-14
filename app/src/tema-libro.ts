@@ -24,6 +24,7 @@ html {
   font-optical-sizing: auto;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  touch-action: pan-x pan-y; /* sin zoom del navegador también dentro del libro */
 }
 /* El texto corrido hereda la letra y el color del tema, venga lo que venga en el EPUB. */
 body, p, div, span, li, dd, dt, blockquote, td, th, h1, h2, h3, h4, h5, h6, em, i, b, strong, small, cite, a {
