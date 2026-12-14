@@ -29,6 +29,7 @@ Publicar: sí | no        (¿publicar versión al terminar? Si sí, con qué nú
 
 ## Herramientas
 
+- `.\scripts\despertar-codex.ps1 [-Tarea NNN] [-Acceso total]`: despierta a Codex para que ejecute una tarea él solo (usa el programa de la app de Codex; gasta cuota de Codex, no de Claude). Claude lo lanza al dejar una tarea lista; Juan también puede lanzarlo. `-Acceso total` hace falta para compilar o publicar.
 - `node scripts/puente.mjs estado`: lista las tareas y su estado.
 - `node scripts/puente.mjs nueva "Título"`: crea la siguiente tarea desde `plantilla-tarea.md` (para Claude).
 - Al empezar una sesión de Claude, un hook avisa de los informes nuevos sin revisar.

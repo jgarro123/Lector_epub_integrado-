@@ -13,3 +13,6 @@ keystore.properties
 
 # APK y artefactos que genera scripts/publicar.ps1
 dist-publicar/
+
+# Salidas de Codex al despertarlo (scripts/despertar-codex.ps1)
+.puente/

@@ -8,6 +8,7 @@ Para gastar menos tokens de Claude: **Claude planea y especifica; Codex ejecuta*
 - Los encargos van como tareas en `docs/puente/tareas/` (plantilla y protocolo en `docs/puente/README.md`); Codex responde con informes en `docs/puente/informes/`.
 - `node scripts/puente.mjs estado` lista las tareas; `node scripts/puente.mjs nueva "Título"` crea la siguiente.
 - Un hook SessionStart avisa al empezar de los informes sin revisar.
+- Para que Codex empiece sin que Juan le escriba: `.\scripts\despertar-codex.ps1 -Tarea NNN` (en segundo plano; `-Acceso total` si debe compilar o publicar).
 - El diseño visual sigue en la sesión de diseño de Claude. Codex sigue sus patrones, pero no rediseña.
 - Codex tiene su arnés en `AGENTS.md`: pruebas, publicación y qué archivos son de quién.
 - Claude no implementa lo que ya está encargado a Codex: revisa, corrige la tarea o crea otra.
