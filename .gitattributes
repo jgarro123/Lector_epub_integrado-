@@ -1,0 +1,4 @@
+# Los hooks de git y gradlew se ejecutan con sh: necesitan saltos de línea LF aunque estemos en Windows.
+scripts/git-hooks/* text eol=lf
+*.sh text eol=lf
+gradlew text eol=lf
