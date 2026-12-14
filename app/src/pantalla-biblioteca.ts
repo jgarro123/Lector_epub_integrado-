@@ -1,0 +1,97 @@
+// Pantalla de la biblioteca: las tarjetas de los libros, del último leído al más antiguo.
+// Solo dibuja y avisa de lo que toca la persona; qué hacer (abrir, quitar) lo decide main.ts.
+//
+// El aspecto final (cuadrícula, colores, tipografía) lo define el trabajo de diseño
+// (docs/diseno.md): aquí el marcado es semántico y con clases claras para poder vestirlo.
+import { cargarBiblioteca } from "./biblioteca";
+import type { LibroConProgreso } from "./core/biblioteca";
+
+export interface AccionesBiblioteca {
+  abrir(libroId: string): void;
+  quitar(libroId: string): Promise<void>;
+}
+
+export class PantallaBiblioteca {
+  private urlsPortadas: string[] = []; // para liberar la memoria de las portadas al redibujar
+
+  constructor(
+    private lista: HTMLElement, // <ul> donde van las tarjetas
+    private vacia: HTMLElement, // mensaje de bienvenida cuando no hay libros
+    private acciones: AccionesBiblioteca,
+  ) {}
+
+  async mostrar(): Promise<void> {
+    const libros = await cargarBiblioteca();
+    this.urlsPortadas.forEach((url) => URL.revokeObjectURL(url));
+    this.urlsPortadas = [];
+    this.lista.replaceChildren(...libros.map((x) => this.tarjeta(x)));
+    this.vacia.hidden = libros.length > 0;
+  }
+
+  private tarjeta({ libro, progreso }: LibroConProgreso): HTMLElement {
+    const li = document.createElement("li");
+    li.className = "libro";
+    li.dataset.libroId = libro.libroId;
+
+    // Toda la tarjeta es un botón que abre el libro.
+    const abrir = document.createElement("button");
+    abrir.className = "libro-abrir";
+    abrir.addEventListener("click", () => this.acciones.abrir(libro.libroId));
+
+    let portada: HTMLElement;
+    if (libro.portada) {
+      const img = document.createElement("img");
+      const url = URL.createObjectURL(libro.portada);
+      this.urlsPortadas.push(url);
+      img.src = url;
+      img.alt = "";
+      portada = img;
+    } else {
+      // Sin portada: un "lomo" con el título, para que cada libro se reconozca igual.
+      portada = document.createElement("div");
+      portada.className = "portada-vacia";
+      portada.textContent = libro.titulo;
+    }
+    portada.classList.add("portada");
+
+    const titulo = elemento("span", "libro-titulo", libro.titulo);
+    const autor = elemento("span", "libro-autor", libro.autor);
+    const porcentaje = progreso?.porcentaje ?? 0;
+    const barra = elemento("span", "libro-barra");
+    const relleno = elemento("span", "libro-barra-relleno");
+    relleno.style.width = `${porcentaje}%`;
+    barra.append(relleno);
+    const estado = elemento("span", "libro-porcentaje", progreso ? `${porcentaje} %` : "Sin empezar");
+
+    abrir.append(portada, titulo, autor, barra, estado);
+
+    // Quitar pide confirmación en dos toques: el primero arma el botón, el segundo quita.
+    const quitar = elemento("button", "libro-quitar", "Quitar") as HTMLButtonElement;
+    quitar.setAttribute("aria-label", `Quitar «${libro.titulo}» de este dispositivo`);
+    let armado: ReturnType<typeof setTimeout> | undefined;
+    quitar.addEventListener("click", async () => {
+      if (!armado) {
+        quitar.textContent = "¿Quitar? Toca otra vez";
+        quitar.classList.add("armado");
+        armado = setTimeout(() => {
+          armado = undefined;
+          quitar.textContent = "Quitar";
+          quitar.classList.remove("armado");
+        }, 4000);
+        return;
+      }
+      clearTimeout(armado);
+      await this.acciones.quitar(libro.libroId);
+    });
+
+    li.append(abrir, quitar);
+    return li;
+  }
+}
+
+function elemento(etiqueta: string, clase: string, texto?: string): HTMLElement {
+  const el = document.createElement(etiqueta);
+  el.className = clase;
+  if (texto) el.textContent = texto;
+  return el;
+}

@@ -1,0 +1,17 @@
+// Nombres de los archivos en la carpeta oculta del Drive (appDataFolder).
+// Regla de oro (§5): cada dispositivo escribe solo SUS archivos y lee los de todos.
+// Se usan desde la Fase 4; están aquí para que la app y el servidor de Claude usen los mismos.
+
+export const CLAUDE = "claude"; // el servidor MCP escribe como si fuera un dispositivo más
+
+export const rutas = {
+  biblioteca: (dispositivoId: string) => `biblioteca/${dispositivoId}.json`,
+  progreso: (dispositivoId: string) => `progreso/${dispositivoId}.json`,
+  dispositivo: (dispositivoId: string) => `dispositivos/${dispositivoId}.json`,
+  notas: (libroId: string, autorId: string) => `notas/${libroId}/${autorId}.json`,
+  paletas: (dispositivoId: string) => `paletas/${dispositivoId}.json`,
+  grafo: (libroId: string, autorId: string) => `grafo/${libroId}/${autorId}.json`,
+};
+
+/** Carpeta visible de tu Drive donde irán los EPUB (Fase 4). */
+export const CARPETA_LIBROS = ["MI lector", "Libros"];

@@ -8,14 +8,16 @@
     <script type="module" src="/src/main.ts" defer></script>
   </head>
 
-  <body>
-    <!-- Barra superior: nombre de la app, título del libro abierto y botón para abrir -->
+  <!-- data-vista dice qué pantalla se ve: "biblioteca" o "lector" (lo cambia main.ts) -->
+  <body data-vista="biblioteca">
+    <!-- Barra superior: nombre de la app, título del libro abierto y acciones -->
     <header id="barra">
+      <button id="btn-biblioteca" aria-label="Volver a la biblioteca">‹ Biblioteca</button>
       <span class="marca">MI lector</span>
       <span id="titulo-libro"></span>
       <button id="btn-drive">Drive</button>
-      <button id="btn-abrir">Abrir EPUB</button>
-      <input id="selector" type="file" accept=".epub,application/epub+zip" hidden />
+      <button id="btn-abrir">Añadir libro</button>
+      <input id="selector" type="file" accept=".epub,application/epub+zip" multiple hidden />
     </header>
 
     <!-- Aviso de versión nueva: oculto hasta que se detecte una en GitHub -->
@@ -41,14 +43,18 @@
       </div>
     </section>
 
-    <!-- Zona donde se dibuja el libro -->
-    <main id="zona-lectura">
-      <div id="bienvenida">
+    <!-- Biblioteca: los libros de este dispositivo, el último leído primero -->
+    <main id="biblioteca">
+      <div id="bienvenida" hidden>
         <h1>MI lector</h1>
-        <p>Toca <strong>Abrir EPUB</strong> para empezar a leer.</p>
-        <p class="tenue">El último libro que abras se recordará, junto con tu posición.</p>
+        <p>Toca <strong>Añadir libro</strong> para empezar tu biblioteca.</p>
+        <p class="tenue">Cada libro recuerda dónde lo dejaste.</p>
       </div>
+      <ul id="lista-libros" class="estante"></ul>
     </main>
+
+    <!-- Zona donde se dibuja el libro abierto -->
+    <main id="zona-lectura"></main>
 
     <!-- Barra inferior: pasar página, progreso y versión instalada -->
     <footer id="pie">

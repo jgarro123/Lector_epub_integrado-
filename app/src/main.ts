@@ -1,8 +1,19 @@
-// Punto de entrada de la app: conecta la interfaz (index.html) con el lector,
-// el almacén local, el sistema de actualizaciones y el panel de Google Drive.
+// Punto de entrada de la app: conecta la interfaz (index.html) con el lector, la biblioteca,
+// el sistema de actualizaciones y el panel de Google Drive.
 import { getVersion } from "@tauri-apps/api/app";
 import { Lector, type Ubicacion } from "./lector";
-import { cargarPosicion, cargarUltimoLibro, guardarPosicion, guardarUltimoLibro } from "./almacen";
+import {
+  cargarArchivo,
+  cargarLibro,
+  cargarLibroAbierto,
+  cargarProgreso,
+  guardarLibroAbierto,
+  obtenerDispositivoId,
+  olvidarLibroAbierto,
+} from "./almacen";
+import { anadirLibro, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
+import { leerMetadatos } from "./metadatos";
+import { PantallaBiblioteca } from "./pantalla-biblioteca";
 import { abrirDescarga, buscarActualizacion } from "./actualizaciones";
 import { montarPanelDrive } from "./panel-drive";
 import { reenviarSiEsRetorno } from "./retorno-oauth";
@@ -15,53 +26,99 @@ const selector = $<HTMLInputElement>("selector");
 const titulo = $("titulo-libro");
 const progreso = $("progreso");
 
-let libroActual: string | null = null; // nombre del libro abierto
+let libroActual: string | null = null; // libroId del libro abierto
+const dispositivo = obtenerDispositivoId(); // promesa: se resuelve una vez y se reutiliza
 
-const lector = new Lector(zona, (ubicacion: Ubicacion) => {
+// Cambia entre la biblioteca y el lector (el CSS muestra u oculta según data-vista).
+function verVista(vista: "biblioteca" | "lector") {
+  document.body.dataset.vista = vista;
+}
+
+const lector = new Lector(zona, async (ubicacion: Ubicacion) => {
   if (ubicacion.fraction !== undefined) {
     const capitulo = ubicacion.tocItem?.label ? ` · ${ubicacion.tocItem.label}` : "";
     progreso.textContent = `${Math.round(ubicacion.fraction * 100)} %${capitulo}`;
   }
-  if (libroActual && ubicacion.cfi) guardarPosicion(libroActual, ubicacion.cfi);
+  if (libroActual && ubicacion.cfi) {
+    await registrarLectura(
+      libroActual,
+      { cfi: ubicacion.cfi, fraccion: ubicacion.fraction, capitulo: ubicacion.tocItem?.label },
+      await dispositivo,
+    );
+  }
 });
 
-async function abrirLibro(archivo: Blob, nombre: string) {
+const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
+  abrir: (libroId) => abrirLibro(libroId),
+  quitar: async (libroId) => {
+    await quitarLibro(libroId);
+    await biblioteca.mostrar();
+  },
+});
+
+async function mostrarBiblioteca() {
+  libroActual = null;
+  titulo.textContent = "";
+  progreso.textContent = "";
+  verVista("biblioteca");
+  await biblioteca.mostrar();
+}
+
+async function abrirLibro(libroId: string) {
+  const [libro, archivo, avance] = await Promise.all([
+    cargarLibro(libroId),
+    cargarArchivo(libroId),
+    cargarProgreso(libroId),
+  ]);
+  if (!libro || !archivo) return mostrarBiblioteca(); // ya no está en este dispositivo
+
+  libroActual = libroId;
+  titulo.textContent = libro.titulo;
+  verVista("lector");
+  await guardarLibroAbierto(libroId);
   try {
-    libroActual = nombre;
-    const posicion = await cargarPosicion(nombre);
-    titulo.textContent = await lector.abrir(archivo, posicion);
+    await lector.abrir(archivo, avance?.cfi);
   } catch (error) {
     console.error(error);
     libroActual = null;
-    titulo.textContent = "";
-    zona.innerHTML = `<div id="bienvenida"><p>No se pudo abrir el libro.</p><p class="tenue">${String(error)}</p></div>`;
+    zona.innerHTML = `<div class="error-lector"><p>No se pudo abrir el libro.</p><p class="tenue">${String(error)}</p></div>`;
   }
 }
 
-// Botón "Abrir EPUB": abre el selector de archivos del sistema.
+// "Añadir libro": abre el selector de archivos del sistema (se pueden elegir varios).
 $("btn-abrir").addEventListener("click", () => selector.click());
 selector.addEventListener("change", async () => {
-  const archivo = selector.files?.[0];
-  if (!archivo) return;
-  await guardarUltimoLibro({ nombre: archivo.name, archivo });
-  await abrirLibro(archivo, archivo.name);
+  const archivos = Array.from(selector.files ?? []);
   selector.value = "";
+  if (archivos.length === 0) return;
+  const anadidos: string[] = [];
+  for (const archivo of archivos) {
+    try {
+      anadidos.push((await anadirLibro(archivo, leerMetadatos)).libro.libroId);
+    } catch (error) {
+      console.error(`No se pudo añadir ${archivo.name}`, error);
+    }
+  }
+  // Con un solo libro, se abre directamente; con varios, se muestra la biblioteca.
+  if (anadidos.length === 1) await abrirLibro(anadidos[0]);
+  else await mostrarBiblioteca();
+});
+
+// Volver a la biblioteca: la próxima vez que abras la app empezará ahí.
+$("btn-biblioteca").addEventListener("click", async () => {
+  await olvidarLibroAbierto();
+  await mostrarBiblioteca();
 });
 
 // Pasar página: botones, teclado y (dentro del libro) deslizar el dedo.
 $("btn-anterior").addEventListener("click", () => lector.anterior());
 $("btn-siguiente").addEventListener("click", () => lector.siguiente());
-document.addEventListener("keydown", (ev) => lector.teclado(ev));
+document.addEventListener("keydown", (ev) => {
+  if (libroActual) lector.teclado(ev);
+});
 
-// Al arrancar: mostrar la versión, reabrir el último libro y buscar actualizaciones.
-async function arrancar() {
-  // Fuera de Tauri (por ejemplo, probando en un navegador normal) no hay versión de app.
-  const version = await getVersion().catch(() => "0.0.0");
-  $("version").textContent = `v${version}`;
-
-  const ultimo = await cargarUltimoLibro();
-  if (ultimo) await abrirLibro(ultimo.archivo, ultimo.nombre);
-
+// Pregunta a GitHub si hay una versión nueva. Va por su cuenta: no espera a que cargue ningún libro.
+async function comprobarActualizaciones(version: string) {
   try {
     const nueva = await buscarActualizacion(version);
     if (nueva) {
@@ -73,6 +130,25 @@ async function arrancar() {
   } catch (error) {
     console.warn("No se pudo comprobar si hay actualizaciones", error);
   }
+}
+
+// Al arrancar: versión, actualizaciones (en paralelo), migración desde la v0.1 y
+// reabrir el libro que estaba abierto, o mostrar la biblioteca.
+async function arrancar() {
+  // Fuera de Tauri (por ejemplo, probando en un navegador normal) no hay versión de app.
+  const version = await getVersion().catch(() => "0.0.0");
+  $("version").textContent = `v${version}`;
+  void comprobarActualizaciones(version);
+
+  try {
+    await migrarDesdeV01(leerMetadatos, await dispositivo);
+  } catch (error) {
+    console.error("No se pudo migrar el libro de la v0.1", error);
+  }
+
+  const abierto = await cargarLibroAbierto();
+  if (abierto) await abrirLibro(abierto);
+  else await mostrarBiblioteca();
 }
 
 // Si esta página es la ventana emergente que vuelve de Google (solo en navegador), no arranca la app.

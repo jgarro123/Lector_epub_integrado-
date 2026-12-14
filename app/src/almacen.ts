@@ -1,59 +1,128 @@
-// Almacén local muy simple sobre IndexedDB (la base de datos que trae el navegador interno).
-// Guarda el último libro abierto, la posición de lectura de cada libro y la sesión de Google.
-// Más adelante esto se convertirá en la "copia local" de la especificación, sincronizada con Drive.
+// Almacén local sobre IndexedDB (la base de datos que trae el navegador interno de la app).
+// Es la "copia local" de la especificación: funciona sin internet y, desde la Fase 4,
+// se sincronizará con el Drive. El esquema completo está en el draw.io (pestaña 6).
+//
+// Tablas ("almacenes de objetos"):
+//   datos     clave → valor: id del dispositivo, sesión de Google, libro abierto…
+//   libros    un registro por libro (sin el archivo, para que listar sea rápido)
+//   archivos  el EPUB completo de cada libro
+//   progreso  dónde va la lectura de cada libro
 
 import type { Sesion } from "./google";
+import type { Libro, Progreso } from "./core/modelo";
 
 const BD = "mi-lector";
-const TABLA = "datos";
+const VERSION_BD = 2; // v1 (app 0.1.x) solo tenía "datos"; v2 añade libros, archivos y progreso
+
+type Tabla = "datos" | "libros" | "archivos" | "progreso";
 
 function abrirBD(): Promise<IDBDatabase> {
   return new Promise((resolver, rechazar) => {
-    const peticion = indexedDB.open(BD, 1);
-    peticion.onupgradeneeded = () => peticion.result.createObjectStore(TABLA);
-    peticion.onsuccess = () => resolver(peticion.result);
+    const peticion = indexedDB.open(BD, VERSION_BD);
+    // Se ejecuta al crear la base de datos o al subir de versión: crea solo lo que falte.
+    peticion.onupgradeneeded = (ev) => {
+      const bd = peticion.result;
+      if (ev.oldVersion < 1) bd.createObjectStore("datos");
+      if (ev.oldVersion < 2) {
+        bd.createObjectStore("libros", { keyPath: "libroId" });
+        bd.createObjectStore("archivos", { keyPath: "libroId" });
+        bd.createObjectStore("progreso", { keyPath: "libroId" });
+      }
+    };
+    peticion.onsuccess = () => {
+      // Si otra pestaña o una versión nueva necesita la base de datos, la soltamos.
+      peticion.result.onversionchange = () => peticion.result.close();
+      resolver(peticion.result);
+    };
     peticion.onerror = () => rechazar(peticion.error);
   });
 }
 
-async function leer<T>(clave: string): Promise<T | undefined> {
+// Abre la base de datos, ejecuta una operación y la cierra al terminar.
+// Cerrar cada vez es barato y evita conexiones colgadas (por ejemplo, al migrar de versión).
+async function operar<T>(
+  tablas: Tabla[],
+  modo: IDBTransactionMode,
+  operacion: (tx: IDBTransaction) => IDBRequest | void,
+): Promise<T> {
   const bd = await abrirBD();
-  return new Promise((resolver, rechazar) => {
-    const peticion = bd.transaction(TABLA).objectStore(TABLA).get(clave);
-    peticion.onsuccess = () => resolver(peticion.result as T | undefined);
-    peticion.onerror = () => rechazar(peticion.error);
+  return new Promise<T>((resolver, rechazar) => {
+    const tx = bd.transaction(tablas, modo);
+    const peticion = operacion(tx);
+    tx.oncomplete = () => {
+      bd.close();
+      resolver(peticion ? (peticion.result as T) : (undefined as T));
+    };
+    tx.onerror = () => {
+      bd.close();
+      rechazar(tx.error);
+    };
   });
 }
 
-async function escribir(clave: string, valor: unknown): Promise<void> {
-  const bd = await abrirBD();
-  return new Promise((resolver, rechazar) => {
-    const tx = bd.transaction(TABLA, "readwrite");
-    tx.objectStore(TABLA).put(valor, clave);
-    tx.oncomplete = () => resolver();
-    tx.onerror = () => rechazar(tx.error);
+// --- Clave → valor (tabla "datos") ---
+const leer = <T>(clave: string) =>
+  operar<T | undefined>(["datos"], "readonly", (tx) => tx.objectStore("datos").get(clave));
+const escribir = (clave: string, valor: unknown) =>
+  operar<void>(["datos"], "readwrite", (tx) => void tx.objectStore("datos").put(valor, clave));
+const borrar = (clave: string) =>
+  operar<void>(["datos"], "readwrite", (tx) => void tx.objectStore("datos").delete(clave));
+
+// --- Biblioteca ---
+
+/** Guarda (o reemplaza) un libro junto con su archivo, en una sola operación. */
+export const guardarLibro = (libro: Libro, archivo: Blob) =>
+  operar<void>(["libros", "archivos"], "readwrite", (tx) => {
+    tx.objectStore("libros").put(libro);
+    tx.objectStore("archivos").put({ libroId: libro.libroId, epub: archivo });
   });
+
+export const cargarLibro = (libroId: string) =>
+  operar<Libro | undefined>(["libros"], "readonly", (tx) => tx.objectStore("libros").get(libroId));
+
+export const listarLibros = () =>
+  operar<Libro[]>(["libros"], "readonly", (tx) => tx.objectStore("libros").getAll());
+
+export async function cargarArchivo(libroId: string): Promise<Blob | undefined> {
+  const registro = await operar<{ epub: Blob } | undefined>(["archivos"], "readonly", (tx) =>
+    tx.objectStore("archivos").get(libroId),
+  );
+  return registro?.epub;
 }
 
-async function borrar(clave: string): Promise<void> {
-  const bd = await abrirBD();
-  return new Promise((resolver, rechazar) => {
-    const tx = bd.transaction(TABLA, "readwrite");
-    tx.objectStore(TABLA).delete(clave);
-    tx.oncomplete = () => resolver();
-    tx.onerror = () => rechazar(tx.error);
+/** Quita un libro de este dispositivo: su ficha, su archivo y su progreso. */
+export const borrarLibro = (libroId: string) =>
+  operar<void>(["libros", "archivos", "progreso"], "readwrite", (tx) => {
+    for (const tabla of ["libros", "archivos", "progreso"]) tx.objectStore(tabla).delete(libroId);
   });
-}
 
-export interface LibroGuardado {
-  nombre: string; // nombre del archivo, sirve de identificador provisional
+// --- Progreso de lectura ---
+export const guardarProgreso = (progreso: Progreso) =>
+  operar<void>(["progreso"], "readwrite", (tx) => void tx.objectStore("progreso").put(progreso));
+
+export const cargarProgreso = (libroId: string) =>
+  operar<Progreso | undefined>(["progreso"], "readonly", (tx) => tx.objectStore("progreso").get(libroId));
+
+export const listarProgresos = () =>
+  operar<Progreso[]>(["progreso"], "readonly", (tx) => tx.objectStore("progreso").getAll());
+
+// --- Libro abierto (para reabrirlo al arrancar) ---
+export const guardarLibroAbierto = (libroId: string) => escribir("libro-abierto", libroId);
+export const cargarLibroAbierto = () => leer<string>("libro-abierto");
+export const olvidarLibroAbierto = () => borrar("libro-abierto");
+
+// --- Datos de la v0.1, solo para migrarlos (ver biblioteca.ts) ---
+// En la v0.1 se guardaba un único libro con su nombre de archivo y la posición por nombre.
+export interface LibroV01 {
+  nombre: string;
   archivo: Blob;
 }
-
-export const guardarUltimoLibro = (libro: LibroGuardado) => escribir("ultimo-libro", libro);
-export const cargarUltimoLibro = () => leer<LibroGuardado>("ultimo-libro");
-export const guardarPosicion = (nombre: string, cfi: string) => escribir(`posicion:${nombre}`, cfi);
-export const cargarPosicion = (nombre: string) => leer<string>(`posicion:${nombre}`);
+export const cargarLibroV01 = () => leer<LibroV01>("ultimo-libro");
+export const cargarPosicionV01 = (nombre: string) => leer<string>(`posicion:${nombre}`);
+export async function borrarDatosV01(nombre: string): Promise<void> {
+  await borrar("ultimo-libro");
+  await borrar(`posicion:${nombre}`);
+}
 
 // --- Sesión de Google ---
 // Las llaves de acceso a tu Drive se guardan SOLO aquí, en el almacén privado de la app en este
@@ -63,7 +132,7 @@ export const cargarSesion = () => leer<Sesion>("sesion-google");
 export const borrarSesion = () => borrar("sesion-google");
 
 // Identificador al azar de este dispositivo. Se crea la primera vez y no cambia nunca:
-// servirá para que cada dispositivo escriba su propio archivo en el Drive (ver especificación §5).
+// cada dispositivo escribirá su propio archivo en el Drive (especificación §5).
 export async function obtenerDispositivoId(): Promise<string> {
   const existente = await leer<string>("dispositivo-id");
   if (existente) return existente;

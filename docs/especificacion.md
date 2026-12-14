@@ -282,7 +282,7 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 |---|---|---|
 | ✅ Base | Lector, actualizaciones, pruebas | v0.1.0 |
 | ✅ 0 | **Prueba de riesgo:** iniciar sesión con Google y escribir/leer un JSON en `appDataFolder`, desde la tablet y desde el PC. Si falla en Android, se evalúa Capacitor antes de seguir. *Superada el 13-12-2026: PC y tablet leen y escriben el mismo Drive. Android funciona con Tauri: no hace falta Capacitor* | v0.1.1 |
-| 1 | Biblioteca (varios libros, identificados por hash) y paquete `core` compartido | v0.2 |
+| 1 | Biblioteca (varios libros, identificados por hash) y paquete `core` compartido. *Programada el 13-12-2026; falta probarla en la tablet* | v0.2 |
 | 2 | **Notas v1 en local** (§2.2), con el modelo preparado para sincronizar | v0.3 |
 | 3 | Motor de sincronización como lógica pura, con pruebas exhaustivas (sin red) | — |
 | 4 | Conectar el Drive como transporte; prueba real PC ↔ tablet | v0.4 |

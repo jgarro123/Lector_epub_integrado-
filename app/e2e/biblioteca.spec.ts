@@ -1,0 +1,110 @@
+// Pruebas de extremo a extremo de la biblioteca (Fase 1).
+import { expect, test, type Page } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
+const PRUEBA = path.join(FIXTURES, "prueba.epub");
+const CON_PORTADA = path.join(FIXTURES, "con-portada.epub");
+
+// GitHub "responde" que no hay versiones: las pruebas no dependen de internet.
+async function preparar(page: Page) {
+  await page.route("https://api.github.com/**", (r) => r.fulfill({ status: 404, body: "{}" }));
+  await page.goto("/");
+}
+
+const tarjetas = (page: Page) => page.locator("#lista-libros .libro");
+
+test("añadir un libro lo abre, y al volver aparece en la biblioteca con su progreso", async ({ page }) => {
+  await preparar(page);
+  await expect(page.locator("#bienvenida")).toBeVisible();
+
+  await page.locator("#selector").setInputFiles(PRUEBA);
+  await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
+  await expect(page.locator("#progreso")).toContainText("%");
+  await page.locator("#btn-siguiente").click();
+
+  await page.locator("#btn-biblioteca").click();
+  await expect(page.locator("#bienvenida")).toBeHidden();
+  await expect(tarjetas(page)).toHaveCount(1);
+  await expect(tarjetas(page).locator(".libro-titulo")).toHaveText("Libro de prueba");
+  await expect(tarjetas(page).locator(".libro-porcentaje")).toContainText("%");
+});
+
+test("muestra autor y portada del EPUB, y el último leído va primero", async ({ page }) => {
+  await preparar(page);
+  await page.locator("#selector").setInputFiles([PRUEBA, CON_PORTADA]); // varios a la vez → biblioteca
+  await expect(tarjetas(page)).toHaveCount(2);
+
+  const conPortada = tarjetas(page).filter({ hasText: "Libro con portada" });
+  await expect(conPortada.locator(".libro-autor")).toHaveText("Autora de Prueba");
+  await expect(conPortada.locator("img.portada")).toBeVisible();
+  await expect(tarjetas(page).filter({ hasText: "Libro de prueba" }).locator(".portada-vacia")).toBeVisible();
+
+  // Abrir «Libro de prueba» lo convierte en el último leído.
+  await tarjetas(page).filter({ hasText: "Libro de prueba" }).locator(".libro-abrir").click();
+  await expect(page.locator("#progreso")).toContainText("%");
+  await page.locator("#btn-biblioteca").click();
+  await expect(tarjetas(page).first().locator(".libro-titulo")).toHaveText("Libro de prueba");
+});
+
+test("el mismo archivo con otro nombre no se duplica", async ({ page }) => {
+  await preparar(page);
+  await page.locator("#selector").setInputFiles(PRUEBA);
+  await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
+  await page.locator("#btn-biblioteca").click();
+
+  await page.locator("#selector").setInputFiles({
+    name: "copia con otro nombre.epub",
+    mimeType: "application/epub+zip",
+    buffer: fs.readFileSync(PRUEBA),
+  });
+  await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
+  await page.locator("#btn-biblioteca").click();
+  await expect(tarjetas(page)).toHaveCount(1);
+});
+
+test("quitar un libro pide un segundo toque", async ({ page }) => {
+  await preparar(page);
+  await page.locator("#selector").setInputFiles([PRUEBA, CON_PORTADA]);
+  await expect(tarjetas(page)).toHaveCount(2);
+
+  const quitar = tarjetas(page).filter({ hasText: "Libro con portada" }).locator(".libro-quitar");
+  await quitar.click();
+  await expect(quitar).toHaveText("¿Quitar? Toca otra vez");
+  await expect(tarjetas(page)).toHaveCount(2); // el primer toque no borra nada
+  await quitar.click();
+  await expect(tarjetas(page)).toHaveCount(1);
+});
+
+test("si vuelves a la biblioteca, la app arranca en la biblioteca", async ({ page }) => {
+  await preparar(page);
+  await page.locator("#selector").setInputFiles(PRUEBA);
+  await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
+  await page.locator("#btn-biblioteca").click();
+
+  await page.reload();
+  await expect(tarjetas(page)).toHaveCount(1);
+  await expect(page.locator("#zona-lectura")).toBeHidden();
+});
+
+test("el aviso de versión nueva sale aunque haya un libro abierto", async ({ page }) => {
+  await page.route("https://api.github.com/**", (r) =>
+    r.fulfill({
+      json: {
+        tag_name: "v99.0.0",
+        html_url: "https://github.com/x/y/releases/tag/v99.0.0",
+        draft: false,
+        prerelease: false,
+        assets: [],
+      },
+    }),
+  );
+  await page.goto("/");
+  await page.locator("#selector").setInputFiles(PRUEBA);
+  await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
+  await page.reload(); // arranca reabriendo el libro
+  await expect(page.locator("#aviso-version")).toBeVisible();
+  await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
+});
