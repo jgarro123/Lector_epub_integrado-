@@ -1,6 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+    <!-- Tema de la app en Android. El fondo de la ventana es el color del papel del tema Manila:
+         así, al abrir la app no hay un destello blanco antes de que cargue la página. -->
     <style name="Theme.mi_lector" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+        <item name="android:windowBackground">@color/papel</item>
     </style>
+    <color name="papel">#ebe2cc</color>
 </resources>

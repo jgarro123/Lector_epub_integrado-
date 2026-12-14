@@ -15,7 +15,8 @@
       {
         "title": "MI lector",
         "width": 1000,
-        "height": 760
+        "height": 760,
+        "backgroundColor": "#ebe2cc"
       }
     ],
     "security": {
