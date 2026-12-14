@@ -1,0 +1,107 @@
+/* Base común de los prototipos.
+   La "plantilla de tema": solo entran cuatro colores (papel, tinta, acento, apoyo)
+   y el resto se deriva mezclándolos. Cambia la paleta y todo se reacomoda. */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+
+.escena {
+  /* Derivados: mezclas en OKLab, que respetan cómo percibe el ojo la luminosidad. */
+  --superficie: color-mix(in oklab, var(--papel) 94%, var(--tinta));
+  --hundido: color-mix(in oklab, var(--papel) 87%, var(--tinta));
+  --borde: color-mix(in oklab, var(--papel) 80%, var(--tinta));
+  --tenue: color-mix(in oklab, var(--tinta) 62%, var(--papel));
+  --acento-suave: color-mix(in oklab, var(--acento) 15%, var(--papel));
+  --mesa: color-mix(in oklab, var(--papel) 80%, var(--tinta));
+  /* Lo de Claude: siempre neutro, derivado de la tinta. */
+  --claude: color-mix(in oklab, var(--tinta) 55%, var(--papel));
+  /* Fuerza de los subrayados del usuario: menos opacos de noche para no deslumbrar. */
+  --fuerza-marca: 50%;
+
+  min-height: 100vh;
+  padding: 32px 28px 48px;
+  background: var(--mesa);
+  color: var(--tinta);
+  transition: background .3s;
+}
+.escena[data-modo="oscuro"] { --fuerza-marca: 38%; --mesa: color-mix(in oklab, var(--papel) 70%, black); }
+
+/* ---------- Cabecera del prototipo (no es parte de la app) ---------- */
+.controles {
+  max-width: 1110px;
+  margin: 0 auto 28px;
+  display: grid;
+  grid-template-columns: 1.1fr 1.3fr 1fr;
+  gap: 28px;
+  align-items: start;
+}
+.controles h1 { margin: 0; font-size: 2.4rem; line-height: 1; }
+.controles .sobre { margin: 0 0 6px; font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); }
+.controles .lema { margin: 10px 0 0; color: var(--tenue); line-height: 1.45; }
+.ficha-tecnica { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: .88rem; line-height: 1.4; }
+.ficha-tecnica dt { color: var(--tenue); }
+.ficha-tecnica dd { margin: 0; }
+.mandos { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.grupo { display: inline-flex; border: 1px solid var(--borde); border-radius: 999px; padding: 3px; background: var(--papel); }
+.grupo button {
+  font: inherit; font-size: .85rem; color: var(--tenue); background: none; border: 0;
+  padding: 5px 12px; border-radius: 999px; cursor: pointer;
+}
+.grupo button.activo { background: var(--tinta); color: var(--papel); }
+.muestras { display: flex; gap: 10px; font-size: .75rem; color: var(--tenue); }
+.muestras span { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.muestras i { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--borde); }
+
+/* ---------- Estructura de las dos pantallas ---------- */
+.dispositivos { display: flex; gap: 30px; justify-content: center; flex-wrap: wrap; }
+.pantalla {
+  width: 540px;
+  height: 820px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  background: var(--papel);
+  color: var(--tinta);
+  box-shadow: 0 40px 70px -40px rgb(0 0 0 / .55), 0 0 0 1px color-mix(in oklab, var(--tinta) 12%, transparent);
+}
+.barra { display: flex; align-items: center; gap: 10px; flex: none; }
+.relleno { flex: 1; }
+.desplazable { flex: 1; overflow: auto; scrollbar-width: thin; }
+.pagina { flex: 1; overflow: hidden; position: relative; }
+.pie { flex: none; display: flex; align-items: center; gap: 12px; }
+.recorrido { flex: 1; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.estante { list-style: none; margin: 0; padding: 0; }
+.portada { position: relative; overflow: hidden; }
+.boton { font: inherit; color: inherit; cursor: pointer; }
+.asterisco { width: 1em; height: 1em; vertical-align: -0.12em; }
+
+/* Progreso: --p va de 0 a 1 */
+.progreso { height: 3px; background: var(--hundido); }
+.progreso span { display: block; height: 100%; width: calc(var(--p) * 100%); background: var(--acento); }
+.pista { position: relative; width: 100%; height: 4px; background: var(--hundido); }
+.pista .avance { position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 100%); background: var(--acento); }
+.pista .tic { position: absolute; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--marca); }
+.pista .tic.de-claude { background: var(--papel); border: 1.5px solid var(--claude); }
+
+/* Subrayados del usuario: su color, translúcido, sin cambiar el color del texto. */
+mark {
+  color: inherit;
+  background: color-mix(in oklab, var(--marca) var(--fuerza-marca), transparent);
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding: 0 1px;
+}
+mark.con-nota { border-bottom: 2px solid var(--marca); }
+
+/* Marca de Claude: punteada y neutra. Nunca rellena con color. */
+.marca-claude {
+  text-decoration: underline dotted var(--claude);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.globo.de-claude { border: 1.5px dashed var(--claude); }
+.globo.de-claude header { color: var(--tenue); display: flex; align-items: center; gap: 8px; }
+.globo.de-claude .etiqueta { margin-left: auto; }
+.globo footer { display: flex; gap: 8px; }

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Dirección B · Lámpara</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..700,0..100;1,9..144,300..700,0..100&family=Literata:ital,opsz,wght@0,7..72,300..600;1,7..72,300..400&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="comun.css" />
+<style>
+/* Lámpara: leer de noche. Pensada primero en oscuro: un cuarto en penumbra,
+   la luz ámbar de una lámpara y los libros como lomos en una repisa. */
+.escena { font-family: "Fraunces", serif; font-variation-settings: "SOFT" 100; font-size: 16px; }
+.controles h1 { font-style: italic; font-weight: 500; color: var(--acento); }
+
+.pantalla {
+  border-radius: 28px;
+  background:
+    radial-gradient(110% 60% at 12% -5%, color-mix(in oklab, var(--acento) 16%, transparent), transparent 62%),
+    var(--papel);
+}
+/* Grano fino, como de foto nocturna */
+.pantalla::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: overlay; opacity: .5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+}
+
+.barra { padding: 22px 24px 10px; }
+.marca { font-style: italic; font-weight: 600; font-size: 1.45rem; letter-spacing: -.01em; }
+.marca .mi { color: var(--acento); font-style: normal; }
+.boton {
+  border: 1px solid var(--borde); background: var(--superficie); border-radius: 999px;
+  padding: 8px 16px; font-size: .92rem;
+}
+.boton.primario {
+  background: var(--acento); color: var(--papel); border-color: transparent; font-weight: 600;
+  box-shadow: 0 8px 22px -8px color-mix(in oklab, var(--acento) 70%, transparent);
+  margin-top: 16px;
+}
+.boton.icono { padding: 8px 13px; }
+.insignia {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 4px;
+  border-radius: 99px; background: var(--acento); color: var(--papel); font-size: .75rem; font-weight: 700;
+}
+
+.rotulo { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 26px 12px; font-style: italic; font-size: 1.1rem; color: var(--tenue); }
+.rotulo .cuenta { font-size: .85rem; font-style: normal; }
+
+.portada {
+  aspect-ratio: 2 / 3; border-radius: 3px 7px 7px 3px; color: #f4ead5; padding: 12px 11px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  background: linear-gradient(90deg, rgb(0 0 0 / .32), rgb(255 255 255 / .08) 4%, transparent 9%), var(--portada);
+  box-shadow: 0 14px 26px -12px rgb(0 0 0 / .6);
+}
+.p-titulo { font-style: italic; font-weight: 600; font-size: 1.25rem; line-height: 1.05; font-variation-settings: "SOFT" 100, "WONK" 1; }
+.p-autor { font-size: .72rem; opacity: .8; letter-spacing: .02em; }
+
+.destacado {
+  margin: 0 20px; padding: 20px; border-radius: 22px; display: flex; gap: 20px; align-items: center;
+  background: color-mix(in oklab, var(--superficie) 85%, transparent);
+  box-shadow: 0 0 0 1px var(--borde);
+}
+.destacado .portada { width: 118px; flex: none; }
+.destacado .titulo { margin: 0; font-weight: 500; font-size: 2.1rem; line-height: 1; font-variation-settings: "SOFT" 100, "WONK" 1; }
+.destacado .autor { margin: 4px 0 16px; color: var(--tenue); }
+.destacado .progreso { height: 5px; border-radius: 9px; overflow: hidden; }
+.destacado .progreso span { border-radius: 9px; box-shadow: 0 0 12px var(--acento); }
+.destacado .meta { margin: 8px 0 0; font-size: .85rem; color: var(--tenue); }
+.signatura, .sello { display: none; }
+
+/* La repisa: cada libro es un lomo; la cinta ámbar asoma según lo leído */
+.estante {
+  display: flex; align-items: flex-end; gap: 5px; padding: 18px 26px 0; margin: 0 20px 8px;
+  border-bottom: 12px solid var(--hundido); border-radius: 0 0 4px 4px;
+  box-shadow: 0 14px 18px -12px rgb(0 0 0 / .5);
+}
+.libro { position: relative; flex: none; width: 44px; }
+.libro:nth-child(2n) { width: 50px; }
+.libro:nth-child(3n) { width: 40px; }
+.libro .datos { display: none; }
+.libro .portada {
+  aspect-ratio: auto; height: 210px; padding: 12px 0; align-items: center; justify-content: flex-start;
+  writing-mode: vertical-rl; transform: rotate(180deg); border-radius: 3px 3px 2px 2px;
+  background: linear-gradient(90deg, rgb(0 0 0 / .3), rgb(255 255 255 / .12) 30%, rgb(0 0 0 / .15)), var(--portada);
+}
+.libro:nth-child(3n) .portada { height: 232px; }
+.libro:nth-child(4n+1) .portada { height: 190px; }
+.libro:nth-child(5n+2) .portada { height: 246px; }
+.libro .p-titulo { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.libro .p-autor { display: none; }
+/* cinta marcapáginas: más larga cuanto más leído */
+.libro::before {
+  content: ""; position: absolute; z-index: 1; left: 64%; top: 0; width: 6px;
+  height: calc(var(--p) * 26px + 6px); transform: translateY(-40%);
+  background: var(--acento); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+}
+
+/* Lectura */
+.titulo-libro { font-style: italic; color: var(--tenue); }
+.pagina { padding: 22px 50px 0; }
+.cabecera { margin: 0 0 18px; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+.capitulo { margin: 0 0 18px; font-weight: 400; display: flex; align-items: baseline; gap: 12px; color: var(--tenue); font-style: italic; }
+.capitulo b { font-size: 3rem; line-height: 1; color: var(--acento); font-style: italic; font-weight: 500; text-shadow: 0 0 28px color-mix(in oklab, var(--acento) 55%, transparent); }
+.pagina > p:not(.cabecera) { font-family: "Literata", serif; font-size: 19px; line-height: 1.66; margin: 0 0 .7em; }
+/* Texto claro sobre fondo oscuro parece más grueso (irradiación): de noche se adelgaza un poco. */
+.escena[data-modo="oscuro"] .pagina > p:not(.cabecera) { font-weight: 340; }
+.escena[data-modo="oscuro"] .globo p { font-weight: 340; }
+
+.globo.de-claude {
+  margin: 4px -14px 16px; padding: 12px 16px; border-radius: 18px;
+  background: color-mix(in oklab, var(--superficie) 80%, transparent); font-size: .95rem; line-height: 1.5;
+}
+.globo.de-claude header { font-size: .85rem; }
+.globo.de-claude header b { color: var(--tinta); font-weight: 600; }
+.globo.de-claude .etiqueta { border: 1px solid var(--borde); border-radius: 99px; padding: 1px 9px; font-size: .75rem; }
+.globo p { margin: 6px 0 10px; }
+.globo footer .boton { padding: 5px 12px; font-size: .82rem; }
+
+.pie { padding: 12px 22px 22px; }
+.pie .boton.icono { width: 44px; height: 44px; padding: 0; font-size: 1.4rem; }
+.pista { height: 4px; border-radius: 9px; }
+.pista .avance { border-radius: 9px; box-shadow: 0 0 10px var(--acento); }
+.pie .meta { font-size: .82rem; color: var(--tenue); }
+</style>
+</head>
+<body>
+<script src="comun.js"></script>
+<script>
+montar({
+  letra: "B",
+  nombre: "Lámpara",
+  modoInicial: "oscuro",
+  lema: "Leer de noche en la tablet. Pensada primero en oscuro: un cuarto en penumbra, la luz ámbar de una lámpara que cae desde una esquina y los libros como lomos en una repisa, con su cinta marcapáginas asomando.",
+  ficha: [
+    ["Tipografía", "Fraunces (suave, con carácter) para la interfaz; Literata, hecha para pantallas, para el libro"],
+    ["Textura", "Halo de luz y grano fino de foto nocturna"],
+    ["Biblioteca", "Repisa de lomos; la cinta crece con lo leído"],
+    ["Claude", "Asterisco, subrayado punteado, globo de borde discontinuo"],
+    ["Tono", "Íntimo, cálido, nocturno"],
+  ],
+  paletas: {
+    "Ámbar": {
+      oscuro: { papel: "#121a1c", tinta: "#ebe0c8", acento: "#e9a54b", apoyo: "#86a89f" },
+      claro: { papel: "#f2e9d6", tinta: "#1e2729", acento: "#a85f14", apoyo: "#3d6a60" },
+    },
+    "Luna": {
+      oscuro: { papel: "#11141c", tinta: "#e3e2ea", acento: "#a9c3ea", apoyo: "#d6b49e" },
+      claro: { papel: "#eceef2", tinta: "#1b1f2a", acento: "#34588f", apoyo: "#9a6a4f" },
+    },
+    "Brasa": {
+      oscuro: { papel: "#1a1514", tinta: "#efe2d6", acento: "#ec7a50", apoyo: "#9fb38a" },
+      claro: { papel: "#f5ebe2", tinta: "#2a1f1b", acento: "#b6431e", apoyo: "#55704a" },
+    },
+  },
+});
+</script>
+</body>
+</html>

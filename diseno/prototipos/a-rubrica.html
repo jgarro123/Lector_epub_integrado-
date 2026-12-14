@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Dirección A · Rúbrica</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="comun.css" />
+<style>
+/* Rúbrica: un libro bien impreso. Papel, tinta y el rojo con que los copistas
+   marcaban capitulares y títulos ("rubricar" viene de ruber, rojo). */
+.escena { font-family: "EB Garamond", Garamond, serif; font-size: 18px; font-feature-settings: "onum", "kern", "liga"; }
+.controles h1 { font-weight: 500; font-variant: small-caps; letter-spacing: .06em; color: var(--acento); }
+
+/* Papel con una fibra apenas visible */
+.pantalla {
+  border-radius: 4px;
+  background-color: var(--papel);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+}
+
+.barra { padding: 20px 30px 14px; border-bottom: 3px double var(--borde); }
+.marca { font-variant: small-caps; letter-spacing: .14em; font-size: 1.2rem; }
+.marca .mi { color: var(--acento); font-weight: 600; }
+.boton {
+  background: none; border: 0; padding: 4px 1px; color: var(--acento);
+  font-variant: small-caps; letter-spacing: .1em; font-size: 1rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--acento) 45%, transparent);
+}
+.boton.primario {
+  background: var(--acento); color: var(--papel); border: 0; border-radius: 2px;
+  padding: 7px 18px 8px; margin-top: 14px; letter-spacing: .12em;
+}
+.boton.icono { border: 0; color: var(--tinta); font-size: 1.05rem; }
+.insignia { color: var(--acento); font-variant: normal; }
+
+.rotulo {
+  display: flex; align-items: center; gap: 14px; margin: 26px 30px 18px;
+  font-variant: small-caps; letter-spacing: .22em; color: var(--tenue); font-size: .95rem;
+}
+.rotulo::before, .rotulo::after { content: ""; flex: 1; border-top: 1px solid var(--borde); }
+.rotulo .cuenta { display: none; }
+
+/* Portadas de tela, con un filete dorado y el título en versalitas */
+.portada {
+  aspect-ratio: 2 / 3; background: var(--portada); color: color-mix(in oklab, var(--apoyo) 55%, #fff4d8);
+  display: flex; flex-direction: column-reverse; justify-content: center; align-items: center; gap: 10px;
+  text-align: center; padding: 14px 10px; border-radius: 1px 3px 3px 1px;
+  box-shadow: inset 0 0 0 7px var(--portada), inset 0 0 0 8px currentColor, inset 3px 0 0 rgb(0 0 0 / .25), 0 2px 6px -2px rgb(0 0 0 / .4);
+}
+.p-titulo { font-variant: small-caps; letter-spacing: .08em; font-size: .95rem; line-height: 1.15; }
+.p-autor { font-style: italic; font-size: .7rem; opacity: .85; }
+
+.destacado { display: flex; gap: 26px; padding: 0 30px; align-items: center; }
+.destacado .portada { width: 132px; flex: none; }
+.destacado .portada .p-titulo { font-size: 1.15rem; }
+.destacado .titulo { margin: 0; font-weight: 500; font-size: 2rem; line-height: 1; }
+.destacado .autor { margin: 4px 0 14px; font-style: italic; color: var(--tenue); }
+.destacado .progreso { height: 1px; }
+.destacado .meta { margin: 8px 0 0; font-size: .9rem; color: var(--tenue); }
+.signatura, .sello { display: none; }
+
+.estante { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 22px; padding: 0 30px 30px; }
+.libro .datos { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 10px; gap: 2px; }
+.libro .titulo { font-style: italic; line-height: 1.15; }
+.libro .autor { font-variant: small-caps; letter-spacing: .06em; font-size: .8rem; color: var(--tenue); }
+.libro .progreso { width: 60%; height: 1px; margin-top: 6px; }
+.libro .meta { font-size: .75rem; color: var(--tenue); }
+
+/* Lectura */
+.lectura .barra { padding-bottom: 12px; }
+.titulo-libro { font-style: italic; color: var(--tenue); }
+.pagina { padding: 18px 58px 0; }
+.cabecera { text-align: center; font-variant: small-caps; letter-spacing: .2em; color: var(--tenue); font-size: .85rem; margin: 0 0 26px; }
+.capitulo { text-align: center; margin: 0 0 22px; font-weight: 400; color: var(--acento); }
+.capitulo span { display: block; font-variant: small-caps; letter-spacing: .3em; font-size: .9rem; }
+.capitulo b { display: block; font-weight: 500; font-size: 2.2rem; line-height: 1.1; }
+.capitulo::after { content: "❧"; display: block; color: var(--tenue); font-size: 1.1rem; margin-top: 4px; }
+.pagina > p:not(.cabecera) { font-size: 20.5px; line-height: 1.48; text-align: justify; hyphens: auto; margin: 0; text-indent: 1.5em; }
+.pagina > p.primero { text-indent: 0; }
+.primero::first-letter { float: left; font-size: 3.9em; line-height: .78; padding: 6px 8px 0 0; color: var(--acento); }
+
+.globo.de-claude {
+  margin: 14px 0 16px; padding: 10px 16px 12px; border-width: 1.5px 0; border-radius: 0;
+  font-size: 1rem; line-height: 1.4;
+}
+.globo.de-claude header { font-variant: small-caps; letter-spacing: .1em; font-size: .9rem; }
+.globo.de-claude header b { font-weight: 500; color: var(--tinta); }
+.globo.de-claude .etiqueta { font-style: italic; letter-spacing: .02em; }
+.globo p { margin: 6px 0 8px; font-style: italic; }
+.globo footer { gap: 20px; }
+
+.pie { padding: 12px 30px 18px; }
+.pie .boton.icono { font-size: 1.6rem; color: var(--acento); padding: 0 8px; }
+.pista { height: 1px; }
+.pista .tic { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
+.pie .meta { font-variant: small-caps; letter-spacing: .14em; font-size: .85rem; color: var(--tenue); }
+</style>
+</head>
+<body>
+<script src="comun.js"></script>
+<script>
+montar({
+  letra: "A",
+  nombre: "Rúbrica",
+  lema: "Un libro bien impreso. Papel con fibra, tinta casi negra y el rojo de los copistas para lo que importa: capitulares, títulos, la acción principal. Nada de cajas: filetes, versalitas y ornamentos de imprenta.",
+  ficha: [
+    ["Tipografía", "EB Garamond en todo: versalitas para la interfaz, cursiva para títulos"],
+    ["Textura", "Fibra de papel muy tenue; filetes dobles"],
+    ["Portadas", "De tela, con filete dorado (cuando el EPUB no trae)"],
+    ["Claude", "Asterisco, subrayado punteado, nota entre filetes punteados"],
+    ["Tono", "Clásico, sereno, de biblioteca antigua"],
+  ],
+  paletas: {
+    "Bermellón": {
+      claro: { papel: "#f5efe3", tinta: "#2a2420", acento: "#b0361f", apoyo: "#a5802f" },
+      oscuro: { papel: "#1c1916", tinta: "#e8dfcf", acento: "#e0715a", apoyo: "#c9a759" },
+    },
+    "Azul de Prusia": {
+      claro: { papel: "#f3f0e8", tinta: "#22262b", acento: "#1f4a73", apoyo: "#9c7a3c" },
+      oscuro: { papel: "#171a1e", tinta: "#e4e0d6", acento: "#86aedb", apoyo: "#c7a764" },
+    },
+    "Verde botella": {
+      claro: { papel: "#f2eee2", tinta: "#232822", acento: "#2d5e45", apoyo: "#9b6f35" },
+      oscuro: { papel: "#161a17", tinta: "#e2e2d4", acento: "#7fbf98", apoyo: "#cf9f62" },
+    },
+  },
+});
+</script>
+</body>
+</html>

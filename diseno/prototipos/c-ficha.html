@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Dirección C · Ficha</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="comun.css" />
+<style>
+/* Ficha: el fichero de una biblioteca. Cartulina, renglones azules, línea roja de
+   encabezado, máquina de escribir y sellos. Encaja con un producto cuyo centro son las notas:
+   cada libro y cada nota es una ficha. La huella SHA-256 del libro se vuelve su signatura. */
+.escena { font-family: "IBM Plex Mono", monospace; font-size: 14px; }
+.controles h1 { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: 2rem; }
+.controles .lema { font-family: "Newsreader", serif; font-size: 1.05rem; }
+
+.pantalla { border-radius: 6px; }
+.barra { padding: 16px 20px 12px; border-bottom: 2px solid var(--tinta); text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
+.marca { font-weight: 600; font-size: 13px; }
+.marca .mi { background: var(--tinta); color: var(--papel); padding: 2px 6px 1px; margin-right: 3px; }
+.boton {
+  background: var(--papel); border: 1.5px solid var(--tinta); border-radius: 0; padding: 6px 11px;
+  text-transform: uppercase; font-size: 11.5px; letter-spacing: .06em; font-weight: 500;
+  box-shadow: 2px 2px 0 var(--tinta);
+}
+.boton:active { transform: translate(2px, 2px); box-shadow: none; }
+.boton.primario { background: var(--acento); color: var(--papel); border-color: var(--tinta); margin-top: 12px; }
+.insignia { background: var(--tinta); color: var(--papel); padding: 0 5px; margin-left: 3px; }
+
+/* Separadores del fichero, como pestañas de cartón */
+.rotulo { margin: 22px 20px 0; display: flex; align-items: flex-end; justify-content: space-between; text-transform: uppercase; font-size: 11px; letter-spacing: .1em; }
+.rotulo > span:first-child { background: var(--hundido); padding: 6px 14px 5px; border-radius: 8px 8px 0 0; font-weight: 600; }
+.rotulo .cuenta { color: var(--tenue); padding-bottom: 5px; }
+
+/* Una ficha: cartulina, renglones azules y línea roja bajo el encabezado */
+.destacado, .libro {
+  position: relative;
+  background-color: var(--superficie);
+  background-image:
+    linear-gradient(var(--acento), var(--acento)),
+    repeating-linear-gradient(transparent 0 25px, color-mix(in oklab, var(--apoyo) 30%, transparent) 25px 26px);
+  background-size: 100% 1.5px, 100% 100%;
+  background-position: 0 38px, 0 13px;
+  background-repeat: no-repeat, repeat;
+  border: 1px solid var(--borde);
+}
+.destacado { margin: 0 20px; padding: 12px 18px 30px; border-top-left-radius: 0; display: flex; flex-direction: row-reverse; gap: 16px; }
+/* el agujero de la varilla del fichero */
+.destacado::after {
+  content: ""; position: absolute; left: 50%; bottom: 9px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
+  background: var(--papel); box-shadow: inset 0 1px 2px rgb(0 0 0 / .25);
+}
+.destacado .portada { width: 92px; flex: none; transform: rotate(2.5deg); margin-top: 36px; box-shadow: 0 6px 12px -6px rgb(0 0 0 / .5); }
+.destacado .portada::before { /* clip */
+  content: ""; position: absolute; top: -4px; left: 14px; width: 9px; height: 30px; border: 2px solid #8a8a8a; border-radius: 6px; z-index: 2;
+}
+.destacado .datos { flex: 1; display: flex; flex-direction: column; }
+.signatura { color: var(--apoyo); font-size: 12px; letter-spacing: .04em; height: 26px; line-height: 26px; }
+.signatura::before { content: "SIG. "; color: var(--tenue); }
+.destacado .titulo { order: 2; margin: 0; font-family: "Newsreader", serif; font-weight: 500; font-size: 1.9rem; line-height: 26px; padding-top: 16px; }
+.destacado .autor { order: 1; margin: 0; text-transform: uppercase; letter-spacing: .05em; line-height: 26px; padding-top: 14px; }
+.destacado .progreso, .libro .progreso { display: none; }
+.destacado .meta { order: 3; margin: 0; line-height: 26px; color: var(--tenue); }
+.destacado .meta::before { content: "PÁG. 72/214 · "; color: var(--tinta); }
+.destacado .boton { order: 5; align-self: flex-start; }
+.sello {
+  order: 4; align-self: flex-start; margin: 8px 0 0; transform: rotate(-6deg);
+  color: var(--acento); border: 2px solid var(--acento); border-radius: 3px; padding: 2px 10px;
+  font-weight: 600; text-transform: uppercase; letter-spacing: .18em; font-size: 12px; opacity: .85;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='f'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+}
+
+.portada {
+  aspect-ratio: 2 / 3; background: var(--portada); color: #f2ead8; padding: 8px 7px;
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
+}
+.p-titulo { font-family: "Newsreader", serif; font-size: .95rem; line-height: 1.05; }
+.p-autor { font-size: 8px; text-transform: uppercase; letter-spacing: .06em; opacity: .8; }
+
+/* Fichas del cajón, apiladas */
+.estante { padding: 0 20px 24px; }
+.libro {
+  display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start;
+  padding: 10px 14px 10px; margin-top: -1px;
+  background-position: 0 37px, 0 12px;
+}
+.libro .portada { padding: 0; margin-top: 3px; }
+.libro .portada span { display: none; }
+.libro .datos { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; line-height: 26px; }
+.libro .signatura { grid-column: 2; grid-row: 1; font-size: 11px; }
+.libro .signatura::before { content: ""; }
+.libro .autor { grid-column: 1; grid-row: 1; text-transform: uppercase; letter-spacing: .05em; font-size: 12px; }
+.libro .titulo { grid-column: 1; grid-row: 2; font-family: "Newsreader", serif; font-size: 1.12rem; padding-top: 2px; }
+.libro .meta { grid-column: 2; grid-row: 2; justify-self: end; color: var(--tenue); font-size: 12px; }
+
+/* Lectura */
+.lectura .barra .boton { box-shadow: none; border: 0; padding: 4px 6px; background: none; }
+.titulo-libro { font-family: "Newsreader", serif; font-style: italic; text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--tenue); }
+.pagina { padding: 20px 46px 0; }
+.cabecera { margin: 0 0 22px; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--tenue); display: flex; justify-content: space-between; }
+.cabecera::after { content: "SIG. a3f9·c21e"; color: var(--apoyo); }
+.capitulo { margin: 0 0 20px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; font-size: 13px; border-bottom: 3px double var(--tinta); padding-bottom: 6px; display: inline-block; }
+.pagina > p:not(.cabecera) { font-family: "Newsreader", serif; font-size: 20px; line-height: 1.55; margin: 0 0 .65em; }
+
+.globo.de-claude {
+  margin: 6px -8px 16px; padding: 10px 14px 12px; border-radius: 0; background: var(--superficie);
+  font-size: 13px; line-height: 1.5;
+}
+.globo.de-claude header { text-transform: uppercase; letter-spacing: .08em; font-size: 11px; border-bottom: 1px dashed var(--claude); padding-bottom: 6px; }
+.globo.de-claude header b { color: var(--tinta); font-weight: 600; }
+.globo p { margin: 8px 0 10px; font-family: "Newsreader", serif; font-size: 16px; line-height: 1.45; }
+.globo footer .boton { font-size: 10.5px; padding: 4px 9px; box-shadow: 1.5px 1.5px 0 var(--tinta); }
+
+.pie { padding: 12px 20px 18px; border-top: 2px solid var(--tinta); }
+.pie .boton.icono { box-shadow: none; font-size: 18px; padding: 4px 12px; }
+/* regla con marcas cada 10 % */
+.pista { height: 12px; background: repeating-linear-gradient(90deg, var(--tenue) 0 1px, transparent 1px 10%) bottom / 100% 6px no-repeat, linear-gradient(var(--tenue), var(--tenue)) bottom / 100% 1px no-repeat; }
+.pista .avance { top: auto; height: 4px; bottom: 0; }
+.pista .tic { top: 3px; border-radius: 0; width: 6px; height: 6px; }
+.pie .meta { font-size: 11px; letter-spacing: .08em; color: var(--tenue); }
+</style>
+</head>
+<body>
+<script src="comun.js"></script>
+<script>
+montar({
+  letra: "C",
+  nombre: "Ficha",
+  lema: "El fichero de una biblioteca. Cada libro y cada nota es una ficha de cartulina, con renglones y su línea roja; los datos van a máquina y el estado, con sello. La huella SHA-256 que identifica el libro se vuelve su signatura.",
+  ficha: [
+    ["Tipografía", "IBM Plex Mono para la interfaz (máquina de escribir limpia); Newsreader para el libro"],
+    ["Textura", "Cartulina rayada, sellos con tinta irregular"],
+    ["Biblioteca", "Cajón de fichas; signatura = huella del libro"],
+    ["Claude", "Asterisco, subrayado punteado, ficha con borde discontinuo"],
+    ["Tono", "Archivístico, ordenado, con humor"],
+  ],
+  paletas: {
+    "Manila": {
+      claro: { papel: "#ebe2cc", tinta: "#262422", acento: "#b3392a", apoyo: "#2f5f8f" },
+      oscuro: { papel: "#1e1d1a", tinta: "#e8dfcb", acento: "#e67c64", apoyo: "#86aee0" },
+    },
+    "Archivo verde": {
+      claro: { papel: "#e3e6d8", tinta: "#20251f", acento: "#2f6b4f", apoyo: "#8a5a2b" },
+      oscuro: { papel: "#191c19", tinta: "#e2e6d8", acento: "#7cc39b", apoyo: "#d9a36b" },
+    },
+    "Papel copia": {
+      claro: { papel: "#e9ecf2", tinta: "#1c2230", acento: "#3346a8", apoyo: "#b4532a" },
+      oscuro: { papel: "#171a22", tinta: "#e3e6ef", acento: "#9aa9f2", apoyo: "#e49a73" },
+    },
+  },
+});
+</script>
+</body>
+</html>
