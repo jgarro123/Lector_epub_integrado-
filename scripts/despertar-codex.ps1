@@ -1,4 +1,4 @@
-<#
+﻿<#
   Despierta a Codex para que ejecute una tarea del puente (docs/puente/), sin tener que escribirle.
 
   Uso (desde la raíz del proyecto):
