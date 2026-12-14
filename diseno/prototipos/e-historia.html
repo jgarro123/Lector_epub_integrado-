@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Exploración · El registro de lectura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="comun.css" />
+<link rel="stylesheet" href="ficha.css" />
+<style>
+/* El registro: la historia de lectura por años, como la tarjeta de préstamo de un libro
+   de biblioteca, que se iba llenando de sellos con los años. Cada año es una ficha;
+   cada libro, una franja con el color de su portada que va del día que lo empezaste
+   al día que lo dejaste o lo terminaste. Las rayitas blancas son tus notas. */
+
+.pestanas { display: flex; gap: 2px; }
+.pestanas span { padding: 4px 9px; color: var(--tenue); }
+.pestanas span.activa { background: var(--tinta); color: var(--papel); }
+
+/* ---------- Miniatura en la biblioteca: "tu año" ---------- */
+.mini {
+  display: block; width: calc(100% - 40px); margin: 18px 20px 0; padding: 10px 12px 9px; text-align: left;
+  background: var(--superficie); border: 1px solid var(--borde); cursor: pointer; font: inherit; color: inherit;
+}
+.mini:hover { border-color: var(--tinta); }
+.mini .cab { display: flex; justify-content: space-between; text-transform: uppercase; font-size: 11px; letter-spacing: .08em; }
+.mini .cab b { font-weight: 600; }
+.mini .cab span { color: var(--tenue); }
+.mini .pista-anio { position: relative; height: 34px; margin-top: 8px; }
+.mini .pista-anio i { position: absolute; height: 4px; background: var(--libro); border-radius: 0; }
+.mini .meses { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--tenue); margin-top: 3px; }
+.hoy { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1.5px solid var(--acento); }
+.mini .hoy::after { content: "hoy"; position: absolute; top: -12px; left: -9px; font-size: 9px; color: var(--acento); }
+
+/* ---------- El registro abierto ---------- */
+.registro-cab { padding: 18px 22px 4px; }
+.registro-cab h2 { margin: 0; font-family: "Newsreader", serif; font-weight: 500; font-size: 1.8rem; }
+.registro-cab p { margin: 2px 0 0; color: var(--tenue); font-size: 12px; }
+.totales { display: flex; gap: 0; margin: 14px 22px 4px; border: 1.5px solid var(--tinta); }
+.totales div { flex: 1; padding: 6px 10px; border-left: 1px solid var(--borde); }
+.totales div:first-child { border-left: 0; }
+.totales b { display: block; font-family: "Newsreader", serif; font-size: 1.5rem; font-weight: 500; line-height: 1.1; }
+.totales span { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--tenue); }
+
+.anio {
+  position: relative; margin: 18px 22px 0; padding: 10px 14px 16px;
+  background-color: var(--superficie);
+  background-image: linear-gradient(var(--acento), var(--acento));
+  background-size: 100% 1.5px; background-position: 0 44px; background-repeat: no-repeat;
+  border: 1px solid var(--borde);
+}
+.anio > header { display: flex; align-items: baseline; justify-content: space-between; height: 34px; }
+.anio > header b { font-size: 1.35rem; font-weight: 600; letter-spacing: .04em; }
+.anio > header span { font-size: 11px; color: var(--tenue); text-transform: uppercase; letter-spacing: .06em; }
+.anio .meses { display: grid; grid-template-columns: repeat(12, 1fr); margin-top: 8px; font-size: 10px; color: var(--tenue); text-align: center; }
+.anio .lienzo-anio {
+  position: relative; margin-top: 4px;
+  /* columnas de los meses, como los renglones de una tarjeta de préstamo */
+  background: repeating-linear-gradient(90deg, color-mix(in oklab, var(--apoyo) 22%, transparent) 0 1px, transparent 1px calc(100% / 12));
+}
+.renglon { position: absolute; left: 0; right: 0; height: 30px; }
+.renglon .t {
+  position: absolute; top: 1px; font-family: "Newsreader", serif; font-size: 13.5px; line-height: 15px; white-space: nowrap;
+}
+.renglon .t.der { transform: translateX(-100%); }
+.renglon .barra-l { position: absolute; top: 17px; height: 6px; background: var(--libro); box-shadow: 0 1px 2px -1px rgb(0 0 0 / .4); }
+.renglon .n { position: absolute; top: 24px; width: 1px; height: 4px; background: var(--tenue); }
+.renglon.sigue .barra-l { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+.renglon.dejado .barra-l { opacity: .45; }
+.renglon.dejado .t { color: var(--tenue); }
+.sello-t {
+  position: absolute; top: 13px; transform: rotate(-4deg); color: var(--acento); border: 1.5px solid var(--acento);
+  font-size: 8.5px; font-weight: 600; letter-spacing: .1em; padding: 0 4px; line-height: 12px; text-transform: uppercase; white-space: nowrap;
+}
+.sello-t.izq { transform: translateX(-100%) rotate(-4deg); }
+.anio .futuro { position: absolute; top: 0; bottom: 0; right: 0; background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in oklab, var(--tinta) 7%, transparent) 5px 6px); }
+.anio .hoy::after { content: "hoy"; position: absolute; top: -14px; left: -9px; font-size: 9px; color: var(--acento); }
+.anio .pie-anio { margin-top: 10px; font-size: 11px; color: var(--tenue); display: flex; justify-content: space-between; }
+.anio .sello { display: block; position: absolute; left: 82px; top: 12px; margin: 0; transform: rotate(-5deg); font-size: 9.5px; padding: 0 7px; }
+.anio.primero-anio::after {
+  content: "Aquí empieza tu registro"; position: absolute; left: 0; right: 0; bottom: -26px; text-align: center;
+  font-size: 10.5px; color: var(--tenue); letter-spacing: .08em; text-transform: uppercase;
+}
+.fin { height: 44px; }
+</style>
+</head>
+<body>
+<script src="comun.js"></script>
+<script>
+// Historia inventada de tres años: [título, color, inicio, fin (en meses, 0 = 1 de enero), estado, notas]
+const HISTORIA = {
+  2026: [
+    ["Meditaciones", "#7d6034", 0.1, 1.6, "terminado", 21],
+    ["Lazarillo de Tormes", "#9a6b2f", 1.8, 2.7, "terminado", 9],
+    ["Orgullo y prejuicio", "#6d3b4a", 3.0, 6.2, "dejado", 14],
+    ["La Odisea", "#2f4b66", 4.4, 8.9, "sigue", 33],
+    ["La vorágine", "#2c5248", 7.2, 10.8, "sigue", 41],
+    ["Moby Dick", "#27405a", 9.4, 9.9, "dejado", 2],
+    ["Don Quijote de la Mancha", "#8e3426", 10.4, 11.45, "sigue", 6],
+    ["María", "#5f6f3f", 11.05, 11.45, "sigue", 13],
+  ],
+  2025: [
+    ["Ensayos", "#574763", 0.6, 11.9, "sigue", 58],
+    ["La vorágine", "#2c5248", 2.1, 3.4, "dejado", 12],
+    ["Crimen y castigo", "#3e3a36", 5.6, 6.8, "dejado", 7],
+    ["Meditaciones", "#7d6034", 8.2, 10.1, "dejado", 16],
+  ],
+  2024: [
+    ["Moby Dick", "#27405a", 8.5, 9.6, "dejado", 4],
+    ["Lazarillo de Tormes", "#9a6b2f", 10.2, 11.3, "terminado", 11],
+  ],
+};
+const HOY = 11.45; // 14 de diciembre
+const MESES = ["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+const MESES_L = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+// Reparte las franjas en renglones para que no se monten (como en un calendario).
+function renglones(libros) {
+  const fin = [];
+  return libros.map((l) => {
+    let r = fin.findIndex((f) => f <= l[2] - 0.1);
+    if (r < 0) r = fin.length;
+    fin[r] = l[3] + 1.4; // deja sitio al título
+    return r;
+  });
+}
+
+let semilla = 11;
+const azar = () => ((semilla = (semilla * 16807) % 2147483647) / 2147483647);
+
+function anio(a, libros, actual) {
+  const alto = libros.length * 30 + 4;
+  const notas = libros.reduce((t, l) => t + l[5], 0);
+  const terminados = libros.filter((l) => l[4] === "terminado").length;
+  const filas = libros.map((l, i) => {
+    const izq = (l[2] / 12) * 100, fin = (l[3] / 12) * 100;
+    // El título va donde quepa: desde el inicio de la franja o, si está muy a la derecha, terminando en ella.
+    const tituloDer = izq > 62;
+    let rayas = "";
+    for (let k = 0; k < l[5]; k++) rayas += `<i class="n" style="left:${izq + azar() * (fin - izq)}%"></i>`;
+    const dia = Math.round((l[3] % 1) * 28) + 1, mes = MESES_L[Math.floor(l[3])];
+    const sello = l[4] === "terminado"
+      ? `<span class="sello-t ${fin > 75 ? "izq" : ""}" style="left:calc(${fin > 75 ? izq : fin}% ${fin > 75 ? "- 6px" : "+ 6px"})">Terminado ${dia} ${mes}</span>` : "";
+    const estado = l[4] === "dejado" ? "dejado" : l[4] === "sigue" && actual ? "sigue" : "";
+    return `<div class="renglon ${estado}" style="top:${i * 30}px; --libro:${l[1]}">
+      <span class="t ${tituloDer ? "der" : ""}" style="left:${tituloDer ? fin : izq}%">${l[0]}</span>
+      <span class="barra-l" style="left:${izq}%; width:${fin - izq}%"></span>${rayas}${sello}</div>`;
+  }).join("");
+  const futuro = actual ? `<div class="futuro" style="left:${(HOY / 12) * 100}%"></div><span class="hoy" style="left:${(HOY / 12) * 100}%"></span>` : "";
+  return `<section class="anio ${a === 2024 ? "primero-anio" : ""}">
+    <header><b>${a}</b><span>${libros.length} libros · ${notas} notas</span></header>
+    ${actual ? '<span class="sello">Año en curso</span>' : ""}
+    <div class="meses">${MESES.map((m) => `<span>${m}</span>`).join("")}</div>
+    <div class="lienzo-anio" style="height:${alto}px">${futuro}${filas}</div>
+    <div class="pie-anio"><span>${terminados} terminado${terminados === 1 ? "" : "s"}</span><span>${a === 2026 ? "mes más lector: noviembre" : a === 2025 ? "mes más lector: marzo" : "primer libro: Moby Dick"}</span></div>
+  </section>`;
+}
+
+function registro() {
+  return `<section class="pantalla">
+    <header class="barra">
+      <button class="boton icono" style="box-shadow:none;border:0;background:none;padding:4px 6px">‹ Biblioteca</button>
+      <span class="relleno"></span>
+      <nav class="pestanas"><span>Cajón</span><span class="activa">Registro</span></nav>
+    </header>
+    <div class="desplazable">
+      <div class="registro-cab"><h2>Tu historia de lectura</h2><p>Desde septiembre de 2024 · se va llenando sola mientras lees</p></div>
+      <div class="totales"><div><b>14</b><span>libros</span></div><div><b>247</b><span>notas</span></div><div><b>1.312</b><span>subrayados</span></div><div><b>4</b><span>terminados</span></div></div>
+      ${Object.keys(HISTORIA).sort((a, b) => b - a).map((a) => anio(+a, HISTORIA[a], +a === 2026)).join("")}
+      <div class="fin"></div>
+    </div>
+  </section>`;
+}
+
+// Miniatura del año en curso, para la biblioteca: se toca y abre el registro.
+function miniatura() {
+  const libros = HISTORIA[2026], r = renglones(libros).map((x) => x % 5);
+  return `<button class="mini" aria-label="Abrir tu historia de lectura">
+    <div class="cab"><b>Tu 2026</b><span>8 libros · 140 notas · ver registro ›</span></div>
+    <div class="pista-anio">
+      ${libros.map((l, i) => `<i style="--libro:${l[1]}; left:${(l[2] / 12) * 100}%; width:${((l[3] - l[2]) / 12) * 100}%; top:${r[i] * 7}px"></i>`).join("")}
+      <span class="hoy" style="left:${(HOY / 12) * 100}%"></span>
+    </div>
+    <div class="meses">${MESES.map((m) => `<span>${m}</span>`).join("")}</div>
+  </button>`;
+}
+
+document.body.innerHTML = `<div class="escena" data-modo="claro">
+  <div class="controles">
+    <div class="presentacion"><p class="sobre">Exploración</p><h1>El registro</h1>
+      <p class="lema">Tu historia de lectura por años, como la tarjeta de préstamo de un libro de biblioteca, que con los años se llenaba de sellos. A la izquierda, la miniatura de tu año en la biblioteca; a la derecha, el registro abierto.</p></div>
+    <dl class="ficha-tecnica">
+      <dt>Un año</dt><dd>Una ficha con sus 12 meses</dd>
+      <dt>Un libro</dt><dd>Un renglón con una franja del color de su portada, del día que lo empezaste al último día que lo leíste</dd>
+      <dt>Rayitas</dt><dd>Bajo cada franja, tus notas y subrayados, en el día en que los hiciste</dd>
+      <dt>Estados</dt><dd>Terminado = sello; dejado = franja desvaída; sigue = se desvanece hacia hoy</dd>
+    </dl>
+    <div class="mandos"><div class="grupo"><button data-modo="claro" class="activo">Claro</button><button data-modo="oscuro">Oscuro</button></div></div>
+  </div>
+  <div class="dispositivos"><div id="biblio"></div>${registro()}</div>
+</div>`;
+
+// La biblioteca del prototipo Ficha, con la miniatura del año bajo la barra.
+document.getElementById("biblio").outerHTML = biblioteca();
+document.querySelector(".biblioteca .barra").insertAdjacentHTML("afterend", miniatura());
+
+const MANILA = {
+  claro: { papel: "#ebe2cc", tinta: "#262422", acento: "#b3392a", apoyo: "#2f5f8f" },
+  oscuro: { papel: "#1e1d1a", tinta: "#e8dfcb", acento: "#e67c64", apoyo: "#86aee0" },
+};
+const escena = document.querySelector(".escena");
+function aplicar(modo) {
+  for (const [k, v] of Object.entries(MANILA[modo])) escena.style.setProperty(`--${k}`, v);
+  escena.dataset.modo = modo;
+  document.querySelectorAll("[data-modo]").forEach((b) => b.classList.toggle("activo", b.dataset.modo === modo));
+}
+document.querySelectorAll("[data-modo]").forEach((b) => (b.onclick = () => aplicar(b.dataset.modo)));
+aplicar("claro");
+</script>
+</body>
+</html>

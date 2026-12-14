@@ -72,6 +72,16 @@
 .franja .rotulo-f b { color: var(--tinta); font-weight: 500; }
 .franja:hover .rotulo-f b::after { content: " · tocar para abrir"; color: var(--tenue); font-weight: 400; }
 
+
+/* Variante «regla» (la del primer prototipo Ficha): más sobria. Notas = cuadritos; subrayados = puntitos. */
+.franja .regla { display: none; }
+.escena[data-franja="regla"] .franja > :not(.regla) { display: none; }
+.escena[data-franja="regla"] .franja .regla { display: flex; flex-direction: column; align-items: center; gap: 6px; position: absolute; inset: 6px 0 0; }
+.franja .regla .pista { width: 100%; }
+/* subrayados sueltos: rayitas finas de su color bajo la regla, como los milímetros */
+.franja .regla .tic.sub { width: 1.5px; height: 5px; margin: 0; top: 14px; border-radius: 0; }
+.franja .regla .meta { margin-top: 4px; font-size: 11px; letter-spacing: .08em; color: var(--tenue); }
+
 /* ===================== La hoja con la espina de pescado ===================== */
 .hoja {
   position: absolute; left: 0; right: 0; bottom: 0; height: 610px; z-index: 5;
@@ -218,9 +228,12 @@ function sacarFicha() {
 function franja() {
   const marcas = ELEMENTOS.map((e) =>
     e.t === "c" ? `<i class="c" style="left:${e.x * 100}%"></i>` : `<i class="${e.t}" style="left:${e.x * 100}%; --marca:${e.c}"></i>`).join("");
+  const regla = ELEMENTOS.map((e) =>
+    e.t === "c" ? `<i class="tic de-claude" style="left:${e.x * 100}%"></i>` : `<i class="tic ${e.t === "s" ? "sub" : "nota"}" style="left:${e.x * 100}%; --marca:${e.c}"></i>`).join("");
   return `<button class="franja" aria-label="Abrir el mapa de notas" onclick="abrirHoja(true)">
     <span class="base"></span><span class="leido"></span>${marcas}
     <span class="rotulo-f"><b>64 subrayados · 13 notas</b><span>pág. 72 de 214 · 34 %</span></span>
+    <span class="regla"><span class="pista" style="--p:.34"><span class="avance"></span>${regla}</span><span class="meta">pág. 72 de 214 · 34 %</span></span>
   </button>`;
 }
 
@@ -300,17 +313,18 @@ function mostrarDetalle(el) {
 }
 
 // ---------- Montaje ----------
-document.body.innerHTML = `<div class="escena" data-modo="claro">
+document.body.innerHTML = `<div class="escena" data-modo="claro" data-franja="regla">
   <div class="controles">
     <div class="presentacion"><p class="sobre">Exploración · Fase 2</p><h1>El cajón</h1>
-      <p class="lema">Dos ideas sobre las notas, en la dirección Ficha. A la izquierda, la biblioteca de notas: al entrar, una nota tuya te encuentra al azar. A la derecha, el lector: la franja del pie es el «código de barras» de tu lectura; tócala y se abre la espina de pescado.</p></div>
+      <p class="lema">Dos ideas sobre las notas, en la dirección Ficha. A la izquierda, la biblioteca de notas: al entrar, una nota tuya te encuentra al azar. A la derecha, el lector: la franja del pie resume tus notas (en forma de regla o de código de barras); tócala y se abre la espina de pescado.</p></div>
     <dl class="ficha-tecnica">
       <dt>Azar</dt><dd>Nunca repite la anterior; prefiere notas viejas o que hace tiempo no ves</dd>
       <dt>Contexto</dt><dd>Cuándo, dónde y en qué dispositivo la escribiste</dd>
       <dt>Espina</dt><dd>Lo leído en tinta; lo que falta, punteado. Subrayados sueltos = espinitas cortas; notas = espinas con su ficha</dd>
       <dt>Claude</dt><dd>Siempre punteado y sin color</dd>
     </dl>
-    <div class="mandos"><div class="grupo"><button data-modo="claro" class="activo">Claro</button><button data-modo="oscuro">Oscuro</button></div><div class="muestras"></div></div>
+    <div class="mandos"><div class="grupo"><button data-modo="claro" class="activo">Claro</button><button data-modo="oscuro">Oscuro</button></div>
+      <div class="grupo"><button data-franja="regla">Franja: regla</button><button data-franja="barras">Franja: código de barras</button></div></div>
   </div>
   <div class="dispositivos">${cajon()}<div id="lector"></div></div>
 </div>`;
@@ -341,6 +355,11 @@ function aplicar(modo) {
   document.querySelectorAll("[data-modo]").forEach((b) => b.classList.toggle("activo", b.dataset.modo === modo));
 }
 document.querySelectorAll("[data-modo]").forEach((b) => (b.onclick = () => aplicar(b.dataset.modo)));
+document.querySelectorAll("[data-franja]").forEach((b) => (b.onclick = () => {
+  escena.dataset.franja = b.dataset.franja;
+  document.querySelectorAll("[data-franja]").forEach((x) => x.classList.toggle("activo", x === b));
+}));
+document.querySelector('[data-franja="regla"]').classList.add("activo");
 aplicar("claro");
 sacarFicha();
 setTimeout(() => abrirHoja(true), 400);
