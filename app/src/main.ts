@@ -17,6 +17,9 @@ import { PantallaBiblioteca } from "./pantalla-biblioteca";
 import { abrirDescarga, buscarActualizacion } from "./actualizaciones";
 import { montarPanelDrive } from "./panel-drive";
 import { reenviarSiEsRetorno } from "./retorno-oauth";
+import { cssFuentesLibro } from "./fuentes";
+import { escucharTema, iniciarTema } from "./tema";
+import { estilosLibro } from "./tema-libro";
 
 // Atajo para buscar elementos de la página por su id.
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -47,6 +50,14 @@ const lector = new Lector(zona, async (ubicacion: Ubicacion) => {
     );
   }
 });
+
+// Tema: colores y letra de toda la app, y también del interior del libro.
+// Si el dispositivo cambia entre claro y oscuro, el libro abierto se vuelve a teñir al momento.
+const fuentesLibro = cssFuentesLibro();
+const pintarLibro = ({ tokens, modo }: ReturnType<typeof iniciarTema>) =>
+  lector.ponerEstilos(estilosLibro(tokens, modo, fuentesLibro));
+escucharTema(pintarLibro);
+pintarLibro(iniciarTema());
 
 const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
   abrir: (libroId) => abrirLibro(libroId),

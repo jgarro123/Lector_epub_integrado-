@@ -20,15 +20,10 @@ interface VistaFoliate extends HTMLElement {
   renderer: HTMLElement & { setStyles?(css: string): void };
 }
 
-// Estilos que se inyectan dentro del libro: interlineado cómodo y modo oscuro automático.
-const ESTILOS_LIBRO = `
-  html { color-scheme: light dark; }
-  p, li, blockquote, dd { line-height: 1.5; hyphens: auto; -webkit-hyphens: auto; }
-  @media (prefers-color-scheme: dark) { a:link { color: lightblue; } }
-`;
-
 export class Lector {
   private vista: VistaFoliate | null = null;
+  // CSS que tiñe el interior del libro con el tema (lo da tema-libro.ts a través de main.ts).
+  private estilos = "";
 
   constructor(
     private contenedor: HTMLElement,
@@ -53,11 +48,17 @@ export class Lector {
     vista.renderer.setAttribute("margin", "40px");
     vista.renderer.setAttribute("gap", "6%");
     vista.renderer.setAttribute("max-inline-size", "720px");
-    vista.renderer.setStyles?.(ESTILOS_LIBRO);
+    vista.renderer.setStyles?.(this.estilos);
     await vista.init({ lastLocation: posicion, showTextStart: !posicion });
 
     this.vista = vista;
     return tituloDe(vista);
+  }
+
+  /** Cambia los estilos del libro (por ejemplo, al pasar de claro a oscuro) sin cerrarlo. */
+  ponerEstilos(css: string) {
+    this.estilos = css;
+    this.vista?.renderer.setStyles?.(css);
   }
 
   anterior() {

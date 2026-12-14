@@ -5,6 +5,7 @@
 // (docs/diseno.md): aquí el marcado es semántico y con clases claras para poder vestirlo.
 import { cargarBiblioteca } from "./biblioteca";
 import type { LibroConProgreso } from "./core/biblioteca";
+import { signatura } from "./ficha";
 
 export interface AccionesBiblioteca {
   abrir(libroId: string): void;
@@ -58,6 +59,8 @@ export class PantallaBiblioteca {
 
     const titulo = elemento("span", "libro-titulo", libro.titulo);
     const autor = elemento("span", "libro-autor", libro.autor);
+    // La signatura, como en una biblioteca, sale de la huella del libro (ver ficha.ts).
+    const sig = elemento("span", "libro-signatura", signatura(libro.libroId));
     const porcentaje = progreso?.porcentaje ?? 0;
     const barra = elemento("span", "libro-barra");
     const relleno = elemento("span", "libro-barra-relleno");
@@ -65,7 +68,7 @@ export class PantallaBiblioteca {
     barra.append(relleno);
     const estado = elemento("span", "libro-porcentaje", progreso ? `${porcentaje} %` : "Sin empezar");
 
-    abrir.append(portada, titulo, autor, barra, estado);
+    abrir.append(portada, titulo, autor, sig, barra, estado);
 
     // Quitar pide confirmación en dos toques: el primero arma el botón, el segundo quita.
     const quitar = elemento("button", "libro-quitar", "Quitar") as HTMLButtonElement;

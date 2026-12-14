@@ -1,25 +1,74 @@
-/* Colores y tipografía base. Se adaptan solos al modo claro u oscuro del dispositivo. */
+/* =============================================================================================
+   MI lector — hoja de estilo. Dirección visual «Ficha» (ver docs/diseno.md).
+
+   Dos mundos:
+   - EL ARCHIVO (biblioteca, barras, paneles): fichas de cartulina, máquina de escribir, sellos.
+   - LA PÁGINA (el libro): papel limpio y una serif para leer; la interfaz casi desaparece.
+     El interior del libro se tiñe desde tema-libro.ts, no desde aquí.
+
+   Los colores salen del motor de temas (tema.ts), que escribe las variables en <html>.
+   Los valores de :root de abajo son solo el primer pintado, antes de que cargue el motor.
+   ============================================================================================= */
+
 :root {
+  /* Paleta Manila (entrada del motor). */
+  --papel: #ebe2cc;
+  --tinta: #262422;
+  --acento: #a53426;
+  --apoyo: #2f5f8f;
+  /* Derivados aproximados (el motor los recalcula con contraste garantizado). */
+  --superficie: color-mix(in oklab, var(--papel) 94%, var(--tinta));
+  --hundido: color-mix(in oklab, var(--papel) 87%, var(--tinta));
+  --borde: color-mix(in oklab, var(--papel) 80%, var(--tinta));
+  --tenue: color-mix(in oklab, var(--tinta) 62%, var(--papel));
+  --sobre-acento: var(--papel);
+  --acento-suave: color-mix(in oklab, var(--papel) 85%, var(--acento));
+  --renglon: color-mix(in oklab, var(--superficie) 72%, var(--apoyo));
+  --claude: color-mix(in oklab, var(--tinta) 55%, var(--papel));
+  --mesa: color-mix(in oklab, var(--papel) 80%, var(--tinta));
+  --fuerza-marca: 50%;
+  /* Nombres anteriores, que siguen valiendo. */
+  --fondo: var(--papel);
+  --texto: var(--tinta);
+  --aviso: var(--acento-suave);
+
+  /* Tipografía */
+  --letra-archivo: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --letra-pagina: "Newsreader Variable", Newsreader, Georgia, serif;
+
+  /* Ritmo: las fichas tienen renglones cada 26 px; el resto del espaciado va de 4 en 4. */
+  --renglon-alto: 26px;
+  --e1: 4px;
+  --e2: 8px;
+  --e3: 12px;
+  --e4: 16px;
+  --e5: 20px;
+  --e6: 28px;
+  /* Radios: casi nada. Es papel, no plástico. */
+  --radio: 2px;
+  /* Altura mínima de lo que se toca (en la tablet sube a 44 px). */
+  --toque: 36px;
+
   color-scheme: light dark;
-  --fondo: #fbfaf7;
-  --texto: #1f1f1f;
-  --tenue: #6b6b6b;
-  --borde: #e2ded6;
-  --acento: #7a4fb5;
-  --aviso: #fff2cc;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 16px;
+  font-family: var(--letra-archivo);
+  font-size: 14px;
+  -webkit-text-size-adjust: 100%;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --fondo: #1c1b1a;
-    --texto: #ece9e4;
-    --tenue: #a19d96;
-    --borde: #34322f;
-    --acento: #b58cf0;
-    --aviso: #4a4020;
+    --papel: #1e1d1a;
+    --tinta: #e8dfcb;
+    --acento: #e67c64;
+    --apoyo: #86aee0;
+    --sobre-acento: var(--papel);
+    --mesa: color-mix(in oklab, var(--papel) 70%, black);
+    --fuerza-marca: 38%;
   }
+}
+
+@media (pointer: coarse) {
+  :root { --toque: 44px; }
 }
 
 * { box-sizing: border-box; }
@@ -27,116 +76,122 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: var(--fondo);
-  color: var(--texto);
+  background: var(--papel);
+  color: var(--tinta);
 }
 
-/* La página es una columna: barra arriba, libro en medio, pie abajo.
+/* La página es una columna: barra arriba, contenido en medio, pie abajo.
    Los "safe-area" dejan sitio a la barra de estado y a los gestos de Android. */
 body {
   display: flex;
   flex-direction: column;
   height: 100dvh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-tap-highlight-color: transparent;
 }
 
+::selection { background: var(--acento-suave); }
+:focus-visible { outline: 2px solid var(--apoyo); outline-offset: 2px; }
+
+.tenue { color: var(--tenue); font-size: 0.9rem; }
+
+/* ---------------------------------------------------------------------------------------------
+   Botones: rótulos de máquina, borde de tinta y una sombra dura que «se hunde» al pulsar.
+   --------------------------------------------------------------------------------------------- */
 button {
   font: inherit;
-  color: inherit;
-  background: transparent;
-  border: 1px solid var(--borde);
-  border-radius: 8px;
-  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tinta);
+  background: var(--papel);
+  border: 1.5px solid var(--tinta);
+  border-radius: 0;
+  min-height: var(--toque);
+  padding: 0 var(--e3);
+  box-shadow: 2px 2px 0 var(--tinta);
   cursor: pointer;
+  white-space: nowrap;
 }
-button:active { background: var(--borde); }
+button:active { transform: translate(2px, 2px); box-shadow: none; }
+button:disabled { opacity: 0.5; cursor: wait; }
+button[hidden] { display: none; }
 
+/* El botón principal de cada pantalla lleva el acento. */
+#btn-abrir,
+#btn-conectar,
+#btn-descargar {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Barra superior
+   --------------------------------------------------------------------------------------------- */
 #barra {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--borde);
+  gap: var(--e3);
+  padding: var(--e3) var(--e5);
+  border-bottom: 2px solid var(--tinta);
+  flex: none;
 }
-.marca { font-weight: 700; color: var(--acento); white-space: nowrap; }
+.marca {
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+/* «MI» en negativo, como una etiqueta de cajón */
+.marca .mi {
+  background: var(--tinta);
+  color: var(--papel);
+  padding: 2px 6px 1px;
+  margin-right: 3px;
+}
 #titulo-libro {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-family: var(--letra-pagina);
+  font-style: italic;
+  font-size: 16px;
   color: var(--tenue);
 }
+/* En el lector, la barra se aligera: los botones son solo rótulos. */
+body[data-vista="lector"] #barra button {
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
+  padding: 0 var(--e2);
+}
+body[data-vista="lector"] #barra #btn-abrir { color: var(--tenue); }
 
+/* ---------------------------------------------------------------------------------------------
+   Aviso de versión nueva: una tira con el acento suave.
+   --------------------------------------------------------------------------------------------- */
 #aviso-version {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  background: var(--aviso);
+  gap: var(--e3);
+  padding: var(--e2) var(--e5);
+  background: var(--acento-suave);
+  border-bottom: 1.5px solid var(--acento);
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.05em;
 }
 #aviso-version[hidden] { display: none; }
 #aviso-texto { flex: 1; }
+#btn-cerrar-aviso { box-shadow: none; border-color: transparent; background: transparent; }
 
-#zona-lectura {
-  flex: 1;
-  min-height: 0; /* permite que el libro ocupe exactamente el espacio sobrante */
-  position: relative;
-}
-foliate-view {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-#bienvenida {
-  max-width: 420px;
-  margin: 15vh auto 0;
-  padding: 0 20px;
-  text-align: center;
-}
-#bienvenida h1 { color: var(--acento); }
-.tenue { color: var(--tenue); font-size: 0.9rem; }
-
-#pie {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 14px;
-  border-top: 1px solid var(--borde);
-}
-#pie button { font-size: 1.4rem; line-height: 1; padding: 4px 18px; }
-#progreso { flex: 1; text-align: center; color: var(--tenue); font-size: 0.9rem; }
-#version { color: var(--tenue); font-size: 0.8rem; }
-
-/* Panel de Google Drive: una tarjeta centrada sobre el libro. */
-#panel-drive {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 10vh 16px 16px;
-  background: rgb(0 0 0 / 0.35);
-}
-#panel-drive[hidden] { display: none; }
-#panel-drive .tarjeta {
-  width: min(480px, 100%);
-  padding: 18px 20px;
-  border-radius: 12px;
-  background: var(--fondo);
-  border: 1px solid var(--borde);
-}
-#panel-drive h2 { margin: 0 0 8px; color: var(--acento); font-size: 1.2rem; }
-#panel-drive .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-#panel-drive button[hidden] { display: none; }
-#panel-drive button:disabled { opacity: 0.5; cursor: wait; }
-#drive-resultado { padding-left: 20px; }
-#drive-resultado li { margin: 4px 0; }
-
-/* ===== Vistas y biblioteca (Fase 1) =====
-   Estilo PROVISIONAL y funcional: la sesión de diseño (docs/diseno.md) lo vestirá.
-   Lo único estructural: body[data-vista] decide qué pantalla se ve. */
+/* ---------------------------------------------------------------------------------------------
+   Vistas: body[data-vista] decide qué pantalla se ve (estructural, lo usa main.ts).
+   --------------------------------------------------------------------------------------------- */
 body[data-vista="biblioteca"] #zona-lectura,
 body[data-vista="biblioteca"] #btn-biblioteca,
 body[data-vista="lector"] #biblioteca { display: none; }
@@ -144,58 +199,294 @@ body[data-vista="biblioteca"] #btn-anterior,
 body[data-vista="biblioteca"] #btn-siguiente,
 body[data-vista="biblioteca"] #progreso { visibility: hidden; }
 
+/* ---------------------------------------------------------------------------------------------
+   La biblioteca: un cajón de fichas. La primera (el último libro leído) va destacada.
+   --------------------------------------------------------------------------------------------- */
 #biblioteca {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px;
+  padding: var(--e6) var(--e5) 48px;
 }
 #bienvenida[hidden] { display: none; }
 
 .estante {
   list-style: none;
-  margin: 0;
+  margin: 0 auto;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 18px;
+  max-width: 720px;
 }
-.libro { display: flex; flex-direction: column; gap: 6px; }
+
+/* Una ficha: cartulina con la línea roja bajo el encabezado y renglones azules. */
+.libro {
+  position: relative;
+  margin-top: -1px; /* las fichas se apilan: comparten el borde */
+  background-color: var(--superficie);
+  background-image:
+    linear-gradient(var(--acento), var(--acento)),
+    repeating-linear-gradient(transparent 0 calc(var(--renglon-alto) - 1px), var(--renglon) calc(var(--renglon-alto) - 1px) var(--renglon-alto));
+  background-size: 100% 1.5px, 100% 100%;
+  background-position: 0 calc(var(--e2) + var(--renglon-alto)), 0 var(--e2);
+  background-repeat: no-repeat, repeat;
+  border: 1px solid var(--borde);
+}
+
+/* Toda la ficha es un botón: se le quita el aspecto de botón. */
 .libro-abrir {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 0;
-  border: none;
-  text-align: left;
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "portada autor     signatura"
+    "portada titulo    porcentaje"
+    "portada barra     .";
+  column-gap: var(--e4);
+  align-items: center;
+  padding: var(--e2) var(--e4) var(--e3);
+  line-height: var(--renglon-alto);
 }
+.libro-abrir:focus-visible { outline: 2px solid var(--apoyo); outline-offset: -2px; }
+
 .portada {
+  grid-area: portada;
+  align-self: start;
   width: 100%;
   aspect-ratio: 2 / 3;
   object-fit: cover;
-  border-radius: 6px;
-  border: 1px solid var(--borde);
+  margin-top: 4px;
+  box-shadow: 0 3px 6px -3px rgb(0 0 0 / 0.5);
 }
+/* Sin portada: un lomo del color del libro con el título */
 .portada-vacia {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px;
-  text-align: center;
-  font-weight: 600;
-  color: var(--acento);
-  background: color-mix(in srgb, var(--acento) 10%, var(--fondo));
-}
-.libro-titulo { font-weight: 600; line-height: 1.25; }
-.libro-autor { color: var(--tenue); font-size: 0.85rem; }
-.libro-barra {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--borde);
+  align-items: flex-end;
+  padding: 4px;
   overflow: hidden;
+  background: var(--color-libro, var(--apoyo));
+  color: #f2ead8;
+  font-family: var(--letra-pagina);
+  font-size: 9px;
+  line-height: 1.1;
+  text-transform: none;
+  letter-spacing: 0;
+  word-break: break-word;
+}
+.libro-autor {
+  grid-area: autor;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 12px;
+}
+/* Si el EPUB no dice quién lo escribió, la ficha lo deja anotado. */
+.libro-autor:empty::before { content: "Autor desconocido"; color: var(--tenue); }
+.libro-signatura {
+  grid-area: signatura;
+  justify-self: end;
+  color: var(--apoyo);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.libro-titulo {
+  grid-area: titulo;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--letra-pagina);
+  font-size: 19px;
+}
+.libro-porcentaje {
+  grid-area: porcentaje;
+  justify-self: end;
+  color: var(--tenue);
+  font-size: 11.5px;
+}
+.libro-barra {
+  grid-area: barra;
+  align-self: center;
+  height: 3px;
+  background: var(--hundido);
 }
 .libro-barra-relleno { display: block; height: 100%; background: var(--acento); }
-.libro-porcentaje { color: var(--tenue); font-size: 0.8rem; }
-.libro-quitar { align-self: flex-start; font-size: 0.8rem; padding: 2px 8px; color: var(--tenue); }
-.libro-quitar.armado { color: #c0392b; border-color: #c0392b; }
-.error-lector { max-width: 420px; margin: 15vh auto 0; padding: 0 20px; text-align: center; }
+
+/* Quitar: discreto en la esquina. Al primer toque se vuelve un sello de advertencia. */
+.libro-quitar {
+  position: absolute;
+  right: var(--e3);
+  bottom: 2px;
+  min-height: 28px;
+  padding: 0 var(--e2);
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
+  color: var(--tenue);
+  font-size: 10.5px;
+}
+.libro-quitar.armado {
+  color: var(--acento);
+  border: 1.5px solid var(--acento);
+  background: var(--superficie);
+  transform: rotate(-2deg);
+}
+
+/* Pestañas del fichero, como separadores de cartón */
+.estante .libro:first-child::before,
+.estante .libro:nth-child(2)::before {
+  position: absolute;
+  bottom: 100%;
+  left: -1px;
+  padding: 5px var(--e4) 4px;
+  background: var(--hundido);
+  border-radius: 8px 8px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.estante .libro:first-child::before { content: "Leyendo ahora"; }
+.estante .libro:nth-child(2)::before { content: "Biblioteca"; }
+.estante .libro:first-child { margin-top: 28px; }
+.estante .libro:nth-child(2) { margin-top: 60px; }
+
+/* La primera ficha, grande: el libro que tienes entre manos */
+.estante .libro:first-child .libro-abrir {
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "portada autor      signatura"
+    "portada titulo     titulo"
+    "portada porcentaje porcentaje"
+    "portada barra      barra";
+  padding: var(--e2) var(--e5) 34px;
+}
+.estante .libro:first-child .libro-titulo { font-size: 28px; white-space: normal; line-height: 1.15; padding: 6px 0 4px; }
+.estante .libro:first-child .libro-porcentaje { justify-self: start; }
+.estante .libro:first-child .portada { transform: rotate(-1.5deg); }
+.estante .libro:first-child .portada-vacia { font-size: 13px; padding: 8px; }
+/* el agujero de la varilla del fichero */
+.estante .libro:first-child::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: var(--papel);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3);
+  pointer-events: none;
+}
+
+/* Biblioteca vacía: una ficha en blanco */
+#bienvenida {
+  max-width: 460px;
+  margin: 10vh auto 0;
+  padding: var(--e5) var(--e6) var(--e6);
+  border: 1.5px dashed var(--borde);
+  background: var(--superficie);
+  text-align: center;
+}
+#bienvenida h1 {
+  margin: 0 0 var(--e3);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#bienvenida p { margin: var(--e2) 0; font-family: var(--letra-pagina); font-size: 18px; line-height: 1.4; }
+#bienvenida strong { font-family: var(--letra-archivo); font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* ---------------------------------------------------------------------------------------------
+   El lector: la página manda. El libro se tiñe desde tema-libro.ts.
+   --------------------------------------------------------------------------------------------- */
+#zona-lectura {
+  flex: 1;
+  min-height: 0; /* permite que el libro ocupe exactamente el espacio sobrante */
+  position: relative;
+  background: var(--papel);
+}
+foliate-view {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.error-lector {
+  max-width: 420px;
+  margin: 15vh auto 0;
+  padding: 0 var(--e5);
+  text-align: center;
+  font-family: var(--letra-pagina);
+  font-size: 18px;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Pie: pasar página, progreso y versión
+   --------------------------------------------------------------------------------------------- */
+#pie {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  padding: var(--e2) var(--e5);
+  border-top: 2px solid var(--tinta);
+  flex: none;
+}
+#pie button { font-size: 18px; min-width: 52px; letter-spacing: 0; }
+#progreso {
+  flex: 1;
+  text-align: center;
+  color: var(--tenue);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#version { color: var(--tenue); font-size: 11px; letter-spacing: 0.04em; }
+/* En la biblioteca el pie solo lleva la versión: se aligera. */
+body[data-vista="biblioteca"] #pie { border-top-width: 1px; border-top-color: var(--borde); }
+
+/* ---------------------------------------------------------------------------------------------
+   Panel de Google Drive: una ficha sobre un velo
+   --------------------------------------------------------------------------------------------- */
+#panel-drive {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh var(--e4) var(--e4);
+  background: color-mix(in oklab, var(--mesa) 70%, transparent);
+}
+#panel-drive[hidden] { display: none; }
+#panel-drive .tarjeta {
+  width: min(500px, 100%);
+  padding: var(--e2) var(--e5) var(--e5);
+  background-color: var(--superficie);
+  background-image: linear-gradient(var(--acento), var(--acento));
+  background-size: 100% 1.5px;
+  background-position: 0 calc(var(--e2) + 34px);
+  background-repeat: no-repeat;
+  border: 1px solid var(--borde);
+  box-shadow: 0 24px 40px -24px rgb(0 0 0 / 0.5), 0 2px 0 var(--borde);
+}
+#panel-drive h2 {
+  margin: 0 0 var(--e4);
+  height: 34px;
+  line-height: 34px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#drive-estado { font-family: var(--letra-pagina); font-size: 17px; line-height: 1.4; margin: 0 0 var(--e3); }
+#panel-drive .acciones { display: flex; flex-wrap: wrap; gap: var(--e3); margin: var(--e4) 0; }
+#drive-resultado { padding-left: var(--e5); font-size: 12.5px; line-height: 1.6; }
+#drive-resultado li { margin: var(--e1) 0; }
+#panel-drive .tenue { font-size: 12px; line-height: 1.5; }

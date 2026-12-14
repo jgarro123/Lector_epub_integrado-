@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Color de la barra de estado en Android: el motor de temas lo cambia al color del papel -->
+    <meta name="theme-color" content="#ebe2cc" />
     <link rel="stylesheet" href="/src/styles.css" />
     <title>MI lector</title>
     <script type="module" src="/src/main.ts" defer></script>
@@ -13,7 +15,7 @@
     <!-- Barra superior: nombre de la app, título del libro abierto y acciones -->
     <header id="barra">
       <button id="btn-biblioteca" aria-label="Volver a la biblioteca">‹ Biblioteca</button>
-      <span class="marca">MI lector</span>
+      <span class="marca"><span class="mi">MI</span> lector</span>
       <span id="titulo-libro"></span>
       <button id="btn-drive">Drive</button>
       <button id="btn-abrir">Añadir libro</button>
