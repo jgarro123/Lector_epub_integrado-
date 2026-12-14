@@ -187,6 +187,15 @@ Las once van empaquetadas (`app/src/catalogo-fuentes.ts`), solo con el alfabeto 
 
 **Añadir una letra:** no se importa desde la app. Se pide en una conversación de desarrollo, se instala su paquete de Fontsource, se añade a `CATALOGO` y sale en la siguiente versión. Las pruebas comprueban que traiga redonda y cursiva.
 
+### Pantallas bajas (el celular en horizontal)
+
+Pedido del usuario el 2026-12-14, al ver el celular en horizontal: las dos barras se comían casi la mitad de la pantalla.
+
+- Con menos de 540 px de alto (`ALTO_COMPACTO` en `modo-compacto.ts` y la `@media` de `styles.css`), al leer **se esconden la barra y el pie**: el libro ocupa toda la pantalla. El margen de arriba y abajo del libro baja a 14 px.
+- Queda una **pestaña de cartón «MI»** colgando del borde de arriba. Al tocarla, las barras aparecen **encima** del libro, sin moverlo (si cambiara de alto, se volvería a paginar).
+- Se esconden solas al pasar de página o tras 5 s sin tocarlas, salvo que haya una hoja abierta (panel «Aa», nota o selección).
+- El aviso de versión nueva no aparece mientras se lee en este modo; se ve en la biblioteca.
+
 ### Estados vacío y de error
 
 - **Biblioteca vacía:** una ficha en blanco, con renglones, línea roja y el sello «Fichero vacío».

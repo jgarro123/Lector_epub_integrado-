@@ -108,4 +108,9 @@ describe("cómo se aplica al libro", () => {
     const a = atributosPaginador({ ...base, margen: "estrecho", tam: 20, ancho: 60, columnas: 2 });
     expect(a).toEqual({ margin: "20px", gap: "4%", "max-inline-size": "600px", "max-column-count": "2" });
   });
+
+  it("en pantallas bajas, el margen de arriba y abajo se reduce", () => {
+    expect(atributosPaginador({ ...base, margen: "amplio" }, true).margin).toBe("14px");
+    expect(atributosPaginador({ ...base, margen: "amplio" }, false).margin).toBe("56px");
+  });
 });

@@ -20,6 +20,7 @@ import { montarPanelDrive } from "./panel-drive";
 import { reenviarSiEsRetorno } from "./retorno-oauth";
 import "./fuentes";
 import { montarPagina } from "./pantalla-pagina";
+import { montarModoCompacto } from "./modo-compacto";
 
 // Atajo para buscar elementos de la página por su id.
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -61,6 +62,8 @@ const notas = new PantallaNotas(lector, dispositivo);
 // Tema y página (panel «Aa»): colores, letra, tamaño, márgenes… de la app y del interior del libro.
 // Si el dispositivo cambia entre claro y oscuro, el libro abierto se vuelve a pintar al momento.
 montarPagina(lector);
+// En pantallas bajas (el celular en horizontal), las barras se esconden al leer.
+montarModoCompacto();
 
 const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
   abrir: (libroId) => abrirLibro(libroId),

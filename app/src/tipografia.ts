@@ -130,11 +130,12 @@ h1, h2, h3, h4, h5, h6 { line-height: 1.2 !important; text-indent: 0 !important;
  * de cada columna y cuántas columnas como mucho.
  * El ancho se calcula en px a partir de las letras por línea: una letra media mide
  * más o menos medio cuerpo (0,5 × tamaño).
+ * En pantallas bajas (compacta), el margen de arriba y abajo se reduce: ahí cada renglón cuenta.
  */
-export function atributosPaginador(pagina: Pagina): Record<string, string> {
+export function atributosPaginador(pagina: Pagina, compacta = false): Record<string, string> {
   const m = MARGENES[pagina.margen];
   return {
-    margin: `${m.arriba}px`,
+    margin: `${compacta ? Math.min(m.arriba, 14) : m.arriba}px`,
     gap: `${m.lados}%`,
     "max-inline-size": `${Math.round(pagina.ancho * pagina.tam * 0.5)}px`,
     "max-column-count": String(pagina.columnas),

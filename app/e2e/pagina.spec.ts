@@ -73,3 +73,29 @@ test("el botón Aa no aparece en la biblioteca", async ({ page }) => {
   await page.locator("#btn-biblioteca").click();
   await expect(page.locator("#btn-aa")).toBeHidden();
 });
+
+test("en pantallas bajas (celular en horizontal) las barras se esconden y la pestaña las muestra", async ({ page }) => {
+  await page.setViewportSize({ width: 860, height: 400 });
+  await abrirLibro(page);
+  const barra = page.locator("#barra");
+  const enPantalla = async () => {
+    const caja = await barra.boundingBox();
+    return caja !== null && caja.y + caja.height > 1;
+  };
+  await expect.poll(enPantalla).toBe(false); // escondida arriba: el libro ocupa toda la pantalla
+  await expect(page.locator("#btn-barras")).toBeVisible();
+
+  await page.locator("#btn-barras").click();
+  await expect.poll(enPantalla).toBe(true);
+  await expect(page.locator("#btn-aa")).toBeInViewport();
+
+  // Al pasar de página, se vuelven a esconder.
+  await page.locator("#btn-siguiente").click();
+  await expect.poll(enPantalla).toBe(false);
+});
+
+test("en pantallas normales no hay pestaña y las barras siempre están", async ({ page }) => {
+  await abrirLibro(page);
+  await expect(page.locator("#btn-barras")).toBeHidden();
+  await expect(page.locator("#barra")).toBeInViewport();
+});
