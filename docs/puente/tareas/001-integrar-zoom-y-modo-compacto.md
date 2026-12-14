@@ -1,6 +1,6 @@
 # 001 · Integrar el arreglo del zoom y el modo compacto, y publicar v0.3.3
 
-Estado: en curso
+Estado: hecha
 Rama: (no hace falta: es una fusión)
 Integrar: sí
 Publicar: sí, v0.3.3, SOLO cuando Juan lo diga (al decirlo, cambia el estado a pendiente)
@@ -16,9 +16,9 @@ pantalla (barras ocultas con la pestaña «MI»), y la señal «guardada ✓» d
 3. Publicar v0.3.3 (AGENTS.md, «Publicar una versión») con notas en español para Juan.
 
 ## Criterios de aceptación
-- [ ] Fusión sin conflictos (si los hay, para y pregunta en el informe).
-- [ ] `npm run verificar` en verde.
-- [ ] Versión v0.3.3 en GitHub Releases con su APK, y `main` empujado.
+- [x] Fusión sin conflictos (si los hay, para y pregunta en el informe).
+- [x] `npm run verificar` en verde.
+- [x] Versión v0.3.3 en GitHub Releases con su APK, y `main` empujado.
 
 ## Fuera de alcance
 - Tocar el centro de la página para mostrar las barras (irá en otra tarea).
