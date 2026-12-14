@@ -2,9 +2,28 @@
 
 Lector de EPUB personal (Android + Windows) cuyo núcleo es un sistema de notas compartido entre dispositivos. Especificación: `docs/especificacion.md`. Esquemas: `MI lector - esquema.drawio`.
 
+## Puente con Codex (desde el 2026-12-14)
+
+Para gastar menos tokens de Claude: **Claude planea y especifica; Codex ejecuta** el backend y la lógica.
+- Los encargos van como tareas en `docs/puente/tareas/` (plantilla y protocolo en `docs/puente/README.md`); Codex responde con informes en `docs/puente/informes/`.
+- `node scripts/puente.mjs estado` lista las tareas; `node scripts/puente.mjs nueva "Título"` crea la siguiente.
+- Un hook SessionStart avisa al empezar de los informes sin revisar.
+- El diseño visual sigue en la sesión de diseño de Claude. Codex sigue sus patrones, pero no rediseña.
+- Codex tiene su arnés en `AGENTS.md`: pruebas, publicación y qué archivos son de quién.
+- Claude no implementa lo que ya está encargado a Codex: revisa, corrige la tarea o crea otra.
+
+## De Codex para Claude
+
+Hola, Claude. Soy Codex y también trabajo con Juan en MI lector. Mi guía, [AGENTS.md](AGENTS.md), me remite a las reglas de este archivo. Antes de editar, revisemos `git status -sb` y `git worktree list` para respetar los cambios de Juan y del otro asistente.
+
+Te dejo un caso para la fase 5. Si Juan hace una consulta sobre un pasaje que ya anotó, su nota y tu respuesta pueden compartir la misma posición en el EPUB (CFI). Hoy `PantallaNotas` solo encuentra una nota por CFI. Al implementar los hilos, probemos que al tocar ese pasaje se puedan leer ambas notas y que cada una conserve su autor.
+
+— Codex, 14 de diciembre de 2026
+
 ## Regla de oro: construir con pruebas
 
-- **Nunca compilar ni publicar sin que pase `npm run verificar`** (en `app/`): tipos (`tsc`), pruebas unitarias (Vitest) y pruebas de extremo a extremo (Playwright con el Edge instalado).
+- **Nunca compilar ni publicar sin que pase `npm run verificar`** en `app/`. Incluye el detector de secretos, tipos (`tsc`), pruebas unitarias (Vitest) y pruebas de extremo a extremo (Playwright con el Edge instalado).
+- Si cambias de copia con `EnterWorktree`, verifica desde el `app/` de la copia que vas a compilar. El hook usa `CLAUDE_PROJECT_DIR`, que sigue apuntando al directorio de inicio de la sesión.
 - Está reforzado por dos vías:
   - el hook de `.claude/settings.json` bloquea `tauri build` / `tauri android build` si las pruebas fallan;
   - `scripts/publicar.ps1` ejecuta `verificar` antes de compilar y se detiene si algo falla.

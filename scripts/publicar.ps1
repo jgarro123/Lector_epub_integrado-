@@ -32,6 +32,8 @@ try {
   Write-Host "0/4 Verificando: tipos, pruebas unitarias y pruebas de extremo a extremo" -ForegroundColor Cyan
   npm run verificar
   if ($LASTEXITCODE -ne 0) { throw "Las pruebas fallaron: no se publica nada." }
+  # El hook pre-push no necesita repetir la verificación que acabamos de hacer.
+  $env:MILECTOR_VERIFICADO = "1"
 
   Write-Host "1/4 Versión $Version en app/package.json" -ForegroundColor Cyan
   npm version $Version --no-git-tag-version --allow-same-version | Out-Null

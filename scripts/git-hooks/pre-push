@@ -1,0 +1,10 @@
+#!/bin/sh
+# Antes de subir a GitHub, todo tiene que pasar `npm run verificar` (sea Claude, Codex o Juan quien empuje).
+# publicar.ps1 ya verificó justo antes y marca MILECTOR_VERIFICADO=1 para no repetirlo.
+if [ "$MILECTOR_VERIFICADO" = "1" ]; then exit 0; fi
+raiz=$(git rev-parse --show-toplevel)
+echo "pre-push: ejecutando npm run verificar…"
+(cd "$raiz/app" && npm run verificar) || {
+  echo "pre-push: las pruebas fallaron. No se sube nada. Arregla y vuelve a intentarlo."
+  exit 1
+}
