@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" rx="190" fill="#262422"/>
+  <g transform="rotate(-5 512 512)">
+    <rect x="150" y="250" width="724" height="524" rx="14" fill="#ebe2cc"/>
+    <rect fill="#2f5f8f55" x="150" y="470" width="724" height="5"/><rect fill="#2f5f8f55" x="150" y="542" width="724" height="5"/><rect fill="#2f5f8f55" x="150" y="614" width="724" height="5"/><rect fill="#2f5f8f55" x="150" y="686" width="724" height="5"/>
+    <rect x="150" y="400" width="724" height="10" fill="#b3392a"/>
+    <rect fill="#262422" x="250.5" y="265.5" width="189.0" height="119.0"/><polygon fill="#ebe2cc" points="282.0,360.0 282.0,290.0 297.5,290.0 310.7,318.0 323.9,290.0 339.4,290.0 339.4,360.0 327.3,360.0 327.3,315.2 314.7,341.8 306.7,341.8 294.1,315.2 294.1,360.0"/><rect fill="#ebe2cc" x="350.6" y="290.0" width="57.4" height="11.9"/><rect fill="#ebe2cc" x="369.0" y="290.0" width="20.7" height="70.0"/><rect fill="#ebe2cc" x="350.6" y="348.1" width="57.4" height="11.9"/>
+    <circle cx="512" cy="712" r="30" fill="#262422"/>
+  </g>
+</svg>

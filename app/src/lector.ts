@@ -55,6 +55,8 @@ export class Lector {
   private vista: VistaFoliate | null = null;
   // CSS que tiñe el interior del libro con el tema (lo da tema-libro.ts a través de main.ts).
   private estilos = "";
+  // Márgenes, separación, ancho de columna y columnas (los da el panel «Aa», ver tipografia.ts).
+  private disposicion: Record<string, string> = { margin: "40px", gap: "6%", "max-inline-size": "720px" };
   private marcas = new Map<string, Marca>(); // por cfi
   private ultimaFraccion = 0; // dónde se está leyendo: sirve de fracción aproximada al subrayar
   private docSeleccion: Document | null = null; // documento (capítulo) con la selección actual
@@ -108,9 +110,7 @@ export class Lector {
 
     await vista.open(archivo);
     vista.renderer.setAttribute("flow", "paginated");
-    vista.renderer.setAttribute("margin", "40px");
-    vista.renderer.setAttribute("gap", "6%");
-    vista.renderer.setAttribute("max-inline-size", "720px");
+    for (const [nombre, valor] of Object.entries(this.disposicion)) vista.renderer.setAttribute(nombre, valor);
     vista.renderer.setStyles?.(this.estilos);
     await vista.init({ lastLocation: posicion, showTextStart: !posicion });
 
@@ -137,6 +137,12 @@ export class Lector {
   }
 
   /** Cambia los estilos del libro (por ejemplo, al pasar de claro a oscuro) sin cerrarlo. */
+  /** Cambia la disposición de la página (márgenes, columnas…) sin cerrar el libro. */
+  ponerDisposicion(atributos: Record<string, string>) {
+    this.disposicion = atributos;
+    if (this.vista) for (const [nombre, valor] of Object.entries(atributos)) this.vista.renderer.setAttribute(nombre, valor);
+  }
+
   ponerEstilos(css: string) {
     this.estilos = css;
     this.vista?.renderer.setStyles?.(css);

@@ -17,6 +17,7 @@
       <button id="btn-biblioteca" aria-label="Volver a la biblioteca">‹ Biblioteca</button>
       <span class="marca"><span class="mi">MI</span> lector</span>
       <span id="titulo-libro"></span>
+      <button id="btn-aa" aria-label="La página: letra, tamaño, márgenes y tema">Aa</button>
       <button id="btn-drive">Drive</button>
       <button id="btn-abrir">Añadir libro</button>
       <input id="selector" type="file" accept=".epub,application/epub+zip" multiple hidden />
@@ -84,6 +85,9 @@
         <button id="btn-cerrar-globo" aria-label="Cerrar la nota">✕</button>
       </div>
     </section>
+
+    <!-- Panel «Aa»: la página a tu medida (letra, tamaño, márgenes, tema). Lo llena pantalla-pagina.ts -->
+    <section id="panel-pagina" class="hoja" aria-label="La página" hidden></section>
 
     <!-- Barra inferior: pasar página, progreso y versión instalada -->
     <footer id="pie">
