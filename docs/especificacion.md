@@ -93,7 +93,7 @@ Nota
   estilo
     color          hex (libre; las notas de Claude no usan color, ver §3.4)
   contenido        Markdown
-  longitud         breve | larga
+  longitud         se deduce del contenido (breve o larga, §8.3): no se guarda
   etiquetas        [ ]  texto libre
   enlaces          [notaId]  (pueden ser de otro libro)
   respondeA        notaId (opcional): convierte notas sueltas en un hilo
@@ -304,7 +304,7 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 | ✅ Base | Lector, actualizaciones, pruebas | v0.1.0 |
 | ✅ 0 | **Prueba de riesgo:** iniciar sesión con Google y escribir/leer un JSON en `appDataFolder`, desde la tablet y desde el PC. Si falla en Android, se evalúa Capacitor antes de seguir. *Superada el 13-12-2026: PC y tablet leen y escriben el mismo Drive. Android funciona con Tauri: no hace falta Capacitor* | v0.1.1 |
 | ✅ 1 | Biblioteca (varios libros, identificados por hash) y paquete `core` compartido. *Probada en la tablet el 14-12-2026. Desde la v0.2.1 se guardan los días de lectura (§2.2.1) y desde la v0.2.2 la app viste el diseño «Ficha» (`docs/diseno.md`)* | v0.2.2 |
-| 2 | **Notas v1 en local** (§2.2), con el modelo preparado para sincronizar | v0.3 |
+| 2 | **Notas v1 en local** (§2.2), con el modelo preparado para sincronizar. En tres entregas (§8.3) | v0.3 |
 | 3 | Motor de sincronización como lógica pura, con pruebas exhaustivas (sin red) | — |
 | 4 | Conectar el Drive como transporte; prueba real PC ↔ tablet | v0.4 |
 | 5 | Claude por MCP, local en el PC | v0.5 |
@@ -340,3 +340,30 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 - Otra edición u otro archivo del mismo libro tiene otra huella y es «otro libro». Se acepta: cuando los libros vivan en el Drive, todos los dispositivos usarán el mismo archivo. Si alguna vez hace falta, se añadirá «unir con…».
 
 **Diseño visual:** se trabaja en paralelo en otra sesión (dirección visual, motor de temas a partir de una paleta, `docs/diseno.md`). La Fase 1 construye las pantallas con marcado semántico y las variables del tema; el estilo final se aplica al integrar.
+
+### 8.3 Fase 2: Notas en local (v0.3) — especificada el 2026-12-14
+
+**Problema.** Es el corazón del producto: anotar mientras se lee sin perder nada. Todo vive en local, con el modelo ya preparado para que la Fase 4 lo sincronice y la Fase 5 se lo dé a Claude.
+
+**Se entrega en tres partes**, cada una usable en la tablet:
+
+**2.1 Subrayar y anotar (v0.3.0)**
+1. Mantener pulsado y arrastrar para seleccionar. Aparece abajo una barra fija (no flota sobre el texto, para no chocar con el menú de Android) con los 5 colores de la paleta del libro, «+» para la paleta amplia, el estilo de marca y «Nota».
+2. Estilos de marca: **fondo** (por defecto), **línea inferior** y **ondulado**. Los tres los dibuja foliate.
+3. Tocar un subrayado abre su globo: ver la nota, escribirla o editarla, cambiar color o estilo, o borrar (con un segundo toque).
+4. Nota breve o larga **sin elegir**: se escribe y ya. Si pasa de unos 280 caracteres o tiene varios párrafos, se muestra como ficha. Formato sencillo: negrita, cursiva y listas.
+5. Paleta del libro: 5 colores en orden estable (no se mueven bajo el dedo). Un color nuevo de la paleta amplia entra al principio y sale el último.
+6. Se guarda lo acordado en §2.5 y §2.2.1: cfi, fraccion, cita, prefijo y sufijo; creadoEn inmutable; version; borrado lógico.
+
+**2.2 Notas sin subrayado y organizar (v0.3.x):** nota al margen, nota de capítulo, cuaderno del libro, etiquetas libres con sugerencias y enlaces entre notas (también entre libros).
+
+**2.3 Ver tus notas (v0.3.x):** el cajón (una nota al azar con criterio y el fichero filtrable por libro, autor, etiqueta y texto), la regla del pie y la espina de pescado (§2.2.1).
+
+**Decisiones**
+- Sin botón «Consultar a Claude» hasta la Fase 5. El tipo `consulta` del modelo queda listo.
+- Búsqueda en notas: dentro del cajón (2.3).
+- Historial de versiones de cada nota: descartado por ahora (la sincronización solo usa `version`).
+- Exportar: más adelante.
+- Primero lo incierto: la selección con el dedo en Android se prueba en la tablet con la v0.3.0 antes de construir 2.2 y 2.3.
+
+**Diseño:** la sesión de diseño hace las pantallas de 2.1 (barra de selección, globo, editor y selector de color) sobre el marcado funcional que deja esta fase.

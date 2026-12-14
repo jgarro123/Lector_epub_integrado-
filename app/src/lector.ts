@@ -1,6 +1,10 @@
 // Envoltorio del motor de lectura foliate-js.
 // foliate-js define el elemento <foliate-view>, que sabe abrir un EPUB y paginarlo.
+// Además de mostrar el libro, aquí se gestionan la selección de texto y las marcas
+// (subrayados) que dibuja foliate encima del texto.
 import "foliate-js/view.js";
+import { Overlayer } from "foliate-js/overlayer.js";
+import type { Ancla, EstiloMarca } from "./core/notas";
 
 // foliate-js está escrito en JavaScript y no trae "tipos" de TypeScript.
 // Aquí describimos solo la parte que usamos, para que TypeScript nos ayude a no equivocarnos.
@@ -10,37 +14,94 @@ export interface Ubicacion {
   tocItem?: { label?: string }; // capítulo actual según el índice
 }
 
+interface Anotacion {
+  value: string; // foliate llama "value" al CFI de la anotación
+}
+
 interface VistaFoliate extends HTMLElement {
   open(libro: Blob): Promise<void>;
   init(opciones: { lastLocation?: string; showTextStart?: boolean }): Promise<void>;
   close(): void;
   goLeft(): Promise<void>;
   goRight(): Promise<void>;
+  getCFI(index: number, range: Range): string;
+  addAnnotation(anotacion: Anotacion): Promise<unknown>;
+  deleteAnnotation(anotacion: Anotacion): Promise<unknown>;
   book: { metadata?: { title?: string | Record<string, string> } };
   renderer: HTMLElement & { setStyles?(css: string): void };
 }
+
+/** Lo que se seleccionó con el dedo (o el ratón), listo para convertirse en subrayado. */
+export type Seleccion = Ancla;
+
+/** Cómo se dibuja una marca. */
+export interface Marca {
+  cfi: string;
+  color: string;
+  estilo: EstiloMarca;
+}
+
+export interface EventosLector {
+  alMoverse(ubicacion: Ubicacion): void;
+  alSeleccionar?(seleccion: Seleccion | null): void; // null = ya no hay nada seleccionado
+  alTocarMarca?(cfi: string): void;
+}
+
+// Cuántos caracteres de contexto se guardan antes y después de la cita (prefijo y sufijo).
+const CONTEXTO = 40;
 
 export class Lector {
   private vista: VistaFoliate | null = null;
   // CSS que tiñe el interior del libro con el tema (lo da tema-libro.ts a través de main.ts).
   private estilos = "";
+  private marcas = new Map<string, Marca>(); // por cfi
+  private ultimaFraccion = 0; // dónde se está leyendo: sirve de fracción aproximada al subrayar
+  private docSeleccion: Document | null = null; // documento (capítulo) con la selección actual
+  private eventos: EventosLector;
 
   constructor(
     private contenedor: HTMLElement,
-    private alMoverse: (ubicacion: Ubicacion) => void,
-  ) {}
+    eventos: EventosLector | ((ubicacion: Ubicacion) => void),
+  ) {
+    this.eventos = typeof eventos === "function" ? { alMoverse: eventos } : eventos;
+  }
 
   /** Abre un libro y, si se indica, salta a la última posición guardada. Devuelve el título. */
-  async abrir(archivo: Blob, posicion?: string): Promise<string> {
+  async abrir(archivo: Blob, posicion?: string, marcas: Marca[] = []): Promise<string> {
     this.cerrar();
+    this.marcas = new Map(marcas.map((m) => [m.cfi, m]));
 
     const vista = document.createElement("foliate-view") as VistaFoliate;
     this.contenedor.replaceChildren(vista);
-    vista.addEventListener("relocate", (e) => this.alMoverse((e as CustomEvent<Ubicacion>).detail));
-    // Cada capítulo se carga en su propio documento: le enseñamos a responder a las flechas del teclado.
+    vista.addEventListener("relocate", (e) => {
+      const ubicacion = (e as CustomEvent<Ubicacion>).detail;
+      if (ubicacion.fraction !== undefined) this.ultimaFraccion = ubicacion.fraction;
+      this.eventos.alMoverse(ubicacion);
+    });
+    // Cada capítulo se carga en su propio documento: le enseñamos a responder a las flechas
+    // del teclado y a avisar cuando se selecciona texto.
     vista.addEventListener("load", (e) => {
-      const doc = (e as CustomEvent<{ doc: Document }>).detail.doc;
+      const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail;
       doc.addEventListener("keydown", (ev) => this.teclado(ev));
+      this.escucharSeleccion(doc, index);
+    });
+    // foliate pide las marcas de cada capítulo cuando lo dibuja: se las damos todas y él
+    // pinta solo las que caen en ese capítulo.
+    vista.addEventListener("create-overlay", () => {
+      for (const marca of this.marcas.values()) void vista.addAnnotation({ value: marca.cfi });
+    });
+    // Cómo se dibuja cada marca según su estilo: fondo, línea inferior u ondulado.
+    vista.addEventListener("draw-annotation", (e) => {
+      const { draw, annotation } = (e as CustomEvent).detail;
+      const marca = this.marcas.get(annotation.value);
+      if (!marca) return;
+      if (marca.estilo === "linea") draw(Overlayer.underline, { color: marca.color, width: 2 });
+      else if (marca.estilo === "ondulado") draw(Overlayer.squiggly, { color: marca.color, width: 2 });
+      else draw(Overlayer.highlight, { color: marca.color });
+    });
+    // Tocar una marca: foliate nos dice cuál.
+    vista.addEventListener("show-annotation", (e) => {
+      this.eventos.alTocarMarca?.((e as CustomEvent<{ value: string }>).detail.value);
     });
 
     await vista.open(archivo);
@@ -53,6 +114,24 @@ export class Lector {
 
     this.vista = vista;
     return tituloDe(vista);
+  }
+
+  /** Dibuja (o vuelve a dibujar, si cambió de color o estilo) una marca. */
+  async ponerMarca(marca: Marca) {
+    this.marcas.set(marca.cfi, marca);
+    await this.vista?.addAnnotation({ value: marca.cfi });
+  }
+
+  async quitarMarca(cfi: string) {
+    this.marcas.delete(cfi);
+    await this.vista?.deleteAnnotation({ value: cfi });
+  }
+
+  /** Quita la selección de texto (por ejemplo, después de subrayar). */
+  limpiarSeleccion() {
+    this.docSeleccion?.getSelection()?.removeAllRanges();
+    this.docSeleccion = null;
+    this.eventos.alSeleccionar?.(null);
   }
 
   /** Cambia los estilos del libro (por ejemplo, al pasar de claro a oscuro) sin cerrarlo. */
@@ -74,11 +153,58 @@ export class Lector {
     if (ev.key === "ArrowRight" || ev.key === "PageDown" || ev.key === " ") this.siguiente();
   }
 
+  // La selección cambia muchas veces mientras se arrastran las manijas: esperamos a que
+  // se quede quieta un momento antes de avisar.
+  private escucharSeleccion(doc: Document, index: number) {
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    doc.addEventListener("selectionchange", () => {
+      clearTimeout(espera);
+      espera = setTimeout(() => this.leerSeleccion(doc, index), 250);
+    });
+  }
+
+  private leerSeleccion(doc: Document, index: number) {
+    const seleccion = doc.getSelection();
+    const cita = seleccion?.toString().trim() ?? "";
+    if (!seleccion || seleccion.isCollapsed || seleccion.rangeCount === 0 || !cita || !this.vista) {
+      if (this.docSeleccion === doc) {
+        this.docSeleccion = null;
+        this.eventos.alSeleccionar?.(null);
+      }
+      return;
+    }
+    const rango = seleccion.getRangeAt(0);
+    this.docSeleccion = doc;
+    this.eventos.alSeleccionar?.({
+      cfi: this.vista.getCFI(index, rango),
+      fraccion: this.ultimaFraccion,
+      cita,
+      ...contexto(rango, doc),
+    });
+  }
+
   private cerrar() {
     this.vista?.close();
     this.vista?.remove();
     this.vista = null;
+    this.docSeleccion = null;
   }
+}
+
+// Unas palabras antes y después de la selección: si algún día el CFI falla (por ejemplo,
+// con otra edición), permiten volver a encontrar el texto.
+function contexto(rango: Range, doc: Document): { prefijo: string; sufijo: string } {
+  const antes = doc.createRange();
+  antes.selectNodeContents(doc.body);
+  antes.setEnd(rango.startContainer, rango.startOffset);
+  const despues = doc.createRange();
+  despues.selectNodeContents(doc.body);
+  despues.setStart(rango.endContainer, rango.endOffset);
+  const limpio = (t: string) => t.replace(/\s+/g, " ");
+  return {
+    prefijo: limpio(antes.toString()).slice(-CONTEXTO).trimStart(),
+    sufijo: limpio(despues.toString()).slice(0, CONTEXTO).trimEnd(),
+  };
 }
 
 // El título puede venir como texto o como un objeto con un título por idioma.

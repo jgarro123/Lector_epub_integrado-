@@ -8,14 +8,18 @@
 //   archivos  el EPUB completo de cada libro
 //   progreso  dónde va la lectura de cada libro
 //   lecturas  días de lectura (libro + día + dispositivo), para «el registro» por años
+//   notas     subrayados y notas (con índice por libro)
+//   paletas   los 5 colores a mano de cada libro
 
 import type { Sesion } from "./google";
 import type { DiaDeLectura, Libro, Progreso } from "./core/modelo";
+import type { Nota } from "./core/notas";
+import type { Paleta } from "./core/paleta";
 
 const BD = "mi-lector";
-const VERSION_BD = 3; // v1 (app 0.1.x): datos · v2 (0.2.0): + libros, archivos, progreso · v3: + lecturas
+const VERSION_BD = 4; // v1 (0.1.x): datos · v2 (0.2.0): + libros, archivos, progreso · v3 (0.2.1): + lecturas · v4 (0.3.0): + notas, paletas
 
-type Tabla = "datos" | "libros" | "archivos" | "progreso" | "lecturas";
+type Tabla = "datos" | "libros" | "archivos" | "progreso" | "lecturas" | "notas" | "paletas";
 
 function abrirBD(): Promise<IDBDatabase> {
   return new Promise((resolver, rechazar) => {
@@ -31,6 +35,11 @@ function abrirBD(): Promise<IDBDatabase> {
       }
       // La clave de un día de lectura es la combinación libro + día + dispositivo.
       if (ev.oldVersion < 3) bd.createObjectStore("lecturas", { keyPath: ["libroId", "dia", "dispositivoId"] });
+      if (ev.oldVersion < 4) {
+        // El índice "porLibro" permite pedir las notas de un libro sin recorrer todas.
+        bd.createObjectStore("notas", { keyPath: "id" }).createIndex("porLibro", "libroId");
+        bd.createObjectStore("paletas", { keyPath: "libroId" });
+      }
     };
     peticion.onsuccess = () => {
       // Si otra pestaña o una versión nueva necesita la base de datos, la soltamos.
@@ -125,6 +134,24 @@ export const cargarDiaDeLectura = (libroId: string, dia: string, dispositivoId: 
 
 export const listarLecturas = () =>
   operar<DiaDeLectura[]>(["lecturas"], "readonly", (tx) => tx.objectStore("lecturas").getAll());
+
+// --- Notas ---
+export const guardarNota = (nota: Nota) =>
+  operar<void>(["notas"], "readwrite", (tx) => void tx.objectStore("notas").put(nota));
+
+export const cargarNota = (id: string) =>
+  operar<Nota | undefined>(["notas"], "readonly", (tx) => tx.objectStore("notas").get(id));
+
+/** Todas las notas de un libro, incluidas las borradas (el borrado es lógico). */
+export const listarNotasDeLibro = (libroId: string) =>
+  operar<Nota[]>(["notas"], "readonly", (tx) => tx.objectStore("notas").index("porLibro").getAll(libroId));
+
+// --- Paletas ---
+export const guardarPaleta = (paleta: Paleta) =>
+  operar<void>(["paletas"], "readwrite", (tx) => void tx.objectStore("paletas").put(paleta));
+
+export const cargarPaleta = (libroId: string) =>
+  operar<Paleta | undefined>(["paletas"], "readonly", (tx) => tx.objectStore("paletas").get(libroId));
 
 // --- Libro abierto (para reabrirlo al arrancar) ---
 export const guardarLibroAbierto = (libroId: string) => escribir("libro-abierto", libroId);

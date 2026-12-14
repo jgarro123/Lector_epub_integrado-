@@ -1,5 +1,5 @@
 // Punto de entrada de la app: conecta la interfaz (index.html) con el lector, la biblioteca,
-// el sistema de actualizaciones y el panel de Google Drive.
+// las notas, el sistema de actualizaciones y el panel de Google Drive.
 import { getVersion } from "@tauri-apps/api/app";
 import { Lector, type Ubicacion } from "./lector";
 import {
@@ -14,6 +14,7 @@ import {
 import { anadirLibro, completarColores, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
 import { colorDePortada, leerMetadatos } from "./metadatos";
 import { PantallaBiblioteca } from "./pantalla-biblioteca";
+import { PantallaNotas } from "./pantalla-notas";
 import { abrirDescarga, buscarActualizacion } from "./actualizaciones";
 import { montarPanelDrive } from "./panel-drive";
 import { reenviarSiEsRetorno } from "./retorno-oauth";
@@ -37,19 +38,25 @@ function verVista(vista: "biblioteca" | "lector") {
   document.body.dataset.vista = vista;
 }
 
-const lector = new Lector(zona, async (ubicacion: Ubicacion) => {
-  if (ubicacion.fraction !== undefined) {
-    const capitulo = ubicacion.tocItem?.label ? ` · ${ubicacion.tocItem.label}` : "";
-    progreso.textContent = `${Math.round(ubicacion.fraction * 100)} %${capitulo}`;
-  }
-  if (libroActual && ubicacion.cfi) {
-    await registrarLectura(
-      libroActual,
-      { cfi: ubicacion.cfi, fraccion: ubicacion.fraction, capitulo: ubicacion.tocItem?.label },
-      await dispositivo,
-    );
-  }
+const lector = new Lector(zona, {
+  async alMoverse(ubicacion: Ubicacion) {
+    if (ubicacion.fraction !== undefined) {
+      const capitulo = ubicacion.tocItem?.label ? ` · ${ubicacion.tocItem.label}` : "";
+      progreso.textContent = `${Math.round(ubicacion.fraction * 100)} %${capitulo}`;
+    }
+    if (libroActual && ubicacion.cfi) {
+      await registrarLectura(
+        libroActual,
+        { cfi: ubicacion.cfi, fraccion: ubicacion.fraction, capitulo: ubicacion.tocItem?.label },
+        await dispositivo,
+      );
+    }
+  },
+  // Notas (Fase 2.1): seleccionar texto muestra la barra; tocar un subrayado, su globo.
+  alSeleccionar: (seleccion) => void notas.alSeleccionar(seleccion),
+  alTocarMarca: (cfi) => notas.alTocarMarca(cfi),
 });
+const notas = new PantallaNotas(lector, dispositivo);
 
 // Tema: colores y letra de toda la app, y también del interior del libro.
 // Si el dispositivo cambia entre claro y oscuro, el libro abierto se vuelve a teñir al momento.
@@ -69,6 +76,7 @@ const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
 
 async function mostrarBiblioteca() {
   libroActual = null;
+  notas.cerrar();
   titulo.textContent = "";
   progreso.textContent = "";
   verVista("biblioteca");
@@ -88,7 +96,8 @@ async function abrirLibro(libroId: string) {
   verVista("lector");
   await guardarLibroAbierto(libroId);
   try {
-    await lector.abrir(archivo, avance?.cfi);
+    const marcas = await notas.cargarLibro(libroId); // sus subrayados, para dibujarlos al abrir
+    await lector.abrir(archivo, avance?.cfi, marcas);
   } catch (error) {
     console.error(error);
     libroActual = null;
@@ -125,7 +134,9 @@ $("btn-biblioteca").addEventListener("click", async () => {
 $("btn-anterior").addEventListener("click", () => lector.anterior());
 $("btn-siguiente").addEventListener("click", () => lector.siguiente());
 document.addEventListener("keydown", (ev) => {
-  if (libroActual) lector.teclado(ev);
+  // Mientras se escribe una nota, las flechas y el espacio son para el texto, no para pasar página.
+  const escribiendo = ev.target instanceof HTMLTextAreaElement || ev.target instanceof HTMLInputElement;
+  if (libroActual && !escribiendo) lector.teclado(ev);
 });
 
 // Pregunta a GitHub si hay una versión nueva. Va por su cuenta: no espera a que cargue ningún libro.

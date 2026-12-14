@@ -1,0 +1,102 @@
+// Las notas: el corazón de MI lector. Aquí está su forma y las reglas para crearlas,
+// editarlas y borrarlas, sin pantalla ni base de datos (es parte del núcleo compartido).
+// El modelo completo está en la especificación §2.5 y en el draw.io (pestaña 6).
+import { SCHEMA_VERSION } from "./modelo";
+
+export type TipoNota = "subrayado" | "nota_margen" | "nota_capitulo" | "nota_libro" | "consulta";
+export type EstiloMarca = "fondo" | "linea" | "ondulado";
+
+/** Dónde está la nota dentro del libro. */
+export interface Ancla {
+  cfi: string; // posición exacta en formato EPUB CFI: es la que manda
+  fraccion: number; // de 0 a 1, para dibujar la regla y la espina sin abrir el libro
+  cita: string; // el texto subrayado
+  prefijo: string; // unas palabras antes y después, para reencontrar el texto
+  sufijo: string; //   si el cfi deja de funcionar (enfoque W3C Web Annotation)
+}
+
+export interface Nota {
+  id: string;
+  libroId: string;
+  autor: "yo" | "claude";
+  dispositivoId: string; // dónde se creó
+  tipo: TipoNota;
+  ancla?: Ancla; // vacía en las notas del cuaderno del libro
+  color?: string; // hex; las notas de Claude no usan color (§3.4)
+  estilo?: EstiloMarca;
+  contenido: string; // Markdown sencillo; "" en un subrayado sin nota
+  etiquetas: string[];
+  enlaces: string[]; // ids de otras notas, también de otros libros
+  respondeA?: string; // id de la nota a la que responde (hilos)
+  consulta?: { pregunta: string; estado: "pendiente" | "respondida" };
+  creadoEn: string; // INMUTABLE: nunca cambia (§2.2.1)
+  actualizadoEn: string;
+  version: number; // sube con cada cambio: en la sincronización gana la mayor
+  borrado: boolean; // borrado lógico, para que el borrado también se sincronice
+  schemaVersion: number;
+}
+
+export function crearSubrayado(datos: {
+  libroId: string;
+  dispositivoId: string;
+  ancla: Ancla;
+  color: string;
+  estilo?: EstiloMarca;
+  ahora?: Date;
+  id?: string;
+}): Nota {
+  const momento = (datos.ahora ?? new Date()).toISOString();
+  return {
+    id: datos.id ?? crypto.randomUUID(),
+    libroId: datos.libroId,
+    autor: "yo",
+    dispositivoId: datos.dispositivoId,
+    tipo: "subrayado",
+    ancla: datos.ancla,
+    color: datos.color,
+    estilo: datos.estilo ?? "fondo",
+    contenido: "",
+    etiquetas: [],
+    enlaces: [],
+    creadoEn: momento,
+    actualizadoEn: momento,
+    version: 1,
+    borrado: false,
+    schemaVersion: SCHEMA_VERSION,
+  };
+}
+
+export type CambiosNota = Partial<Pick<Nota, "contenido" | "color" | "estilo" | "etiquetas" | "enlaces">>;
+
+/**
+ * Aplica cambios a una nota. Sube la versión y la fecha de actualización, pero nunca toca
+ * creadoEn. Si la persona edita una nota de Claude, pasa a ser suya (§3.4, punto 11).
+ */
+export function editarNota(nota: Nota, cambios: CambiosNota, ahora = new Date()): Nota {
+  return {
+    ...nota,
+    ...cambios,
+    autor: "yo",
+    creadoEn: nota.creadoEn,
+    actualizadoEn: ahora.toISOString(),
+    version: nota.version + 1,
+  };
+}
+
+/** Borrado lógico: la nota queda marcada (y con versión nueva) para que el borrado viaje. */
+export function borrarNota(nota: Nota, ahora = new Date()): Nota {
+  return { ...nota, borrado: true, actualizadoEn: ahora.toISOString(), version: nota.version + 1 };
+}
+
+/** Una nota es «larga» (se muestra como ficha) si pasa de 280 caracteres o tiene varios párrafos. */
+export function esLarga(contenido: string): boolean {
+  const texto = contenido.trim();
+  return texto.length > 280 || /\n\s*\n/.test(texto);
+}
+
+/** Las notas vivas de un libro, en el orden en que aparecen en él. */
+export function notasDelLibro(notas: Nota[], libroId: string): Nota[] {
+  return notas
+    .filter((n) => n.libroId === libroId && !n.borrado)
+    .sort((a, b) => (a.ancla?.fraccion ?? 0) - (b.ancla?.fraccion ?? 0));
+}
