@@ -1,4 +1,4 @@
-<#
+﻿<#
   Publica una versión nueva de MI lector en GitHub Releases.
 
   Uso (desde la carpeta del proyecto):
