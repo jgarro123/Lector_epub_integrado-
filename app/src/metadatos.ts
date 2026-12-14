@@ -3,6 +3,7 @@
 // para que la biblioteca cargue rápido y no ocupe espacio de más.
 import { makeBook } from "foliate-js/view.js";
 import { nombresDeAutores, textoEpub } from "./core/biblioteca";
+import { colorDominante } from "./core/color";
 import type { Metadatos } from "./core/modelo";
 
 const ANCHO_MINIATURA = 320; // píxeles; de sobra para una tarjeta de biblioteca
@@ -20,6 +21,7 @@ export async function leerMetadatos(archivo: Blob): Promise<Metadatos> {
       autor: nombresDeAutores(m.author),
       idioma: idioma || undefined,
       portada: portada ? await miniatura(portada) : undefined,
+      color: portada ? await colorDePortada(portada) : undefined,
     };
   } finally {
     libro.destroy?.();
@@ -41,5 +43,20 @@ async function miniatura(imagen: Blob): Promise<Blob> {
     return reducida ?? imagen;
   } catch {
     return imagen;
+  }
+}
+
+/** Color dominante de una portada: se reduce a 32×32 píxeles y se buscan los tonos más repetidos. */
+export async function colorDePortada(imagen: Blob): Promise<string | undefined> {
+  try {
+    const mapa = await createImageBitmap(imagen);
+    const lienzo = document.createElement("canvas");
+    lienzo.width = lienzo.height = 32;
+    const contexto = lienzo.getContext("2d")!;
+    contexto.drawImage(mapa, 0, 0, 32, 32);
+    mapa.close();
+    return colorDominante(contexto.getImageData(0, 0, 32, 32).data);
+  } catch {
+    return undefined;
   }
 }

@@ -32,6 +32,8 @@ export class PantallaBiblioteca {
     const li = document.createElement("li");
     li.className = "libro";
     li.dataset.libroId = libro.libroId;
+    // El color del libro queda disponible para el diseño como variable CSS (--color-libro).
+    if (libro.color) li.style.setProperty("--color-libro", libro.color);
 
     // Toda la tarjeta es un botón que abre el libro.
     const abrir = document.createElement("button");

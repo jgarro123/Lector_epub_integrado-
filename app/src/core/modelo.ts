@@ -13,6 +13,7 @@ export interface Libro {
   autor: string; // "" si el libro no lo indica
   idioma?: string;
   portada?: Blob; // miniatura de la portada, si el libro trae una
+  color?: string; // color del libro en hex: el dominante de la portada o, sin portada, uno derivado del libroId
   nombreArchivo: string; // nombre con el que se añadió (solo informativo)
   tamano: number; // bytes del EPUB
   anadidoEn: string; // fecha ISO
@@ -35,4 +36,20 @@ export interface Metadatos {
   autor: string;
   idioma?: string;
   portada?: Blob;
+  color?: string; // color dominante de la portada, si la hay
+}
+
+/**
+ * Un día de lectura de un libro en un dispositivo. Es la materia prima de «el registro»
+ * (la historia de lectura por años): lo que no se guarda el día que pasa, no se recupera.
+ * Cada dispositivo aporta sus propios días; se sincronizarán como lecturas/{dispositivoId}.json.
+ */
+export interface DiaDeLectura {
+  libroId: string;
+  dia: string; // fecha local AAAA-MM-DD
+  dispositivoId: string;
+  desdeFraccion: number; // de 0 a 1: lo más atrás que se estuvo ese día
+  hastaFraccion: number; // de 0 a 1: lo más adelante que se llegó ese día
+  minutos: number; // tiempo aproximado de lectura (las pausas largas no cuentan)
+  actualizadoEn: string; // fecha ISO del último paso de página registrado
 }

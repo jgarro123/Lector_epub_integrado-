@@ -108,3 +108,28 @@ test("el aviso de versión nueva sale aunque haya un libro abierto", async ({ pa
   await expect(page.locator("#aviso-version")).toBeVisible();
   await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
 });
+
+test("guarda el color de la portada y el día de lectura", async ({ page }) => {
+  await preparar(page);
+  await page.locator("#selector").setInputFiles(CON_PORTADA);
+  await expect(page.locator("#progreso")).toContainText("%");
+  await page.locator("#btn-siguiente").click();
+  await page.locator("#btn-biblioteca").click();
+
+  // La portada de prueba es morada (#7a4fb5): ese debe ser el color del libro.
+  const color = await tarjetas(page).first().evaluate((li) => (li as HTMLElement).style.getPropertyValue("--color-libro"));
+  expect(color).toBe("#7a4fb5");
+
+  // El día de hoy quedó registrado en la tabla «lecturas» de IndexedDB.
+  const dias = await page.evaluate(
+    () =>
+      new Promise<unknown[]>((resolver) => {
+        const peticion = indexedDB.open("mi-lector");
+        peticion.onsuccess = () => {
+          const lectura = peticion.result.transaction("lecturas").objectStore("lecturas").getAll();
+          lectura.onsuccess = () => resolver(lectura.result);
+        };
+      }),
+  );
+  expect(dias).toHaveLength(1);
+});

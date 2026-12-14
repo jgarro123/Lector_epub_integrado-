@@ -47,11 +47,17 @@ Vienen del trabajo de diseño (dirección visual «Ficha», ver `docs/diseno.md`
 - **El cajón:** una sección aparte, biblioteca de todas las notas. Al entrar, *una nota te encuentra*: se muestra una al azar con su contexto («pág. 112, la escribiste hace dos años en la tablet»). Debajo hay un fichero filtrable por libro. El azar tiene criterio: prefiere notas viejas o que hace tiempo no se ven, y no repite la última.
 - **Mapa de notas en espina de pescado** (sustituye a «mapa sobre la barra de progreso» de §2.4). Al tocar la barra del pie se abre una hoja con el libro como espina, los capítulos como vértebras y cada nota como una espina que termina en una fichita. **Incluye todos los subrayados, también los que no tienen nota**: el usuario subraya mucho sin anotar.
 
+- **El registro:** la historia de lectura por años, que «se va rellenando con los años». Cada año es una ficha con 12 meses; cada libro, un renglón con una franja del color de su portada desde el día en que se empezó hasta el último día leído, con rayitas para sus notas y subrayados en la fecha en que se hicieron. Lleva sellos de «Terminado», los libros dejados se ven desvaídos y los abiertos se desvanecen hacia «hoy». Totales: libros, notas, subrayados, terminados y el mes más lector. Habrá una miniatura «Tu año» en la biblioteca.
+- **La regla del pie del lector:** una barra con marcas cada 10 %, las notas como cuadritos y los subrayados como rayitas. Al tocarla se abre la espina de pescado.
+
 Requisitos de datos que imponen:
 1. **`creadoEn` es inmutable.** No cambia al editar, ni al sincronizar, ni cuando el usuario «se queda» una nota de Claude (§3.4, punto 11). El usuario tiene más ideas que dependen del momento en que se hizo cada nota.
 2. **El ancla guarda también `fraccion`** (de 0 a 1, la posición dentro del libro), para dibujar el mapa sin abrir el libro. La sigue mandando el `cfi`; la fracción es un dato de apoyo.
 3. **`vistaEn` local por nota** (cuándo se mostró por última vez en el cajón). Vive solo en el dispositivo, en una tabla aparte, y no se sincroniza.
-4. Para decir «en la tablet», cada dispositivo publica su nombre en `dispositivos/{dispositivoId}.json` (§5).
+4. **Días de lectura** (tabla `lecturas`, **ya se guarda desde la v0.2.1**): por libro, día local y dispositivo, el tramo leído (`desdeFraccion`–`hastaFraccion`) y los minutos aproximados (las pausas de más de 5 minutos no cuentan). Lo que no se registra el día que pasa no se puede recuperar, por eso se empezó antes que la pantalla. Al quitar un libro, sus días se conservan. Se sincroniza como `lecturas/{dispositivoId}.json` (cada dispositivo aporta sus días).
+5. **Inicio y terminado se deducen** de los días: el primero leído es el inicio; «terminado» será el día en que se llegó al final, **confirmado por el usuario** (llegar al final hojeando no cuenta, por la misma razón que en §3.3). «Dejado» se deduce (sin leer en varios meses).
+6. **Color de cada libro** (`Libro.color`): el dominante de la portada al añadirlo o, sin portada, uno estable derivado del `libroId`.
+7. Para decir «en la tablet», cada dispositivo publica su nombre en `dispositivos/{dispositivoId}.json` (§5).
 
 ### 2.3 Descartado por ahora
 
@@ -257,8 +263,8 @@ Archivos: `grafo/{libroId}/{dispositivoId}.json`, con la misma regla de §5 (cad
 - Los EPUB van en `MI lector/Libros/`; los datos van como JSON en `appDataFolder`.
 - **Cada dispositivo escribe solo en su propio archivo** (`notas/{libroId}/{dispositivoId}.json`). Todos leen todos y combinan por `id` de nota; si una nota se editó en dos sitios, gana la `version` más alta y la otra queda en el historial.
 - **El servidor MCP de Claude es un "dispositivo" más**, con su propio archivo, así que nunca entra en conflicto con la app.
-- Archivos en `appDataFolder`: `biblioteca/{dispositivoId}.json`, `progreso/{dispositivoId}.json`, `dispositivos/{dispositivoId}.json`, `notas/{libroId}/{dispositivoId}.json` (y `claude.json`), `paletas/{dispositivoId}.json`, `grafo/{libroId}/…`. Todos llevan `schemaVersion`, `dispositivoId` y `escritoEn`.
-- En local, IndexedDB guarda: `libros`, `archivos` (el EPUB, aparte para no cargarlo al listar), `progreso`, `notas`, `paletas`, `grafo` y `datos` (clave → valor: dispositivo, sesión de Google, ajustes, estado de sincronización).
+- Archivos en `appDataFolder`: `biblioteca/{dispositivoId}.json`, `progreso/{dispositivoId}.json`, `lecturas/{dispositivoId}.json`, `dispositivos/{dispositivoId}.json`, `notas/{libroId}/{dispositivoId}.json` (y `claude.json`), `paletas/{dispositivoId}.json`, `grafo/{libroId}/…`. Todos llevan `schemaVersion`, `dispositivoId` y `escritoEn`.
+- En local, IndexedDB guarda: `libros`, `archivos` (el EPUB, aparte para no cargarlo al listar), `progreso`, `lecturas`, `notas`, `paletas`, `grafo` y `datos` (clave → valor: dispositivo, sesión de Google, ajustes, estado de sincronización).
 - Esquema completo y escenarios paso a paso: pestañas **6. Base de datos** y **7. Sincronización con el Drive** de `MI lector - esquema.drawio`.
 - El progreso de lectura usa otra regla: gana la posición **más reciente** (la última vez que se leyó, en cualquier dispositivo). No gana la más avanzada, por el mismo motivo que en §3.3: hojear adelante no cuenta como leer.
 

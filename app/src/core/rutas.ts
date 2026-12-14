@@ -7,6 +7,7 @@ export const CLAUDE = "claude"; // el servidor MCP escribe como si fuera un disp
 export const rutas = {
   biblioteca: (dispositivoId: string) => `biblioteca/${dispositivoId}.json`,
   progreso: (dispositivoId: string) => `progreso/${dispositivoId}.json`,
+  lecturas: (dispositivoId: string) => `lecturas/${dispositivoId}.json`, // días de lectura (el registro)
   dispositivo: (dispositivoId: string) => `dispositivos/${dispositivoId}.json`,
   notas: (libroId: string, autorId: string) => `notas/${libroId}/${autorId}.json`,
   paletas: (dispositivoId: string) => `paletas/${dispositivoId}.json`,

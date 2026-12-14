@@ -7,14 +7,15 @@
 //   libros    un registro por libro (sin el archivo, para que listar sea rápido)
 //   archivos  el EPUB completo de cada libro
 //   progreso  dónde va la lectura de cada libro
+//   lecturas  días de lectura (libro + día + dispositivo), para «el registro» por años
 
 import type { Sesion } from "./google";
-import type { Libro, Progreso } from "./core/modelo";
+import type { DiaDeLectura, Libro, Progreso } from "./core/modelo";
 
 const BD = "mi-lector";
-const VERSION_BD = 2; // v1 (app 0.1.x) solo tenía "datos"; v2 añade libros, archivos y progreso
+const VERSION_BD = 3; // v1 (app 0.1.x): datos · v2 (0.2.0): + libros, archivos, progreso · v3: + lecturas
 
-type Tabla = "datos" | "libros" | "archivos" | "progreso";
+type Tabla = "datos" | "libros" | "archivos" | "progreso" | "lecturas";
 
 function abrirBD(): Promise<IDBDatabase> {
   return new Promise((resolver, rechazar) => {
@@ -28,6 +29,8 @@ function abrirBD(): Promise<IDBDatabase> {
         bd.createObjectStore("archivos", { keyPath: "libroId" });
         bd.createObjectStore("progreso", { keyPath: "libroId" });
       }
+      // La clave de un día de lectura es la combinación libro + día + dispositivo.
+      if (ev.oldVersion < 3) bd.createObjectStore("lecturas", { keyPath: ["libroId", "dia", "dispositivoId"] });
     };
     peticion.onsuccess = () => {
       // Si otra pestaña o una versión nueva necesita la base de datos, la soltamos.
@@ -77,6 +80,10 @@ export const guardarLibro = (libro: Libro, archivo: Blob) =>
     tx.objectStore("archivos").put({ libroId: libro.libroId, epub: archivo });
   });
 
+/** Actualiza solo la ficha de un libro (sin tocar su archivo). */
+export const actualizarLibro = (libro: Libro) =>
+  operar<void>(["libros"], "readwrite", (tx) => void tx.objectStore("libros").put(libro));
+
 export const cargarLibro = (libroId: string) =>
   operar<Libro | undefined>(["libros"], "readonly", (tx) => tx.objectStore("libros").get(libroId));
 
@@ -90,7 +97,8 @@ export async function cargarArchivo(libroId: string): Promise<Blob | undefined> 
   return registro?.epub;
 }
 
-/** Quita un libro de este dispositivo: su ficha, su archivo y su progreso. */
+/** Quita un libro de este dispositivo: su ficha, su archivo y su progreso.
+ *  Sus días de lectura se conservan: son tu historia, aunque el libro ya no esté. */
 export const borrarLibro = (libroId: string) =>
   operar<void>(["libros", "archivos", "progreso"], "readwrite", (tx) => {
     for (const tabla of ["libros", "archivos", "progreso"]) tx.objectStore(tabla).delete(libroId);
@@ -105,6 +113,18 @@ export const cargarProgreso = (libroId: string) =>
 
 export const listarProgresos = () =>
   operar<Progreso[]>(["progreso"], "readonly", (tx) => tx.objectStore("progreso").getAll());
+
+// --- Días de lectura ---
+export const guardarDiaDeLectura = (dia: DiaDeLectura) =>
+  operar<void>(["lecturas"], "readwrite", (tx) => void tx.objectStore("lecturas").put(dia));
+
+export const cargarDiaDeLectura = (libroId: string, dia: string, dispositivoId: string) =>
+  operar<DiaDeLectura | undefined>(["lecturas"], "readonly", (tx) =>
+    tx.objectStore("lecturas").get([libroId, dia, dispositivoId]),
+  );
+
+export const listarLecturas = () =>
+  operar<DiaDeLectura[]>(["lecturas"], "readonly", (tx) => tx.objectStore("lecturas").getAll());
 
 // --- Libro abierto (para reabrirlo al arrancar) ---
 export const guardarLibroAbierto = (libroId: string) => escribir("libro-abierto", libroId);

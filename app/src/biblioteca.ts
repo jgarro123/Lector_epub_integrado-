@@ -5,16 +5,21 @@
 // funciona en el navegador; por eso esa función se recibe como parámetro (`leerMetadatos`)
 // y las pruebas pueden usar una falsa.
 import { calcularLibroId } from "./core/huella";
+import { acumularLectura, diaLocal } from "./core/lecturas";
+import { colorDesdeId } from "./core/color";
 import { ordenarBiblioteca, type LibroConProgreso } from "./core/biblioteca";
 import { SCHEMA_VERSION, type Libro, type Metadatos } from "./core/modelo";
 import {
+  actualizarLibro,
   borrarDatosV01,
   borrarLibro,
+  cargarDiaDeLectura,
   cargarLibro,
   cargarLibroAbierto,
   cargarLibroV01,
   cargarPosicionV01,
   cargarProgreso,
+  guardarDiaDeLectura,
   guardarLibro,
   guardarLibroAbierto,
   guardarProgreso,
@@ -43,6 +48,7 @@ export async function anadirLibro(
     autor: meta.autor,
     idioma: meta.idioma,
     portada: meta.portada,
+    color: meta.color ?? colorDesdeId(libroId),
     nombreArchivo: archivo.name,
     tamano: archivo.size,
     anadidoEn: ahora.toISOString(),
@@ -63,14 +69,17 @@ export async function quitarLibro(libroId: string): Promise<void> {
   if ((await cargarLibroAbierto()) === libroId) await olvidarLibroAbierto();
 }
 
-/** Guarda dónde va la lectura. Se llama cada vez que pasas de página. */
-export function registrarLectura(
+/**
+ * Guarda dónde va la lectura y suma el paso de página al día de lectura de hoy.
+ * Se llama cada vez que pasas de página.
+ */
+export async function registrarLectura(
   libroId: string,
   ubicacion: { cfi: string; fraccion?: number; capitulo?: string },
   dispositivoId: string,
   ahora = new Date(),
 ): Promise<void> {
-  return guardarProgreso({
+  await guardarProgreso({
     libroId,
     cfi: ubicacion.cfi,
     porcentaje: Math.round((ubicacion.fraccion ?? 0) * 100),
@@ -78,6 +87,24 @@ export function registrarLectura(
     leidoEn: ahora.toISOString(),
     dispositivoId,
   });
+  // Sin fracción (por ejemplo, una posición migrada de la v0.1) no sabemos qué tramo se leyó.
+  if (ubicacion.fraccion === undefined) return;
+  const previo = await cargarDiaDeLectura(libroId, diaLocal(ahora), dispositivoId);
+  await guardarDiaDeLectura(
+    acumularLectura(previo, { libroId, fraccion: ubicacion.fraccion, momento: ahora, dispositivoId }),
+  );
+}
+
+/**
+ * Da color a los libros que no lo tienen (los añadidos con la v0.2.0): el de su portada o,
+ * si no hay portada, uno derivado de su huella. `calcular` saca el color de una imagen.
+ */
+export async function completarColores(calcular: (portada: Blob) => Promise<string | undefined>): Promise<void> {
+  for (const libro of await listarLibros()) {
+    if (libro.color) continue;
+    const color = (libro.portada && (await calcular(libro.portada))) || colorDesdeId(libro.libroId);
+    await actualizarLibro({ ...libro, color });
+  }
 }
 
 /**

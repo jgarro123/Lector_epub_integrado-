@@ -11,8 +11,8 @@ import {
   obtenerDispositivoId,
   olvidarLibroAbierto,
 } from "./almacen";
-import { anadirLibro, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
-import { leerMetadatos } from "./metadatos";
+import { anadirLibro, completarColores, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
+import { colorDePortada, leerMetadatos } from "./metadatos";
 import { PantallaBiblioteca } from "./pantalla-biblioteca";
 import { abrirDescarga, buscarActualizacion } from "./actualizaciones";
 import { montarPanelDrive } from "./panel-drive";
@@ -145,6 +145,8 @@ async function arrancar() {
   } catch (error) {
     console.error("No se pudo migrar el libro de la v0.1", error);
   }
+  // Los libros añadidos con la v0.2.0 aún no tienen color: se calcula una sola vez.
+  await completarColores(colorDePortada).catch((error) => console.error("No se pudo dar color a los libros", error));
 
   const abierto = await cargarLibroAbierto();
   if (abierto) await abrirLibro(abierto);

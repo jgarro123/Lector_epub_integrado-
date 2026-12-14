@@ -4,15 +4,17 @@
 // y migrar el libro de la v0.1. La base de datos se imita en memoria con fake-indexeddb.
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { anadirLibro, cargarBiblioteca, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
+import { anadirLibro, cargarBiblioteca, completarColores, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
 import {
   cargarArchivo,
   cargarLibroAbierto,
   cargarLibroV01,
   cargarProgreso,
   guardarLibroAbierto,
+  listarLecturas,
   listarLibros,
 } from "./almacen";
+import { colorDesdeId } from "./core/color";
 import type { Metadatos } from "./core/modelo";
 
 const metadatosFalsos = async (): Promise<Metadatos> => ({ titulo: "Pedro Páramo", autor: "Juan Rulfo" });
@@ -62,6 +64,51 @@ describe("cargarBiblioteca y registrarLectura", () => {
     const biblioteca = await cargarBiblioteca();
     expect(biblioteca.map((x) => x.libro.libroId)).toEqual([a.libro.libroId, b.libro.libroId]);
     expect(biblioteca[0].progreso?.porcentaje).toBe(42);
+  });
+});
+
+describe("días de lectura (para «el registro»)", () => {
+  it("cada paso de página suma al día de hoy de ese libro en ese dispositivo", async () => {
+    const { libro } = await anadirLibro(new File(["D"], "d.epub"), metadatosFalsos);
+    await registrarLectura(libro.libroId, { cfi: "c1", fraccion: 0.1 }, "tablet", new Date("2026-12-14T20:00:00"));
+    await registrarLectura(libro.libroId, { cfi: "c2", fraccion: 0.15 }, "tablet", new Date("2026-12-14T20:04:00"));
+    await registrarLectura(libro.libroId, { cfi: "c3", fraccion: 0.2 }, "tablet", new Date("2026-12-15T09:00:00"));
+
+    const dias = (await listarLecturas()).sort((a, b) => a.dia.localeCompare(b.dia));
+    expect(dias.map((d) => d.dia)).toEqual(["2026-12-14", "2026-12-15"]);
+    expect(dias[0]).toMatchObject({ desdeFraccion: 0.1, hastaFraccion: 0.15, minutos: 4, dispositivoId: "tablet" });
+  });
+
+  it("quitar un libro conserva sus días de lectura: son historia", async () => {
+    const { libro } = await anadirLibro(new File(["H"], "h.epub"), metadatosFalsos);
+    await registrarLectura(libro.libroId, { cfi: "c", fraccion: 0.5 }, "pc");
+    await quitarLibro(libro.libroId);
+    expect(await listarLecturas()).toHaveLength(1);
+  });
+});
+
+describe("color de los libros", () => {
+  it("sin portada, el libro recibe un color estable derivado de su huella", async () => {
+    const { libro } = await anadirLibro(new File(["C"], "c.epub"), metadatosFalsos);
+    expect(libro.color).toBe(colorDesdeId(libro.libroId));
+  });
+
+  it("con portada, usa el color que da la portada", async () => {
+    const { libro } = await anadirLibro(new File(["P"], "p.epub"), async () => ({
+      titulo: "T",
+      autor: "",
+      color: "#7a4fb5",
+    }));
+    expect(libro.color).toBe("#7a4fb5");
+  });
+
+  it("completarColores da color a los libros que no lo tenían (los de la v0.2.0)", async () => {
+    const { libro } = await anadirLibro(new File(["V"], "v.epub"), metadatosFalsos);
+    const { actualizarLibro } = await import("./almacen");
+    await actualizarLibro({ ...libro, color: undefined, portada: new Blob(["img"]) });
+
+    await completarColores(async () => "#123456");
+    expect((await listarLibros())[0].color).toBe("#123456");
   });
 });
 
