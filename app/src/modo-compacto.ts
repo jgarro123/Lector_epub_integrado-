@@ -1,0 +1,47 @@
+// Modo compacto: en pantallas bajas (el celular en horizontal), al leer se esconden la barra de
+// arriba y el pie para que el libro ocupe toda la pantalla. Ver docs/diseno.md, «Pantallas bajas».
+//
+// Queda una pestañita de cartón («MI») arriba: al tocarla, las barras aparecen ENCIMA del libro
+// (sin moverlo, para que no se vuelva a paginar) y se esconden solas al pasar de página o tras
+// unos segundos sin tocarlas. Que el modo esté activo lo decide el CSS (@media max-height);
+// aquí solo se maneja mostrar y esconder.
+
+export const ALTO_COMPACTO = 540; // px: por debajo de esto, la pantalla es «baja»
+const ESPERA_MS = 5000;
+
+export function montarModoCompacto(): void {
+  const body = document.body;
+  const barra = document.getElementById("barra")!;
+  const pie = document.getElementById("pie")!;
+  const progreso = document.getElementById("progreso")!;
+
+  const pestana = document.createElement("button");
+  pestana.id = "btn-barras";
+  pestana.className = "pestana-barras";
+  pestana.textContent = "MI";
+  pestana.setAttribute("aria-label", "Mostrar las barras");
+  body.append(pestana);
+
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  // Mientras haya una hoja abierta (panel «Aa», nota o selección), las barras no se esconden solas.
+  const hayHojaAbierta = () => [...document.querySelectorAll<HTMLElement>(".hoja")].some((h) => !h.hidden);
+
+  const esconder = () => {
+    clearTimeout(temporizador);
+    body.classList.remove("barras-visibles");
+  };
+  const esperarYEsconder = () => {
+    clearTimeout(temporizador);
+    temporizador = setTimeout(() => (hayHojaAbierta() ? esperarYEsconder() : esconder()), ESPERA_MS);
+  };
+  const mostrar = () => {
+    body.classList.add("barras-visibles");
+    esperarYEsconder();
+  };
+
+  pestana.addEventListener("click", () => (body.classList.contains("barras-visibles") ? esconder() : mostrar()));
+  // Usar las barras cuenta como «las estoy mirando»: se reinicia la espera.
+  for (const el of [barra, pie]) el.addEventListener("pointerdown", () => body.classList.contains("barras-visibles") && esperarYEsconder());
+  // Al pasar de página (cambia el progreso), las barras se van: se lee sin estorbos.
+  new MutationObserver(esconder).observe(progreso, { childList: true, characterData: true, subtree: true });
+}

@@ -6,6 +6,7 @@
 import { buscarFuente, CATALOGO, cssFuentes, pilaCss } from "./catalogo-fuentes";
 import { elegirTema, escucharTema, iniciarTema, leerPreferencia, TEMAS, temaActual, type PreferenciaModo } from "./tema";
 import { estilosLibro } from "./tema-libro";
+import { ALTO_COMPACTO } from "./modo-compacto";
 import {
   ANCHOS,
   atributosPaginador,
@@ -46,8 +47,11 @@ export function montarPagina(lector: LectorPintable): void {
     if (!tema) return;
     // Al libro solo se le pasa la letra elegida: no hace falta que cargue las once.
     lector.ponerEstilos(estilosLibro(tema.tokens, tema.modo, cssFuentes([buscarFuente(pagina.fuente)]), pagina));
-    lector.ponerDisposicion(atributosPaginador(pagina));
+    lector.ponerDisposicion(atributosPaginador(pagina, compacta.matches));
   };
+  // Pantalla baja (el celular en horizontal): menos margen arriba y abajo. Si se gira, se recalcula.
+  const compacta = matchMedia(`(max-height: ${ALTO_COMPACTO}px)`);
+  compacta.addEventListener("change", pintarLibro);
 
   const panel = $("panel-pagina");
   panel.innerHTML = marcado(tipo);

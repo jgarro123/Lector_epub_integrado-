@@ -134,7 +134,8 @@ Es una **lista de fichas** (decidido con el usuario), no una cuadrícula. Se con
 - **Dónde:** la barra de selección y el globo de la nota son **hojas fijas abajo**, pegadas encima del pie (`--alto-pie`), porque en Android el menú del sistema (Copiar, Compartir) sale encima de la selección. Suben con una animación corta, que se desactiva si el dispositivo pide menos movimiento.
 - **Colores:** cuadritos de tinta, como tampones, con un borde del mismo color algo oscurecido. El elegido lleva un marco de tinta. El «+» (selector amplio de color) va con borde discontinuo.
 - **Estilos:** cada botón muestra cómo queda la marca («Fondo» resaltado, «Línea» subrayada, «Ondulado» con onda), en Newsreader y con el color de la nota.
-- **El globo es una ficha:** un encabezado «Tu nota» con la línea roja debajo, la cita entre comillas angulares y marcada con el mismo estilo que en el libro, y la nota escrita **sobre los renglones** de la ficha. El editor usa los mismos renglones: se escribe en la ficha. Las acciones van al pie, tras una línea discontinua. «Borrar» se vuelve sello al primer toque y «✕» va en la esquina.
+- **El globo es una ficha:** un encabezado «Tu nota» con la línea roja debajo, la cita entre comillas angulares y marcada con el mismo estilo que en el libro, y la nota escrita **sobre los renglones** de la ficha. El editor usa los mismos renglones: se escribe en la ficha. Las acciones (color, estilo, borrar) van al pie, tras una línea discontinua. «Borrar» se vuelve sello al primer toque y «✕» va en la esquina.
+- **Se guarda sola:** sin botones de Guardar, Cancelar ni Editar. Tocar el texto lo vuelve editable. Tras cada guardado, junto a la ✕ aparece «guardada ✓» en el tono tenue, que se desvanece solo (`#globo-nota[data-estado="guardada"]`).
 - **Nota larga** (`.larga`, más de unos 280 caracteres o varios párrafos): la ficha crece hasta el 72 % de la altura y la letra sube a 18 px.
 - **Nota de Claude** (`.de-claude`, Fase 5): borde y encabezado discontinuos en `--claude`, sin colores de la paleta.
 - **Marcas dentro del libro** (foliate las dibuja en SVG sobre el texto):
@@ -186,6 +187,15 @@ Las once van empaquetadas (`app/src/catalogo-fuentes.ts`), solo con el alfabeto 
 
 **Añadir una letra:** no se importa desde la app. Se pide en una conversación de desarrollo, se instala su paquete de Fontsource, se añade a `CATALOGO` y sale en la siguiente versión. Las pruebas comprueban que traiga redonda y cursiva.
 
+### Pantallas bajas (el celular en horizontal)
+
+Pedido del usuario el 2026-12-14, al ver el celular en horizontal: las dos barras se comían casi la mitad de la pantalla.
+
+- Con menos de 540 px de alto (`ALTO_COMPACTO` en `modo-compacto.ts` y la `@media` de `styles.css`), al leer **se esconden la barra y el pie**: el libro ocupa toda la pantalla. El margen de arriba y abajo del libro baja a 14 px.
+- Queda una **pestaña de cartón «MI»** colgando del borde de arriba. Al tocarla, las barras aparecen **encima** del libro, sin moverlo (si cambiara de alto, se volvería a paginar).
+- Se esconden solas al pasar de página o tras 5 s sin tocarlas, salvo que haya una hoja abierta (panel «Aa», nota o selección).
+- El aviso de versión nueva no aparece mientras se lee en este modo; se ve en la biblioteca.
+
 ### Estados vacío y de error
 
 - **Biblioteca vacía:** una ficha en blanco, con renglones, línea roja y el sello «Fichero vacío».
@@ -199,6 +209,7 @@ Ideas del usuario, prototipadas y registradas en la especificación (§2.2.1). S
 |---|---|---|
 | **El cajón** (Fase 2) | `d-notas.html` | Biblioteca de notas. Al entrar, «una nota te encontró»: una ficha al azar, con cuándo, dónde y en qué dispositivo la escribiste. Debajo, el fichero con filtro por libro |
 | **La regla del pie y la espina de pescado** (Fase 2) | `d-notas.html` | El pie del lector es una regla con marcas cada 10 %: notas como cuadritos encima y subrayados como rayitas finas debajo. Al tocarla se abre una hoja con el libro como espina, los capítulos como vértebras, «Estás aquí» y cada nota como una espina con su fichita |
+| **Hojear** | `h-hojear.html` | Alejar con dos dedos (o Ctrl + rueda) para recorrer el libro como una tira de páginas reducidas al 55 %. Los capítulos son pestañas que se quedan arriba; a la derecha, una regla del libro entero con capítulos, notas y «dónde estabas», que se arrastra. Tocar un párrafo ofrece «Leer desde aquí» o «Volver». Hojear no mueve la posición |
 | **El registro** | `e-historia.html` | La historia de lectura por años, como la tarjeta de préstamo de un libro de biblioteca. Cada año es una ficha de 12 meses; cada libro, un renglón con una franja de su color; las rayitas son notas; los terminados llevan sello. Con una miniatura «Tu año» en la biblioteca |
 
 Las tres direcciones que se consideraron al principio siguen en `a-rubrica.html`, `b-lampara.html` y `c-ficha.html`.

@@ -89,6 +89,8 @@ body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   -webkit-tap-highlight-color: transparent;
 }
+/* Refuerzo del bloqueo de zoom (ver el meta viewport de index.html): se puede desplazar, no pellizcar. */
+html, body { touch-action: pan-x pan-y; }
 
 ::selection { background: var(--acento-suave); }
 :focus-visible { outline: 2px solid var(--apoyo); outline-offset: 2px; }
@@ -696,6 +698,24 @@ body[data-vista="biblioteca"] .hoja { display: none; }
 #globo-contenido p, #globo-contenido ul { margin: 0 0 var(--renglon-alto); }
 #globo-contenido ul { padding-left: 1.2em; }
 #edicion-nota { margin-top: var(--e3); }
+/* La nota se guarda sola: tocar el texto lo vuelve editable */
+#globo-contenido { cursor: text; }
+/* Señal de guardado: «guardada ✓», discreta, junto a la ✕; aparece y se va sola */
+#globo-nota::after {
+  content: "guardada ✓";
+  position: absolute;
+  top: 10px;
+  right: 52px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tenue);
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+#globo-nota[data-estado="guardada"]::after { opacity: 1; transition-duration: 0.15s; }
+@media (prefers-reduced-motion: reduce) { #globo-nota::after { transition: none; } }
 #editor-nota {
   display: block;
   width: 100%;
@@ -931,3 +951,75 @@ body[data-vista="biblioteca"] :is(#btn-nota-capitulo, #btn-cuaderno),
 
 .pagina-pie { padding-top: var(--e3); display: flex; justify-content: flex-end; }
 #btn-restablecer-pagina { box-shadow: none; border-color: transparent; background: transparent; color: var(--tenue); }
+
+/* =============================================================================================
+   Pantallas bajas (el celular en horizontal): al leer, las barras se esconden y el libro ocupa
+   toda la pantalla. La pestaña «MI» las muestra ENCIMA del libro, sin moverlo (si el libro
+   cambiara de alto, se volvería a paginar). Lo maneja modo-compacto.ts. El 540 px de aquí
+   es ALTO_COMPACTO.
+   ============================================================================================= */
+.pestana-barras { display: none; }
+
+@media (max-height: 540px) {
+  :root { --alto-pie: 0px; } /* las hojas (notas, panel «Aa») se apoyan en el borde de abajo */
+
+  body[data-vista="lector"] #barra,
+  body[data-vista="lector"] #pie {
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: 15;
+    background: var(--papel);
+    transition: transform 0.2s ease-out;
+  }
+  body[data-vista="lector"] #barra {
+    top: 0;
+    padding-top: calc(env(safe-area-inset-top) + var(--e2));
+    padding-left: calc(env(safe-area-inset-left) + var(--e5));
+    padding-right: calc(env(safe-area-inset-right) + var(--e5));
+    transform: translateY(-110%);
+  }
+  body[data-vista="lector"] #pie {
+    bottom: 0;
+    padding-bottom: calc(env(safe-area-inset-bottom) + var(--e2));
+    padding-left: calc(env(safe-area-inset-left) + var(--e5));
+    padding-right: calc(env(safe-area-inset-right) + var(--e5));
+    transform: translateY(110%);
+  }
+  body[data-vista="lector"].barras-visibles #barra { transform: none; box-shadow: 0 16px 24px -20px rgb(0 0 0 / 0.5); }
+  body[data-vista="lector"].barras-visibles #pie { transform: none; box-shadow: 0 -16px 24px -20px rgb(0 0 0 / 0.5); }
+  /* El aviso de versión nueva espera a la biblioteca: leyendo, no ocupa sitio */
+  body[data-vista="lector"] #aviso-version { display: none; }
+
+  /* La pestaña: un separador de cartón que cuelga del borde de arriba */
+  body[data-vista="lector"] .pestana-barras {
+    display: block;
+    position: fixed;
+    top: env(safe-area-inset-top);
+    right: calc(env(safe-area-inset-right) + var(--e6));
+    z-index: 16;
+    min-height: 0;
+    height: 26px;
+    padding: 0 12px;
+    border: 1px solid var(--borde);
+    border-top: 0;
+    border-radius: 0 0 8px 8px;
+    background: var(--hundido);
+    box-shadow: none;
+    color: var(--tenue);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    opacity: 0.85;
+    transition: opacity 0.2s;
+  }
+  /* Con las barras a la vista, la pestaña sobra */
+  body[data-vista="lector"].barras-visibles .pestana-barras { opacity: 0; pointer-events: none; }
+
+  /* Hojas más altas: en una pantalla baja, el 58 % se queda corto */
+  #panel-pagina { max-height: 86dvh; }
+  #globo-nota { max-height: 80dvh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-vista="lector"] #barra, body[data-vista="lector"] #pie { transition: none; }
+}
