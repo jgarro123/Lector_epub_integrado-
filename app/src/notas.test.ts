@@ -2,7 +2,7 @@
 // Pruebas del servicio de notas contra la base de datos simulada.
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { cambiarNota, notasDe, paletaDe, quitarNota, subrayar } from "./notas";
+import { anotarCapitulo, anotarMargen, cambiarNota, cuadernoDe, notasDe, nuevaEntrada, paletaDe, quitarNota, subrayar } from "./notas";
 import { cargarNota } from "./almacen";
 import { PALETA_INICIAL } from "./core/paleta";
 import type { Ancla } from "./core/notas";
@@ -18,6 +18,32 @@ beforeEach(
 );
 
 describe("servicio de notas", () => {
+  it("solo crea una nota por libro y CFI aun con dos peticiones simultáneas", async () => {
+    const crear = () => anotarCapitulo("L", ancla(0.1), "Inicio", "tablet");
+    const [a, b] = await Promise.all([crear(), crear()]);
+    expect(a.id).toBe(b.id);
+    await cambiarNota(a.id, { contenido: "En el puerto" });
+    expect(await anotarCapitulo("L", { ...ancla(0.1), fraccion: 0.2 }, "Inicio", "pc"))
+      .toMatchObject({ id: a.id, contenido: "En el puerto" });
+    expect((await anotarCapitulo("L", ancla(0.7), "Inicio", "pc")).id).not.toBe(a.id);
+    expect((await anotarCapitulo("B", ancla(0.1), "Inicio", "pc")).id).not.toBe(a.id);
+    await quitarNota(a.id);
+    expect((await crear()).id).not.toBe(a.id);
+    expect(await notasDe("L")).toHaveLength(2);
+  });
+
+  it("conserva el margen al quitar un subrayado del mismo pasaje y separa el cuaderno", async () => {
+    const margen = await anotarMargen("L", ancla(0.2), "pc");
+    const marca = await subrayar("L", ancla(0.2), "#abcdef", "fondo", "pc");
+    const entrada = await nuevaEntrada("L", "pc");
+    expect(await notasDe("L")).toHaveLength(2);
+    await quitarNota(marca.id);
+    expect(await notasDe("L")).toEqual([margen]);
+    expect(await cuadernoDe("L")).toEqual([entrada]);
+    await quitarNota(entrada.id);
+    expect(await cuadernoDe("L")).toEqual([]);
+  });
+
   it("subrayar guarda la nota y las de un libro salen por orden de aparición", async () => {
     await subrayar("L", ancla(0.6), PALETA_INICIAL[0], "fondo", "tablet");
     await subrayar("L", ancla(0.2), PALETA_INICIAL[1], "linea", "tablet");

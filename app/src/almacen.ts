@@ -142,6 +142,23 @@ export const guardarNota = (nota: Nota) =>
 export const cargarNota = (id: string) =>
   operar<Nota | undefined>(["notas"], "readonly", (tx) => tx.objectStore("notas").get(id));
 
+/** La búsqueda y la creación comparten transacción. Así ni dos ventanas que empiezan
+ * a escribir a la vez pueden crear dos notas para el mismo capítulo. */
+export async function guardarCapituloSiFalta(nueva: Nota): Promise<Nota> {
+  let resultado = nueva;
+  await operar<void>(["notas"], "readwrite", (tx) => {
+    const tabla = tx.objectStore("notas");
+    const peticion = tabla.index("porLibro").getAll(nueva.libroId);
+    peticion.onsuccess = () => {
+      const notas: Nota[] = peticion.result;
+      const existente = notas.find((n) => !n.borrado && n.tipo === "nota_capitulo" && n.ancla?.cfi === nueva.ancla?.cfi);
+      if (existente) resultado = existente;
+      else tabla.add(nueva);
+    };
+  });
+  return resultado;
+}
+
 /** Todas las notas de un libro, incluidas las borradas (el borrado es lógico). */
 export const listarNotasDeLibro = (libroId: string) =>
   operar<Nota[]>(["notas"], "readonly", (tx) => tx.objectStore("notas").index("porLibro").getAll(libroId));

@@ -60,20 +60,24 @@ async function tocarMarca(frame: Frame) {
   });
 }
 
-async function contarNotas(page: Page): Promise<{ vivas: number; total: number }> {
-  return page.evaluate(
-    () =>
-      new Promise((resolver) => {
-        const peticion = indexedDB.open("mi-lector");
-        peticion.onsuccess = () => {
-          const todas = peticion.result.transaction("notas").objectStore("notas").getAll();
-          todas.onsuccess = () => {
-            const notas = todas.result as { borrado: boolean }[];
-            resolver({ vivas: notas.filter((n) => !n.borrado).length, total: notas.length });
-          };
-        };
-      }),
-  );
+type NotaGuardada = { borrado: boolean; contenido: string; capitulo?: string; ancla?: { cfi: string } };
+
+async function leerNotas(page: Page) {
+  return page.evaluate(() => new Promise<NotaGuardada[]>((resolver, rechazar) => {
+    const peticion = indexedDB.open("mi-lector");
+    peticion.onerror = () => rechazar(peticion.error);
+    peticion.onsuccess = () => {
+      const todas = peticion.result.transaction("notas").objectStore("notas").getAll();
+      peticion.result.close();
+      todas.onsuccess = () => resolver(todas.result);
+      todas.onerror = () => rechazar(todas.error);
+    };
+  }));
+}
+
+async function contarNotas(page: Page) {
+  const notas = await leerNotas(page);
+  return { vivas: notas.filter((n) => !n.borrado).length, total: notas.length };
 }
 
 test("subrayar con un color, tocar la marca, escribir la nota y que siga ahí al recargar", async ({ page }) => {
@@ -198,4 +202,205 @@ test("escribir en la nota no pasa de página", async ({ page }) => {
   await page.locator("#editor-nota").press("PageDown");
   await page.waitForTimeout(600);
   await expect(page.locator("#progreso")).toHaveText(antes);
+});
+
+// El SVG vive sobre el iframe en el paginador. Para este caso sí pulsamos la coordenada
+// real del punto, fuera de las palabras que foliate reconoce como área de la marca.
+async function puntoMargen(page: Page) {
+  return page.evaluate(() => {
+    const vista = document.querySelector("foliate-view") as HTMLElement & {
+      renderer: { getContents(): { overlayer?: { element: SVGElement } }[] };
+    };
+    for (const { overlayer } of vista.renderer.getContents()) {
+      const punto = overlayer?.element.querySelector("circle");
+      if (!punto) continue;
+      const r = punto.getBoundingClientRect();
+      if (r.width && r.x >= 0 && r.x < innerWidth) return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }
+    return null;
+  });
+}
+
+async function tocarPunto(page: Page) {
+  await expect.poll(() => puntoMargen(page)).not.toBeNull();
+  const punto = (await puntoMargen(page))!;
+  await page.mouse.click(punto.x, punto.y);
+  await expect(page.locator("#globo-nota")).toBeVisible();
+}
+
+test("al margen dibuja un punto que se puede tocar y conserva las ediciones al recargar", async ({ page }) => {
+  await abrirLibro(page);
+  await seleccionar(await capitulo(page));
+  await page.locator("#btn-margen-seleccion").click();
+  const editor = page.locator("#editor-nota");
+  await expect(editor).toBeFocused();
+  await expect(page.locator("#colores-globo")).toBeHidden();
+  await expect(page.locator("#estilos-globo")).toBeHidden();
+  await expect(page.locator("#globo-nota .color-amplio")).toBeHidden();
+  await editor.fill("Al lado del mar");
+  await page.locator("#btn-cerrar-globo").click();
+  await expect(page.locator("#globo-nota")).toBeHidden();
+  await tocarPunto(page);
+  await expect(page.locator("#globo-contenido")).toHaveText("Al lado del mar");
+  await page.locator("#globo-contenido").click();
+  await editor.fill("Un **punto** en el margen");
+  await expect(page.locator("#globo-nota")).not.toHaveAttribute("data-estado", "guardada");
+  await expect(page.locator("#globo-nota")).toHaveAttribute("data-estado", "guardada");
+  await page.reload();
+  await expect(page.locator("#progreso")).toContainText("%");
+  await tocarPunto(page);
+  await expect(page.locator("#globo-contenido strong")).toHaveText("punto");
+  expect(await contarNotas(page)).toEqual({ vivas: 1, total: 1 });
+});
+
+test("dos notas en el mismo pasaje conservan su autor, el subrayado tiene prioridad y al borrarlo vuelve el punto", async ({ page }) => {
+  await abrirLibro(page);
+  const frame = await capitulo(page);
+  await seleccionar(frame);
+  await page.locator("#btn-nota-seleccion").click();
+  await page.locator("#editor-nota").fill("La primera");
+  await page.locator("#btn-cerrar-globo").click();
+  await seleccionar(frame);
+  await page.locator("#btn-margen-seleccion").click();
+  await page.locator("#editor-nota").fill("La segunda");
+  await page.locator("#btn-nota-siguiente").click();
+  await expect(page.locator("#globo-nota[data-varias] #globo-contador")).toHaveText("1 de 2");
+  await expect(page.locator("#globo-contenido")).toHaveText("La primera");
+  expect(await puntoMargen(page)).toBeNull();
+
+  // Simulamos una nota de otro autor en la base local, sin conectar servicios externos.
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const db = indexedDB.open("mi-lector");
+    db.onsuccess = () => {
+      const tx = db.result.transaction("notas", "readwrite");
+      const tabla = tx.objectStore("notas");
+      const consulta = tabla.getAll();
+      consulta.onsuccess = () => {
+        const nota = consulta.result.find((n) => n.tipo === "nota_margen");
+        tabla.put({ ...nota, autor: "claude" });
+      };
+      tx.oncomplete = () => { db.result.close(); resolve(); };
+      tx.onabort = () => reject(tx.error);
+    };
+  }));
+  await page.reload();
+  await expect(page.locator("#progreso")).toContainText("%");
+  await tocarMarca(await capitulo(page));
+  await expect(page.locator("#globo-contenido")).toHaveText("La primera");
+  await expect(page.locator("#globo-nota")).not.toHaveClass(/de-claude/);
+  await page.locator("#btn-nota-siguiente").click();
+  await expect(page.locator("#globo-contador")).toHaveText("2 de 2");
+  await expect(page.locator("#globo-nota.de-claude #globo-contenido")).toHaveText("La segunda");
+  await page.locator("#btn-nota-siguiente").click();
+  await page.locator("#btn-borrar-nota").click();
+  await page.locator("#btn-borrar-nota").click();
+  await expect(page.locator("#globo-nota")).toBeHidden();
+  await tocarPunto(page);
+  await expect(page.locator("#globo-nota.de-claude #globo-contenido")).toHaveText("La segunda");
+  await expect(page.locator("#btn-nota-siguiente")).toBeHidden();
+});
+
+test("capítulo solo crea al escribir, conserva una única nota y pide confirmar el borrado", async ({ page }) => {
+  await abrirLibro(page);
+  const abrir = page.locator("#btn-nota-capitulo");
+  const cerrar = page.locator("#btn-cerrar-capitulo");
+  const editor = page.locator("#editor-capitulo");
+  await abrir.click();
+  await expect(page.locator("#titulo-capitulo")).toContainText("Capítulo 1");
+  await cerrar.click();
+  await expect(editor).toBeHidden();
+  expect(await contarNotas(page)).toEqual({ vivas: 0, total: 0 });
+  await abrir.click();
+  await editor.fill("Un viaje");
+  await cerrar.click();
+  await abrir.click();
+  await expect(editor).toHaveValue("Un viaje");
+  await editor.fill("Después de una pausa");
+  await expect.poll(async () => (await leerNotas(page))[0]?.contenido).toBe("Después de una pausa");
+  await editor.fill("Un viaje inesperado");
+  await page.locator("#btn-biblioteca").click();
+  for (const id of ["btn-nota-capitulo", "btn-cuaderno", "hoja-capitulo", "hoja-cuaderno"]) {
+    await expect(page.locator("#" + id)).toBeHidden();
+  }
+  await page.locator(".libro-abrir").first().click();
+  await expect(page.locator("#progreso")).toContainText("%");
+  await abrir.click();
+  await expect(editor).toHaveValue("Un viaje inesperado");
+  expect(await contarNotas(page)).toEqual({ vivas: 1, total: 1 });
+  await page.locator("#btn-borrar-capitulo").click();
+  await expect(page.locator("#btn-borrar-capitulo")).toContainText("otra vez");
+  await page.locator("#btn-borrar-capitulo").click();
+  await expect(editor).toBeHidden();
+  expect(await contarNotas(page)).toEqual({ vivas: 0, total: 1 });
+});
+
+type VistaPrueba = HTMLElement & {
+  goTo(index: number): Promise<unknown>;
+  resolveCFI(cfi: string): { index: number };
+};
+
+test("al cambiar de capítulo guarda la nota anterior y el CFI permite recuperar su sección", async ({ page }) => {
+  await abrirLibro(page);
+  const abrir = page.locator("#btn-nota-capitulo");
+  const editor = page.locator("#editor-capitulo");
+  await abrir.click();
+  await editor.fill("Solo para el primero");
+  await page.locator("foliate-view").evaluate(async (elemento) => {
+    await (elemento as VistaPrueba).goTo(1);
+  });
+  await expect(page.locator("#progreso")).toContainText("Capítulo 2");
+  await expect(editor).toBeHidden();
+  await abrir.click();
+  await expect(editor).toHaveValue("");
+  await editor.fill("Solo para el segundo");
+  await page.locator("#btn-cerrar-capitulo").click();
+  await expect(editor).toBeHidden();
+  const primero = (await leerNotas(page)).find((n) => n.capitulo === "Capítulo 1")?.ancla?.cfi;
+  expect(primero).toBeTruthy();
+  // El CFI de sección no tiene rango de texto. Foliate sí resuelve su índice para goTo.
+  const indice = await page.locator("foliate-view").evaluate(async (elemento, cfi) => {
+    const vista = elemento as VistaPrueba;
+    const { index } = vista.resolveCFI(cfi);
+    await vista.goTo(index);
+    return index;
+  }, primero!);
+  expect(indice).toBe(0);
+  await expect(page.locator("#progreso")).toContainText("Capítulo 1");
+  await abrir.click();
+  await expect(editor).toHaveValue("Solo para el primero");
+  expect(await contarNotas(page)).toEqual({ vivas: 2, total: 2 });
+});
+
+test("cuaderno en pantalla estrecha guarda al cambiar de entrada y borra al vaciar y cerrar", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await abrirLibro(page);
+  await page.locator("#btn-cuaderno").click();
+  const nueva = page.locator("#btn-nueva-entrada");
+  const filas = page.locator("#lista-cuaderno > li.entrada-cuaderno");
+  const editor = page.locator("#lista-cuaderno textarea");
+  await nueva.click();
+  await editor.fill("Mi **primera** idea");
+  await nueva.click();
+  await expect(filas).toHaveCount(2);
+  await expect(filas.last().locator("strong")).toHaveText("primera");
+  await editor.fill("La segunda");
+  await expect.poll(async () => (await leerNotas(page)).some((n) => n.contenido === "La segunda")).toBe(true);
+  await page.locator("#btn-cerrar-cuaderno").click();
+  await expect(page.locator("#hoja-cuaderno")).toBeHidden();
+  await page.reload();
+  await expect(page.locator("#progreso")).toContainText("%");
+  await page.locator("#btn-cuaderno").click();
+  await expect(filas.first()).toContainText("La segunda");
+  await expect(filas.last().locator("time")).toBeVisible();
+  await filas.last().locator(".texto-entrada").click();
+  await editor.fill("Primera modificada");
+  await filas.first().locator(".texto-entrada").click();
+  await expect(editor).toHaveValue("La segunda");
+  await editor.fill("");
+  await page.locator("#btn-cerrar-cuaderno").click();
+  await page.locator("#btn-cuaderno").click();
+  await expect(filas).toHaveCount(1);
+  await expect(filas).toContainText("Primera modificada");
+  expect(await contarNotas(page)).toEqual({ vivas: 1, total: 2 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });

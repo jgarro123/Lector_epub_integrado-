@@ -859,5 +859,75 @@ body[data-vista="biblioteca"] #btn-aa { display: none; }
 .pagina-tema .muestras { display: inline-flex; }
 .pagina-tema .muestras i { width: 12px; height: 18px; border: 1px solid rgb(0 0 0 / 0.15); }
 
+/* PROVISIONAL · Notas 2.2a. La sesión de diseño dará el acabado a estas hojas. */
+body[data-vista="biblioteca"] :is(#btn-nota-capitulo, #btn-cuaderno),
+#globo-nota[data-sin-color] :is(.colores, .color-amplio, .estilos) { display: none; }
+#globo-nota[data-sin-color] #globo-cita { background: none; }
+#globo-nota[data-tipo="nota_margen"]:not(.de-claude)::before { content: "Al margen"; }
+#globo-navegacion:not([hidden]), .hoja-notas header {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  margin-bottom: var(--e2);
+}
+#globo-navegacion:not([hidden]) { justify-content: space-between; }
+#globo-contador, .entrada-cuaderno time { font-size: 12px; color: var(--tenue); }
+.hoja-notas {
+  flex-flow: column nowrap;
+  align-items: stretch;
+  max-height: min(66dvh, calc(100dvh - var(--alto-pie) - var(--toque) - var(--e6)));
+  overflow: auto;
+}
+.hoja-notas h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  font: 600 1.1rem var(--letra-pagina);
+}
+.hoja-notas textarea, .texto-entrada {
+  width: 100%;
+  color: var(--tinta);
+  font: 17px/var(--renglon-alto) var(--letra-pagina);
+  overflow-wrap: anywhere;
+}
+.hoja-notas textarea {
+  min-height: calc(3 * var(--renglon-alto));
+  padding: var(--e2);
+  resize: vertical;
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-left: 2px solid var(--acento);
+}
+#btn-borrar-capitulo { align-self: flex-end; }
+#btn-borrar-capitulo.armado, #error-notas { color: var(--acento); }
+#lista-cuaderno { list-style: none; margin: 0; padding: 0; overflow: auto; }
+.entrada-cuaderno {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--e2);
+  padding: var(--e3) var(--e1);
+  border-top: 1px dashed var(--borde);
+}
+.texto-entrada { cursor: text; }
+.texto-entrada > :first-child { margin-top: 0; }
+.texto-entrada > :last-child { margin-bottom: 0; }
+@media (max-width: 760px) {
+  body[data-vista="lector"] #barra {
+    flex-wrap: wrap;
+    padding: var(--e1) var(--e2);
+    gap: 0 var(--e1);
+  }
+  body[data-vista="lector"] #barra .marca { display: none; }
+  body[data-vista="lector"] #barra button { padding-inline: var(--e1); }
+  .hoja-notas, #barra-seleccion { padding-inline: var(--e2); }
+  #barra-seleccion { gap: var(--e2); max-height: 60dvh; overflow-y: auto; }
+  #colores-seleccion { gap: var(--e1); }
+}
+
 .pagina-pie { padding-top: var(--e3); display: flex; justify-content: flex-end; }
 #btn-restablecer-pagina { box-shadow: none; border-color: transparent; background: transparent; color: var(--tenue); }

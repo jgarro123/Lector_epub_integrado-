@@ -1,13 +1,37 @@
 // Servicio de notas: une el núcleo (core/notas.ts, core/paleta.ts) con el almacén local.
 // La pantalla solo llama a estas funciones; las reglas (versión, creadoEn inmutable,
 // borrado lógico, paleta estable) viven en el núcleo y están probadas allí.
-import { borrarNota, crearSubrayado, editarNota, notasDelLibro, type Ancla, type CambiosNota, type EstiloMarca, type Nota } from "./core/notas";
+import {
+  borrarNota, crearEntradaCuaderno, crearNotaCapitulo, crearNotaMargen, crearSubrayado,
+  cuadernoDelLibro, editarNota, notasDelLibro, type Ancla, type CambiosNota, type EstiloMarca, type Nota,
+} from "./core/notas";
 import { PALETA_INICIAL, usarColor } from "./core/paleta";
-import { cargarNota, cargarPaleta, guardarNota, guardarPaleta, listarNotasDeLibro } from "./almacen";
+import { cargarNota, cargarPaleta, guardarCapituloSiFalta, guardarNota, guardarPaleta, listarNotasDeLibro } from "./almacen";
 
 /** Las notas vivas de un libro, en el orden en que aparecen. */
 export async function notasDe(libroId: string): Promise<Nota[]> {
   return notasDelLibro(await listarNotasDeLibro(libroId), libroId);
+}
+
+export async function anotarMargen(libroId: string, ancla: Ancla, dispositivoId: string): Promise<Nota> {
+  const nota = crearNotaMargen({ libroId, ancla, dispositivoId });
+  await guardarNota(nota);
+  return nota;
+}
+
+/** Solo al empezar a escribir. Para abrir la hoja basta con consultar las notas existentes. */
+export function anotarCapitulo(libroId: string, ancla: Ancla, capitulo: string, dispositivoId: string): Promise<Nota> {
+  return guardarCapituloSiFalta(crearNotaCapitulo({ libroId, ancla, capitulo, dispositivoId }));
+}
+
+export async function cuadernoDe(libroId: string): Promise<Nota[]> {
+  return cuadernoDelLibro(await listarNotasDeLibro(libroId), libroId);
+}
+
+export async function nuevaEntrada(libroId: string, dispositivoId: string): Promise<Nota> {
+  const nota = crearEntradaCuaderno({ libroId, dispositivoId });
+  await guardarNota(nota);
+  return nota;
 }
 
 /** Los 5 colores a mano de un libro (los de partida si aún no se ha subrayado nada). */

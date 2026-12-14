@@ -17,6 +17,8 @@
       <button id="btn-biblioteca" aria-label="Volver a la biblioteca">‹ Biblioteca</button>
       <span class="marca"><span class="mi">MI</span> lector</span>
       <span id="titulo-libro"></span>
+      <button id="btn-nota-capitulo" aria-controls="hoja-capitulo">Capítulo</button>
+      <button id="btn-cuaderno" aria-controls="hoja-cuaderno">Cuaderno</button>
       <button id="btn-aa" aria-label="La página: letra, tamaño, márgenes y tema">Aa</button>
       <button id="btn-drive">Drive</button>
       <button id="btn-abrir">Añadir libro</button>
@@ -58,6 +60,7 @@
 
     <!-- Zona donde se dibuja el libro abierto -->
     <main id="zona-lectura"></main>
+    <p id="error-notas" role="alert" hidden>No se pudo completar el cambio en las notas. Vuelve a intentarlo.</p>
 
     <!-- Barra de selección (Fase 2.1): aparece al seleccionar texto. Va fija abajo para no chocar
          con el menú propio de Android, que sale encima de la selección. -->
@@ -66,10 +69,15 @@
       <label class="color-amplio" title="Más colores">+<input id="color-amplio-seleccion" type="color" /></label>
       <div id="estilos-seleccion" class="estilos"></div>
       <button id="btn-nota-seleccion">Nota</button>
+      <button id="btn-margen-seleccion">Al margen</button>
     </section>
 
     <!-- Globo de un subrayado: su cita, su nota y lo que se puede hacer con ella -->
     <section id="globo-nota" class="hoja" aria-label="Nota" hidden>
+      <div id="globo-navegacion" hidden>
+        <span id="globo-contador" aria-live="polite"></span>
+        <button id="btn-nota-siguiente">Siguiente nota</button>
+      </div>
       <blockquote id="globo-cita"></blockquote>
       <div id="globo-contenido" hidden></div>
       <!-- La nota se escribe aquí y se guarda sola (sin botón): al dejar de escribir, al cerrar,
@@ -84,6 +92,25 @@
         <button id="btn-borrar-nota">Borrar</button>
         <button id="btn-cerrar-globo" aria-label="Cerrar la nota">✕</button>
       </div>
+    </section>
+
+    <section id="hoja-capitulo" class="hoja hoja-notas" aria-labelledby="titulo-capitulo" hidden>
+      <header>
+        <h2 id="titulo-capitulo"></h2>
+        <button id="btn-cerrar-capitulo" aria-label="Cerrar la nota de capítulo">✕</button>
+      </header>
+      <textarea id="editor-capitulo" rows="5" aria-label="Nota de capítulo" placeholder="Escribe sobre este capítulo…"></textarea>
+      <button id="btn-borrar-capitulo" hidden>Borrar</button>
+    </section>
+
+    <section id="hoja-cuaderno" class="hoja hoja-notas" aria-labelledby="titulo-cuaderno" hidden>
+      <header>
+        <h2 id="titulo-cuaderno">Cuaderno</h2>
+        <button id="btn-nueva-entrada">Nueva entrada</button>
+        <button id="btn-cerrar-cuaderno" aria-label="Cerrar el cuaderno">✕</button>
+      </header>
+      <p id="cuaderno-vacio" class="tenue">Aquí puedes escribir sobre el libro completo.</p>
+      <ul id="lista-cuaderno"></ul>
     </section>
 
     <!-- Panel «Aa»: la página a tu medida (letra, tamaño, márgenes, tema). Lo llena pantalla-pagina.ts -->

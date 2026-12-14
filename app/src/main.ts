@@ -52,7 +52,7 @@ const lector = new Lector(zona, {
       );
     }
   },
-  // Notas (Fase 2.1): seleccionar texto muestra la barra; tocar un subrayado, su globo.
+  // Una selección abre la barra. El subrayado y el punto del margen abren el mismo globo.
   alSeleccionar: (seleccion) => void notas.alSeleccionar(seleccion),
   alTocarMarca: (cfi) => void notas.alTocarMarca(cfi),
 });
@@ -92,7 +92,7 @@ async function abrirLibro(libroId: string) {
   verVista("lector");
   await guardarLibroAbierto(libroId);
   try {
-    const marcas = await notas.cargarLibro(libroId); // sus subrayados, para dibujarlos al abrir
+    const marcas = await notas.cargarLibro(libroId); // una marca por pasaje, aunque haya varias notas
     await lector.abrir(archivo, avance?.cfi, marcas);
   } catch (error) {
     console.error(error);
@@ -132,7 +132,8 @@ $("btn-siguiente").addEventListener("click", () => lector.siguiente());
 document.addEventListener("keydown", (ev) => {
   // Mientras se escribe una nota, las flechas y el espacio son para el texto, no para pasar página.
   const escribiendo = ev.target instanceof HTMLTextAreaElement || ev.target instanceof HTMLInputElement;
-  if (libroActual && !escribiendo) lector.teclado(ev);
+  const pulsandoBoton = ev.key === " " && ev.target instanceof HTMLButtonElement;
+  if (libroActual && !escribiendo && !pulsandoBoton) lector.teclado(ev);
 });
 
 // Pregunta a GitHub si hay una versión nueva. Va por su cuenta: no espera a que cargue ningún libro.

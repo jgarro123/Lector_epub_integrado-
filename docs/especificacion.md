@@ -84,6 +84,7 @@ Nota
   autor            yo | claude
   dispositivo      dónde se creó
   tipo             subrayado | nota_margen | nota_capitulo | nota_libro | consulta
+  capitulo         título del índice (opcional, en nota_capitulo). El CFI de inicio identifica el capítulo dentro del libro.
   ancla            (vacía en nota_libro)
     cfi            posición exacta EPUB
     fraccion       0 a 1, dónde cae en el libro (para dibujar el mapa, §2.2.1)

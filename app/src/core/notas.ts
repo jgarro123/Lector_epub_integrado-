@@ -21,6 +21,7 @@ export interface Nota {
   autor: "yo" | "claude";
   dispositivoId: string; // dónde se creó
   tipo: TipoNota;
+  capitulo?: string; // título del índice cuando la nota es de capítulo
   ancla?: Ancla; // vacía en las notas del cuaderno del libro
   color?: string; // hex; las notas de Claude no usan color (§3.4)
   estilo?: EstiloMarca;
@@ -36,25 +37,21 @@ export interface Nota {
   schemaVersion: number;
 }
 
-export function crearSubrayado(datos: {
+interface DatosNota {
   libroId: string;
   dispositivoId: string;
-  ancla: Ancla;
-  color: string;
-  estilo?: EstiloMarca;
   ahora?: Date;
   id?: string;
-}): Nota {
+}
+
+function notaNueva(datos: DatosNota, tipo: TipoNota): Nota {
   const momento = (datos.ahora ?? new Date()).toISOString();
   return {
     id: datos.id ?? crypto.randomUUID(),
     libroId: datos.libroId,
     autor: "yo",
     dispositivoId: datos.dispositivoId,
-    tipo: "subrayado",
-    ancla: datos.ancla,
-    color: datos.color,
-    estilo: datos.estilo ?? "fondo",
+    tipo,
     contenido: "",
     etiquetas: [],
     enlaces: [],
@@ -64,6 +61,22 @@ export function crearSubrayado(datos: {
     borrado: false,
     schemaVersion: SCHEMA_VERSION,
   };
+}
+
+export function crearSubrayado(datos: DatosNota & { ancla: Ancla; color: string; estilo?: EstiloMarca }): Nota {
+  return { ...notaNueva(datos, "subrayado"), ancla: datos.ancla, color: datos.color, estilo: datos.estilo ?? "fondo" };
+}
+
+export function crearNotaMargen(datos: DatosNota & { ancla: Ancla }): Nota {
+  return { ...notaNueva(datos, "nota_margen"), ancla: datos.ancla };
+}
+
+export function crearNotaCapitulo(datos: DatosNota & { ancla: Ancla; capitulo: string }): Nota {
+  return { ...notaNueva(datos, "nota_capitulo"), ancla: datos.ancla, capitulo: datos.capitulo };
+}
+
+export function crearEntradaCuaderno(datos: DatosNota): Nota {
+  return notaNueva(datos, "nota_libro");
 }
 
 export type CambiosNota = Partial<Pick<Nota, "contenido" | "color" | "estilo" | "etiquetas" | "enlaces">>;
@@ -94,9 +107,15 @@ export function esLarga(contenido: string): boolean {
   return texto.length > 280 || /\n\s*\n/.test(texto);
 }
 
-/** Las notas vivas de un libro, en el orden en que aparecen en él. */
+/** Las notas del texto se recorren por posición. El cuaderno tiene su propio orden. */
 export function notasDelLibro(notas: Nota[], libroId: string): Nota[] {
   return notas
-    .filter((n) => n.libroId === libroId && !n.borrado)
+    .filter((n) => n.libroId === libroId && !n.borrado && n.tipo !== "nota_libro")
     .sort((a, b) => (a.ancla?.fraccion ?? 0) - (b.ancla?.fraccion ?? 0));
+}
+
+export function cuadernoDelLibro(notas: Nota[], libroId: string): Nota[] {
+  return notas
+    .filter((n) => n.libroId === libroId && !n.borrado && n.tipo === "nota_libro")
+    .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
 }

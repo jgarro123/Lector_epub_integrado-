@@ -13,6 +13,7 @@ export interface Ubicacion {
   fraction?: number; // avance en el libro, de 0 a 1
   cfi?: string; // posición exacta en formato estándar EPUB (CFI)
   tocItem?: { label?: string }; // capítulo actual según el índice
+  section?: { current: number }; // índice del documento en el EPUB
 }
 
 interface Anotacion {
@@ -25,7 +26,8 @@ interface VistaFoliate extends HTMLElement {
   close(): void;
   goLeft(): Promise<void>;
   goRight(): Promise<void>;
-  getCFI(index: number, range: Range): string;
+  lastLocation?: Ubicacion;
+  getCFI(index: number, range?: Range): string;
   addAnnotation(anotacion: Anotacion): Promise<unknown>;
   deleteAnnotation(anotacion: Anotacion): Promise<unknown>;
   book: { metadata?: { title?: string | Record<string, string> } };
@@ -36,11 +38,9 @@ interface VistaFoliate extends HTMLElement {
 export type Seleccion = Ancla;
 
 /** Cómo se dibuja una marca. */
-export interface Marca {
-  cfi: string;
-  color: string;
-  estilo: EstiloMarca;
-}
+export type Marca =
+  | { cfi: string; estilo: "margen" }
+  | { cfi: string; estilo: EstiloMarca; color: string };
 
 export interface EventosLector {
   alMoverse(ubicacion: Ubicacion): void;
@@ -98,6 +98,10 @@ export class Lector {
       const { draw, annotation } = (e as CustomEvent).detail;
       const marca = this.marcas.get(annotation.value);
       if (!marca) return;
+      if (marca.estilo === "margen") {
+        draw((rects: DOMRectList) => dibujarMargen(rects, () => this.eventos.alTocarMarca?.(marca.cfi)));
+        return;
+      }
       // Las líneas finas se dibujan con un color que destaque sobre el papel (ver tema-libro.ts).
       if (marca.estilo === "linea") draw(Overlayer.underline, { color: colorDeTrazo(marca.color), width: 2 });
       else if (marca.estilo === "ondulado") draw(Overlayer.squiggly, { color: colorDeTrazo(marca.color), width: 2 });
@@ -116,6 +120,18 @@ export class Lector {
 
     this.vista = vista;
     return tituloDe(vista);
+  }
+
+  /** El CFI sin rango identifica la sección aunque cambie la página o el tamaño de letra. */
+  capituloActual() {
+    const ubicacion = this.vista?.lastLocation;
+    const index = ubicacion?.section?.current;
+    if (!this.vista || index === undefined) return null;
+    return {
+      cfi: this.vista.getCFI(index),
+      fraccion: ubicacion?.fraction ?? 0,
+      etiqueta: ubicacion?.tocItem?.label || `Capítulo ${index + 1}`,
+    };
   }
 
   /** Dibuja (o vuelve a dibujar, si cambió de color o estilo) una marca. */
@@ -197,6 +213,34 @@ export class Lector {
     this.vista = null;
     this.docSeleccion = null;
   }
+}
+
+// Foliate detecta toques sobre las palabras. Como el punto queda a su izquierda,
+// le damos su propia zona de toque transparente, también al volver a paginar.
+function dibujarMargen(rects: DOMRectList, abrir: () => void): SVGCircleElement {
+  const punto = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  const linea = Array.from(rects).find((rect) => rect.width && rect.height);
+  if (!linea) return punto;
+  punto.setAttribute("cx", String(Math.max(4, linea.left - 10)));
+  punto.setAttribute("cy", String(linea.top + linea.height / 2));
+  punto.setAttribute("r", "3");
+  punto.setAttribute("fill", "currentColor");
+  punto.setAttribute("stroke", "transparent");
+  punto.setAttribute("stroke-width", "16");
+  punto.style.pointerEvents = "all";
+  punto.style.cursor = "pointer";
+  punto.setAttribute("aria-label", "Abrir nota al margen");
+  punto.setAttribute("role", "button");
+  punto.setAttribute("tabindex", "0");
+  punto.addEventListener("click", abrir);
+  punto.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      abrir();
+    }
+  });
+  return punto;
 }
 
 // Unas palabras antes y después de la selección: si algún día el CFI falla (por ejemplo,

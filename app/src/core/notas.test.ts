@@ -1,6 +1,10 @@
 // Pruebas del núcleo de notas y de la paleta del libro.
 import { describe, expect, it } from "vitest";
-import { borrarNota, crearSubrayado, editarNota, esLarga, notasDelLibro, type Ancla } from "./notas";
+import {
+  borrarNota, crearEntradaCuaderno, crearNotaCapitulo, crearNotaMargen, crearSubrayado,
+  cuadernoDelLibro, editarNota, esLarga, notasDelLibro, type Ancla,
+} from "./notas";
+import { SCHEMA_VERSION } from "./modelo";
 import { PALETA_INICIAL, usarColor } from "./paleta";
 
 const ancla = (fraccion: number): Ancla => ({
@@ -19,6 +23,38 @@ describe("crearSubrayado", () => {
     expect(nota).toMatchObject({ tipo: "subrayado", autor: "yo", contenido: "", estilo: "fondo", version: 1, borrado: false });
     expect(nota.creadoEn).toBe(nota.actualizadoEn);
     expect(nota.id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
+describe("escalas de nota", () => {
+  const datos = { libroId: "L", dispositivoId: "tablet", ahora: new Date("2026-12-14T10:00:00Z") };
+  const punto = ancla(0.25);
+  const margen = crearNotaMargen({ ...datos, ancla: punto });
+  const capitulo = crearNotaCapitulo({ ...datos, ancla: punto, capitulo: "La partida" });
+  const entrada = crearEntradaCuaderno(datos);
+
+  it.each([margen, capitulo, entrada])("$tipo nace vacía, sin color ni estilo, con versión y fechas iniciales", (n) => {
+    expect(n).toMatchObject({
+      contenido: "", autor: "yo", version: 1, borrado: false, schemaVersion: SCHEMA_VERSION,
+      creadoEn: datos.ahora.toISOString(), actualizadoEn: datos.ahora.toISOString(),
+    });
+    expect(n.color).toBeUndefined();
+    expect(n.estilo).toBeUndefined();
+  });
+
+  it("solo las notas al margen y de capítulo llevan ancla", () => {
+    expect(margen).toMatchObject({ tipo: "nota_margen", ancla: punto });
+    expect(capitulo).toMatchObject({ tipo: "nota_capitulo", ancla: punto, capitulo: "La partida" });
+    expect(entrada.tipo).toBe("nota_libro");
+    expect(entrada.ancla).toBeUndefined();
+  });
+
+  it("separa el cuaderno y lo ordena por creación, sin borradas ni otros libros", () => {
+    const reciente = crearEntradaCuaderno({ ...datos, ahora: new Date("2026-12-15T10:00:00Z") });
+    const anterior = editarNota(entrada, { contenido: "Actualizada" }, new Date("2026-12-16T10:00:00Z"));
+    const notas = [anterior, margen, borrarNota(crearEntradaCuaderno(datos)), { ...entrada, libroId: "B" }, reciente];
+    expect(notasDelLibro(notas, "L")).toEqual([margen]);
+    expect(cuadernoDelLibro(notas, "L")).toEqual([reciente, anterior]);
   });
 });
 
