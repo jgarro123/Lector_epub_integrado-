@@ -23,7 +23,7 @@ html, body { margin: 0; }
   --mesa: #0e0e0c;
 }
 body { font-family: "IBM Plex Mono", monospace; font-size: 13px; background: var(--mesa); color: var(--tinta); min-height: 100vh; }
-.escena { display: grid; grid-template-columns: 400px 1fr; gap: 28px; padding: 28px; align-items: start; min-height: 100vh; background: var(--mesa); color: var(--tinta); }
+.escena { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 28px; padding: 28px; align-items: start; min-height: 100vh; background: var(--mesa); color: var(--tinta); }
 
 /* ---------- El panel Aa (una ficha) ---------- */
 .panel {
@@ -87,7 +87,7 @@ button.activo { background: var(--tinta); color: var(--papel); }
 .pie-panel { display: flex; gap: 8px; padding: 12px 18px 16px; }
 
 /* ---------- La vista previa ---------- */
-.lado { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.lado { display: flex; flex-direction: column; gap: 14px; align-items: center; min-width: 0; }
 .barra-vista { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
 .barra-vista .cpl { color: var(--tenue); margin-left: 6px; }
 .barra-vista .cpl b { color: var(--tinta); }
@@ -95,24 +95,25 @@ button.activo { background: var(--tinta); color: var(--papel); }
   background: var(--papel); border: 1px solid var(--borde); overflow: hidden; display: flex; flex-direction: column;
   box-shadow: 0 30px 60px -36px rgb(0 0 0 / .6); transition: width .3s, height .3s;
 }
-.dispositivo[data-tipo="tablet"] { width: 600px; height: 900px; border-radius: 18px; }
-.dispositivo[data-tipo="pc"] { width: min(1080px, 100%); height: 660px; border-radius: 6px; }
+.dispositivo[data-tipo="tablet"] { width: min(600px, 100%); height: 900px; border-radius: 18px; }
+.dispositivo[data-tipo="pc"] { width: 100%; max-width: 1080px; height: 660px; border-radius: 6px; }
 .dispositivo > header {
   flex: none; display: flex; justify-content: space-between; padding: 10px 18px; border-bottom: 2px solid var(--tinta);
   font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
 }
 .dispositivo > header i { font-family: "Newsreader", serif; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--tenue); }
 .dispositivo > footer { flex: none; padding: 8px 18px; border-top: 2px solid var(--tinta); text-align: center; font-size: 11px; color: var(--tenue); letter-spacing: .06em; }
-.hoja { flex: 1; overflow: hidden; padding: var(--margen-v) var(--margen-h); }
+.hoja { flex: 1; min-height: 0; overflow: hidden; padding: var(--margen-v) var(--margen-h); }
 /* La página: todo sale de variables que mueve el panel */
 .texto {
   font-family: var(--letra); font-size: var(--tam); line-height: var(--interlineado); font-weight: var(--grosor);
   font-optical-sizing: auto; color: var(--tinta);
-  max-width: var(--ancho); margin: 0 auto; column-count: var(--columnas); column-gap: 6%; column-fill: auto; height: 100%;
+  /* nunca más ancha que la hoja; lo que no cabe en la página no se ve (como al paginar) */
+  max-width: min(var(--ancho), 100%); margin: 0 auto; column-count: var(--columnas); column-gap: 6%; column-fill: auto; height: 100%; overflow: hidden;
   text-align: var(--alineacion); hyphens: var(--guiones); -webkit-hyphens: var(--guiones);
   text-rendering: optimizeLegibility;
 }
-.texto[data-columnas="2"] { max-width: calc(var(--ancho) * 2 + 6%); }
+.texto[data-columnas="2"] { max-width: min(calc(var(--ancho) * 2 + 6%), 100%); }
 .texto h2 { font-weight: 500; font-size: 1.5em; line-height: 1.2; margin: 0 0 .9em; text-align: left; }
 .texto p { margin: 0; }
 .texto[data-parrafos="sangria"] p + p { text-indent: 1.5em; }
