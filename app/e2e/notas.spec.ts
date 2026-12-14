@@ -138,10 +138,28 @@ test("«Nota» subraya y abre el editor; el estilo elegido se aplica; borrar pid
 
 test("escribir en la nota no pasa de página", async ({ page }) => {
   await abrirLibro(page);
-  await seleccionar(await capitulo(page));
+  const frame = await capitulo(page);
+  await seleccionar(frame);
   await page.locator("#btn-nota-seleccion").click();
-  const antes = await page.locator("#progreso").textContent();
+  await expect(page.locator("#editor-nota")).toBeFocused();
+
+  // Las fuentes del libro pueden terminar de cargar tarde: al llegar, el libro se vuelve a
+  // paginar y el porcentaje cambia sin que nadie pase página. Esperamos a que todo se asiente.
+  await frame.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => document.fonts.ready);
+  let antes = "";
+  await expect
+    .poll(async () => {
+      const ahora = (await page.locator("#progreso").textContent()) ?? "";
+      const estable = ahora === antes;
+      antes = ahora;
+      return estable;
+    }, { intervals: [600] })
+    .toBe(true);
+
   await page.locator("#editor-nota").press("Space");
   await page.locator("#editor-nota").press("ArrowRight");
-  await expect(page.locator("#progreso")).toHaveText(antes ?? "");
+  await page.locator("#editor-nota").press("PageDown");
+  await page.waitForTimeout(600);
+  await expect(page.locator("#progreso")).toHaveText(antes);
 });
