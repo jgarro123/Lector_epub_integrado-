@@ -662,8 +662,6 @@ body[data-vista="biblioteca"] .hoja { display: none; }
   outline: none;
 }
 #editor-nota::placeholder { color: var(--tenue); font-style: italic; }
-#edicion-nota .acciones { margin-top: var(--e3); }
-#btn-guardar-nota { background: var(--acento); color: var(--sobre-acento); }
 
 #globo-nota .acciones { display: flex; flex-wrap: wrap; gap: var(--e2); align-items: center; }
 #globo-nota > .acciones { margin-top: var(--e4); padding-top: var(--e3); border-top: 1px dashed var(--borde); }

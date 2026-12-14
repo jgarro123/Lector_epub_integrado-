@@ -351,11 +351,18 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 1. Mantener pulsado y arrastrar para seleccionar. Aparece abajo una barra fija (no flota sobre el texto, para no chocar con el menú de Android) con los 5 colores de la paleta del libro, «+» para la paleta amplia, el estilo de marca y «Nota».
 2. Estilos de marca: **fondo** (por defecto), **línea inferior** y **ondulado**. Los tres los dibuja foliate.
 3. Tocar un subrayado abre su globo: ver la nota, escribirla o editarla, cambiar color o estilo, o borrar (con un segundo toque).
+   - **La nota se guarda sola** (decidido el 2026-12-14, v0.3.2): no hay botón «Guardar», ni «Cancelar», ni «Editar». Se guarda 600 ms después de la última tecla y también al cerrar, al cambiar color o estilo, al pasar de página y al volver a la biblioteca. Sin texto, el globo abre el editor; con texto, tocarlo lo vuelve editable. Vaciada, queda como subrayado sin nota.
 4. Nota breve o larga **sin elegir**: se escribe y ya. Si pasa de unos 280 caracteres o tiene varios párrafos, se muestra como ficha. Formato sencillo: negrita, cursiva y listas.
 5. Paleta del libro: 5 colores en orden estable (no se mueven bajo el dedo). Un color nuevo de la paleta amplia entra al principio y sale el último.
 6. Se guarda lo acordado en §2.5 y §2.2.1: cfi, fraccion, cita, prefijo y sufijo; creadoEn inmutable; version; borrado lógico.
 
-**2.2 Notas sin subrayado y organizar (v0.3.x):** nota al margen, nota de capítulo, cuaderno del libro, etiquetas libres con sugerencias y enlaces entre notas (también entre libros).
+**Orden decidido (camino B, 2026-12-14):**
+1. **2.2a — escalas de nota:** nota al margen, nota de capítulo y cuaderno del libro. Completan el modelo de la v1.
+2. **La regla del pie y la espina de pescado:** ver y recorrer los subrayados.
+3. **El cajón:** cuando ya haya notas de sobra para que «una nota te encuentre». Reparto: la sesión de diseño hace la experiencia y la pantalla; la de backend, la mecánica (el azar con criterio, `vistas`, filtros, búsqueda e ir a la nota en su libro), con una API probada.
+4. **Etiquetas libres y enlaces entre notas: fuera por ahora**, para más adelante (posiblemente junto con Claude, que etiqueta sus notas en la Fase 5). El modelo ya tiene los campos.
+
+**Hojear** (idea del 2026-12-14): pellizcar para alejar abre una vista de corrido (letra reducida, `flow=scrolled`, deslizar con impulso, capítulos y marcas visibles); acercar o tocar un punto vuelve a leer ahí. En el PC, Ctrl + rueda o un botón. **Hojear no cuenta como leer:** mientras se hojea no se guardan la posición ni los días de lectura; solo la posición final si se elige leer ahí (§3.3, §5). Primero un prototipo de la sesión de diseño; la parte técnica (capturar el pellizco sin el zoom del sistema) se prueba en la tablet.
 
 **2.3 Ver tus notas (v0.3.x):** el cajón (una nota al azar con criterio y el fichero filtrable por libro, autor, etiqueta y texto), la regla del pie y la espina de pescado (§2.2.1).
 

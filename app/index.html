@@ -71,15 +71,12 @@
     <section id="globo-nota" class="hoja" aria-label="Nota" hidden>
       <blockquote id="globo-cita"></blockquote>
       <div id="globo-contenido" hidden></div>
+      <!-- La nota se escribe aquí y se guarda sola (sin botón): al dejar de escribir, al cerrar,
+           al pasar de página o al salir del libro. -->
       <div id="edicion-nota" hidden>
-        <textarea id="editor-nota" rows="5" placeholder="Escribe tu nota…"></textarea>
-        <div class="acciones">
-          <button id="btn-guardar-nota">Guardar</button>
-          <button id="btn-cancelar-nota">Cancelar</button>
-        </div>
+        <textarea id="editor-nota" rows="5" placeholder="Escribe tu nota… se guarda sola"></textarea>
       </div>
       <div class="acciones">
-        <button id="btn-editar-nota">Escribir nota</button>
         <div id="colores-globo" class="colores"></div>
         <label class="color-amplio" title="Más colores">+<input id="color-amplio-globo" type="color" /></label>
         <div id="estilos-globo" class="estilos"></div>

@@ -4,7 +4,10 @@
 // Flujo:
 //   seleccionar texto → aparece la barra → tocar un color: queda subrayado
 //                                        → tocar «Nota»: subrayado + editor abierto
-//   tocar un subrayado → globo con la cita y la nota → editar, color, estilo, borrar
+//   tocar un subrayado → globo con la cita y la nota → escribir, color, estilo, borrar
+//
+// La nota se guarda SOLA, sin botón (§8.3): poco después de dejar de escribir, y también al
+// cerrar el globo, al cambiar color o estilo, al pasar de página o al volver a la biblioteca.
 //
 // El aspecto final lo define el diseño (docs/diseno.md); aquí el marcado es semántico.
 import type { Lector, Seleccion } from "./lector";
@@ -14,6 +17,9 @@ import { markdownAHtml } from "./markdown";
 import { cambiarNota, notasDe, paletaDe, quitarNota, subrayar } from "./notas";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+// Cuánto se espera tras la última tecla para guardar (lo bastante para no guardar a cada letra).
+export const ESPERA_GUARDADO_MS = 600;
 
 const ESTILOS: { estilo: EstiloMarca; nombre: string }[] = [
   { estilo: "fondo", nombre: "Fondo" },
@@ -27,6 +33,11 @@ export class PantallaNotas {
   private seleccion: Seleccion | null = null;
   private estilo: EstiloMarca = "fondo"; // el último estilo elegido se mantiene al seguir subrayando
   private abierta: Nota | null = null; // nota que muestra el globo
+  private pendiente: ReturnType<typeof setTimeout> | undefined; // guardado programado
+  private avisoGuardada: ReturnType<typeof setTimeout> | undefined;
+  // Cierres en curso (cada uno guarda antes de esconder). Abrir otra nota espera a que terminen:
+  // así nunca se ve un texto viejo ni un cierre atrasado esconde la nota recién abierta.
+  private cerrando: Promise<void> = Promise.resolve();
 
   private barra = $("barra-seleccion");
   private globo = $("globo-nota");
@@ -42,16 +53,20 @@ export class PantallaNotas {
     $<HTMLInputElement>("color-amplio-globo").addEventListener("change", (e) =>
       void this.cambiarAbierta({ color: (e.target as HTMLInputElement).value }),
     );
-    $("btn-editar-nota").addEventListener("click", () => this.abrirEditor());
-    $("btn-guardar-nota").addEventListener("click", () => void this.guardarEditor());
-    $("btn-cancelar-nota").addEventListener("click", () => this.cerrarEditor());
-    $("btn-cerrar-globo").addEventListener("click", () => this.cerrarGlobo());
+    // Tocar el texto de una nota lo vuelve editable.
+    $("globo-contenido").addEventListener("click", () => this.abrirEditor(true));
+    // Mientras se escribe, se guarda poco después de la última tecla.
+    $("editor-nota").addEventListener("input", () => {
+      clearTimeout(this.pendiente);
+      this.pendiente = setTimeout(() => void this.guardarPendiente(), ESPERA_GUARDADO_MS);
+    });
+    $("btn-cerrar-globo").addEventListener("click", () => void this.cerrarGlobo());
     this.prepararBorrar();
   }
 
   /** Carga las notas del libro que se va a abrir y devuelve sus marcas para dibujarlas. */
   async cargarLibro(libroId: string) {
-    this.cerrar();
+    await this.cerrar();
     this.libroId = libroId;
     const notas = await notasDe(libroId);
     this.notas = new Map(notas.filter((n) => n.ancla).map((n) => [n.ancla!.cfi, n]));
@@ -60,11 +75,11 @@ export class PantallaNotas {
       .map((n) => ({ cfi: n.ancla!.cfi, color: n.color!, estilo: n.estilo ?? "fondo" }));
   }
 
-  /** Oculta barra y globo (al volver a la biblioteca). */
-  cerrar() {
+  /** Oculta barra y globo (al volver a la biblioteca), guardando antes lo que se estuviera escribiendo. */
+  async cerrar() {
     this.seleccion = null;
     this.barra.hidden = true;
-    this.cerrarGlobo();
+    await this.cerrarGlobo();
   }
 
   // ---------- Selección y barra ----------
@@ -76,7 +91,7 @@ export class PantallaNotas {
       this.barra.hidden = true;
       return;
     }
-    this.cerrarGlobo();
+    await this.cerrarGlobo();
     await this.pintarColores($("colores-seleccion"), (color) => void this.subrayarCon(color));
     // Elegir un estilo no subraya todavía: marca cuál se usará con el próximo color.
     const pintarEstilo = () =>
@@ -103,69 +118,98 @@ export class PantallaNotas {
     if (!this.libroId) return;
     const [color] = await paletaDe(this.libroId);
     const nota = await this.subrayarCon(color);
-    if (nota) {
-      this.mostrarGlobo(nota);
-      this.abrirEditor();
-    }
+    if (nota) this.mostrarGlobo(nota, { foco: true }); // nota nueva: a escribir directamente
   }
 
   // ---------- Globo de una nota ----------
 
   /** La llama el lector al tocar un subrayado. */
-  alTocarMarca(cfi: string) {
+  async alTocarMarca(cfi: string) {
+    await this.cerrando;
     const nota = this.notas.get(cfi);
     if (nota) this.mostrarGlobo(nota);
   }
 
-  private mostrarGlobo(nota: Nota) {
+  // Sin texto, el globo abre directamente el editor; con texto, lo muestra con formato
+  // y basta tocarlo para editarlo.
+  private mostrarGlobo(nota: Nota, opciones: { editar?: boolean; foco?: boolean } = {}) {
     this.abierta = nota;
     this.barra.hidden = true;
     $("globo-cita").textContent = nota.ancla?.cita ?? "";
-    const contenido = $("globo-contenido");
-    contenido.innerHTML = nota.contenido ? markdownAHtml(nota.contenido) : "";
-    contenido.hidden = !nota.contenido;
-    // Breve: se ve como globo. Larga (más de ~280 caracteres o varios párrafos): como ficha.
-    this.globo.classList.toggle("larga", esLarga(nota.contenido));
-    $("btn-editar-nota").textContent = nota.contenido ? "Editar nota" : "Escribir nota";
     this.globo.style.setProperty("--color-nota", nota.color ?? "");
     void this.pintarColores($("colores-globo"), (color) => void this.cambiarAbierta({ color }), nota.color);
     this.pintarEstilos($("estilos-globo"), nota.estilo ?? "fondo", (estilo) => void this.cambiarAbierta({ estilo }));
-    this.cerrarEditor();
     this.reiniciarBorrar();
     this.globo.hidden = false;
+    if (opciones.editar || opciones.foco || !nota.contenido) this.abrirEditor(Boolean(opciones.foco));
+    else this.mostrarTexto(nota.contenido);
   }
 
-  private cerrarGlobo() {
-    this.abierta = null;
-    this.globo.hidden = true;
-    this.cerrarEditor();
+  // Muestra la nota ya formateada. Breve: globo; larga (más de ~280 caracteres o varios párrafos): ficha.
+  private mostrarTexto(contenido: string) {
+    const caja = $("globo-contenido");
+    caja.innerHTML = markdownAHtml(contenido);
+    caja.hidden = false;
+    $("edicion-nota").hidden = true;
+    this.globo.classList.toggle("larga", esLarga(contenido));
   }
 
-  private async cambiarAbierta(cambios: { color?: string; estilo?: EstiloMarca; contenido?: string }) {
-    if (!this.abierta) return;
-    const editada = await cambiarNota(this.abierta.id, cambios);
-    this.notas.set(editada.ancla!.cfi, editada);
-    if (cambios.color || cambios.estilo) {
-      await this.lector.ponerMarca({ cfi: editada.ancla!.cfi, color: editada.color!, estilo: editada.estilo ?? "fondo" });
-    }
-    this.mostrarGlobo(editada);
-  }
-
-  private abrirEditor() {
+  private abrirEditor(foco: boolean) {
     const editor = $<HTMLTextAreaElement>("editor-nota");
     editor.value = this.abierta?.contenido ?? "";
+    $("globo-contenido").hidden = true;
     $("edicion-nota").hidden = false;
-    $("btn-editar-nota").hidden = true;
-    editor.focus();
+    this.globo.classList.toggle("larga", esLarga(editor.value));
+    if (foco) editor.focus();
   }
 
-  private cerrarEditor() {
-    $("edicion-nota").hidden = true;
-    $("btn-editar-nota").hidden = false;
+  private get editando(): boolean {
+    return !this.globo.hidden && !$("edicion-nota").hidden;
   }
 
-  private async guardarEditor() {
-    await this.cambiarAbierta({ contenido: $<HTMLTextAreaElement>("editor-nota").value.trim() });
+  /**
+   * Guarda ya lo que se esté escribiendo, si cambió. La llaman el temporizador de escritura,
+   * cerrar el globo, cambiar color o estilo, y main.ts al pasar de página.
+   */
+  async guardarPendiente(): Promise<void> {
+    clearTimeout(this.pendiente);
+    this.pendiente = undefined;
+    if (!this.abierta || !this.editando) return;
+    const contenido = $<HTMLTextAreaElement>("editor-nota").value.trim();
+    if (contenido === this.abierta.contenido) return;
+    // Si queda vacía, se guarda vacía: el subrayado sigue, solo que sin nota.
+    const editada = await cambiarNota(this.abierta.id, { contenido });
+    this.notas.set(editada.ancla!.cfi, editada);
+    if (this.abierta?.id === editada.id) this.abierta = editada;
+    this.globo.classList.toggle("larga", esLarga(contenido));
+    this.avisarGuardada();
+  }
+
+  // Señal discreta de que se guardó: el diseño la muestra con #globo-nota[data-estado="guardada"].
+  private avisarGuardada() {
+    clearTimeout(this.avisoGuardada);
+    this.globo.dataset.estado = "guardada";
+    this.avisoGuardada = setTimeout(() => delete this.globo.dataset.estado, 1500);
+  }
+
+  private cerrarGlobo(): Promise<void> {
+    this.cerrando = this.cerrando.then(async () => {
+      await this.guardarPendiente();
+      this.abierta = null;
+      this.globo.hidden = true;
+      $("edicion-nota").hidden = true;
+    });
+    return this.cerrando;
+  }
+
+  private async cambiarAbierta(cambios: { color?: string; estilo?: EstiloMarca }) {
+    if (!this.abierta) return;
+    const seguirEditando = this.editando;
+    await this.guardarPendiente(); // primero el texto, para no perderlo
+    const editada = await cambiarNota(this.abierta.id, cambios);
+    this.notas.set(editada.ancla!.cfi, editada);
+    await this.lector.ponerMarca({ cfi: editada.ancla!.cfi, color: editada.color!, estilo: editada.estilo ?? "fondo" });
+    this.mostrarGlobo(editada, { editar: seguirEditando });
   }
 
   // Borrar pide un segundo toque, igual que quitar un libro.
@@ -185,7 +229,10 @@ export class PantallaNotas {
       await quitarNota(nota.id);
       this.notas.delete(nota.ancla!.cfi);
       await this.lector.quitarMarca(nota.ancla!.cfi);
-      this.cerrarGlobo();
+      clearTimeout(this.pendiente); // lo que se estuviera escribiendo ya no importa: la nota se borró
+      this.pendiente = undefined;
+      this.abierta = null;
+      await this.cerrarGlobo();
     });
   }
   private reiniciarBorrar() {

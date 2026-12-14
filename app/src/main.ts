@@ -40,6 +40,7 @@ function verVista(vista: "biblioteca" | "lector") {
 
 const lector = new Lector(zona, {
   async alMoverse(ubicacion: Ubicacion) {
+    void notas.guardarPendiente(); // al pasar de página, la nota que se escribe queda guardada
     if (ubicacion.fraction !== undefined) {
       const capitulo = ubicacion.tocItem?.label ? ` · ${ubicacion.tocItem.label}` : "";
       progreso.textContent = `${Math.round(ubicacion.fraction * 100)} %${capitulo}`;
@@ -54,7 +55,7 @@ const lector = new Lector(zona, {
   },
   // Notas (Fase 2.1): seleccionar texto muestra la barra; tocar un subrayado, su globo.
   alSeleccionar: (seleccion) => void notas.alSeleccionar(seleccion),
-  alTocarMarca: (cfi) => notas.alTocarMarca(cfi),
+  alTocarMarca: (cfi) => void notas.alTocarMarca(cfi),
 });
 const notas = new PantallaNotas(lector, dispositivo);
 
@@ -76,7 +77,7 @@ const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
 
 async function mostrarBiblioteca() {
   libroActual = null;
-  notas.cerrar();
+  await notas.cerrar(); // guarda antes la nota que se estuviera escribiendo
   titulo.textContent = "";
   progreso.textContent = "";
   verVista("biblioteca");

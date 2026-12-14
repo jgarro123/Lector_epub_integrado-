@@ -96,18 +96,54 @@ test("subrayar con un color, tocar la marca, escribir la nota y que siga ahí al
   await expect(page.locator("#globo-nota")).toBeVisible();
   await expect(page.locator("#globo-cita")).toHaveText("El mar estaba en calma");
 
-  // 4. Escribir la nota (con formato sencillo).
-  await page.locator("#btn-editar-nota").click();
+  // 4. Sin nota todavía, el globo abre el editor directamente. Se escribe y se guarda SOLA
+  //    tras una pausa (no hay botón «Guardar»).
+  await expect(page.locator("#editor-nota")).toBeVisible();
+  await expect(page.locator("#btn-guardar-nota")).toHaveCount(0);
   await page.locator("#editor-nota").fill("Un comienzo **tranquilo**");
-  await page.locator("#btn-guardar-nota").click();
+  await expect(page.locator("#globo-nota")).toHaveAttribute("data-estado", "guardada");
+
+  // Al volver a abrirla, se ve con formato; tocar el texto la vuelve editable.
+  await page.locator("#btn-cerrar-globo").click();
+  await tocarMarca(frame);
   await expect(page.locator("#globo-contenido strong")).toHaveText("tranquilo");
-  await expect(page.locator("#btn-editar-nota")).toHaveText("Editar nota");
+  await page.locator("#globo-contenido").click();
+  await expect(page.locator("#editor-nota")).toHaveValue("Un comienzo **tranquilo**");
+
+  // Cerrar enseguida, sin esperar la pausa, también guarda.
+  await page.locator("#editor-nota").fill("Un comienzo **tranquilo**, y la marea baja");
+  await page.locator("#btn-cerrar-globo").click();
+  await tocarMarca(frame);
+  await expect(page.locator("#globo-contenido")).toContainText("la marea baja");
 
   // 5. Al recargar, el libro se reabre con su marca y su nota.
   await page.reload();
   await expect(page.locator("#progreso")).toContainText("%");
   await tocarMarca(await capitulo(page));
-  await expect(page.locator("#globo-contenido")).toContainText("Un comienzo tranquilo");
+  await expect(page.locator("#globo-contenido")).toContainText("Un comienzo tranquilo, y la marea baja");
+});
+
+test("vaciar la nota la deja como subrayado sin nota, y volver a la biblioteca guarda", async ({ page }) => {
+  await abrirLibro(page);
+  const frame = await capitulo(page);
+  await seleccionar(frame);
+  await page.locator("#btn-nota-seleccion").click();
+  await page.locator("#editor-nota").fill("Algo que luego borro");
+  await page.locator("#btn-biblioteca").click(); // salir del libro con la nota a medio escribir
+  await page.locator("#lista-libros .libro-abrir").first().click();
+  await expect(page.locator("#progreso")).toContainText("%");
+
+  const capituloOtraVez = await capitulo(page);
+  await tocarMarca(capituloOtraVez);
+  await expect(page.locator("#globo-contenido")).toHaveText("Algo que luego borro");
+  await page.locator("#globo-contenido").click();
+  await page.locator("#editor-nota").fill("");
+  await page.locator("#btn-cerrar-globo").click();
+
+  // El subrayado sigue (una nota viva), pero sin texto: el globo abre el editor vacío.
+  expect(await contarNotas(page)).toEqual({ vivas: 1, total: 1 });
+  await tocarMarca(capituloOtraVez);
+  await expect(page.locator("#editor-nota")).toHaveValue("");
 });
 
 test("«Nota» subraya y abre el editor; el estilo elegido se aplica; borrar pide dos toques", async ({ page }) => {
