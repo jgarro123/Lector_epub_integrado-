@@ -1,6 +1,6 @@
 # 002 · Escalas de nota (entrega 2.2a): al margen, de capítulo y cuaderno del libro
 
-Estado: pendiente
+Estado: hecha
 Rama: codex/002-escalas-de-nota
 Integrar: sí
 Publicar: no (Juan decide; probablemente junto con el diseño, como v0.4.0)
@@ -64,13 +64,13 @@ con guardado automático, igual que las notas de la 2.1.
   del tema, marcado como PROVISIONAL al final de `styles.css`. Apunta el marcado nuevo en el informe.
 
 ## Criterios de aceptación
-- [ ] Nota al margen: se crea desde la selección, se ve como señal (no resaltado), se toca y se edita; sobrevive a recargar.
-- [ ] Dos notas en el mismo CFI: ambas accesibles desde el globo, cada una con su autor.
-- [ ] Nota de capítulo: una por capítulo; abrirla dos veces no crea dos; no se crea si no se escribe nada.
-- [ ] Cuaderno: crear, editar, borrar entradas; orden de la más nueva a la más vieja; sobrevive a recargar.
-- [ ] Guardado automático en las tres (cerrar al instante también guarda).
-- [ ] Ninguna de estas hojas aparece en la biblioteca.
-- [ ] `npm run verificar` en verde.
+- [x] Nota al margen: se crea desde la selección, se ve como señal (no resaltado), se toca y se edita; sobrevive a recargar.
+- [x] Dos notas en el mismo CFI: ambas accesibles desde el globo, cada una con su autor.
+- [x] Nota de capítulo: una por capítulo; abrirla dos veces no crea dos; no se crea si no se escribe nada.
+- [x] Cuaderno: crear, editar, borrar entradas; orden de la más nueva a la más vieja; sobrevive a recargar.
+- [x] Guardado automático en las tres (cerrar al instante también guarda).
+- [x] Ninguna de estas hojas aparece en la biblioteca.
+- [x] `npm run verificar` en verde.
 
 ## Pruebas obligatorias
 - Unitarias (`core/notas.test.ts`, `notas.test.ts`): los tres creadores (tipo, ancla, `creadoEn` = `actualizadoEn`, versión 1),
