@@ -76,7 +76,7 @@ Por eso Manila claro entra con `#b3392a` y sale con `#a53426`: un rojo apenas m�
 
 La preferencia se guarda solo en el dispositivo (`localStorage`, clave `mi-lector.tema`): `{ tema, modo }`, con modo `claro`, `oscuro` o `sistema` (predeterminado). Con `sistema`, la app sigue al dispositivo **en vivo**: si la tablet pasa a modo noche, la app y el libro abierto cambian sin recargar. El motor también pone el color de la barra de estado de Android (`<meta name="theme-color">`).
 
-Todavía no hay pantalla de ajustes para elegir tema: `elegirTema()` ya existe para cuando la haya.
+El tema y el modo se eligen en el panel «Aa» (§7 bis).
 
 ## 3. Tipografía
 
@@ -150,6 +150,47 @@ Es una **lista de fichas** (decidido con el usuario), no una cuadrícula. Se con
 - Enlaces en `--apoyo`; selección en acento muy diluido.
 - De noche: letra un poco más fina e imágenes al 88 % de brillo, para no deslumbrar.
 
+## 7 bis. La página a tu medida (panel «Aa»)
+
+Decidido con el usuario el 2026-12-14: los ajustes de lectura se abren **mientras se lee**, con el botón «Aa» de la barra del lector, y **valen para todos los libros** de ese dispositivo. No hay pantalla de ajustes aparte: tema y modo también viven en este panel.
+
+- **Por dispositivo:** se guardan en `localStorage` (`mi-lector.pagina` y `mi-lector.tema`). No se sincronizan, porque la tablet de noche y el PC de día piden cosas distintas.
+- **Valores de partida** (`predeterminada()` en `tipografia.ts`), con Newsreader, justificado, guiones y sangría en ambos:
+
+  | Dispositivo | Tamaño | Interlineado | Márgenes | Letras por línea |
+  |---|---|---|---|---|
+  | Tablet (puntero táctil) | 20 px | 1,6 | medio | 65 |
+  | PC | 19 px | 1,55 | amplio | 70 |
+
+- **Opciones:** letra (11), tamaño de 14 a 32 px sobre una regla de imprenta con A− y A+, interlineado (1,3 a 1,9), márgenes (estrecho, medio o amplio), letras por línea (45 a 75), una o dos columnas, justificada o en bandera, guiones, grosor (fino, normal o firme) y párrafos con sangría o con espacio. Además, tema y modo (como el dispositivo, claro u oscuro).
+- **Cómo llega al libro:** la tipografía va por CSS (`cssPagina`). Los márgenes, el ancho y las columnas van como atributos del paginador de foliate (`atributosPaginador`): `margin` (arriba y abajo), `gap` (a los lados), `max-inline-size` (≈ letras × tamaño × 0,5) y `max-column-count`.
+- **Grosor:** de noche, 30 unidades menos. Las letras estáticas solo traen 400 y 700, y EB Garamond y Alegreya no bajan de 400.
+
+### El catálogo de letras
+
+Las once van empaquetadas (`app/src/catalogo-fuentes.ts`), solo con el alfabeto latino básico, que basta para el español. Newsreader trae también el latino extendido.
+
+| Letra | Por qué está |
+|---|---|
+| Newsreader | La de la casa: editorial, con tamaño óptico |
+| Literata | La de Google Play Libros, hecha para leer libros en pantalla |
+| Source Serif 4 | Sobria y muy clara |
+| EB Garamond | Garamond clásica, del siglo XVI |
+| Crimson Pro | De libro antiguo, más ligera |
+| Spectral | Elegante y fina |
+| Alegreya | Caligráfica y viva |
+| Libre Caslon | La de los libros ingleses del XVIII |
+| Gentium Book | Muy legible, con acentos de muchos idiomas |
+| IBM Plex Serif | Hermana de la letra de la interfaz |
+| Atkinson Hyperlegible | Sin serifa, para baja visión |
+
+**Añadir una letra:** no se importa desde la app. Se pide en una conversación de desarrollo, se instala su paquete de Fontsource, se añade a `CATALOGO` y sale en la siguiente versión. Las pruebas comprueban que traiga redonda y cursiva.
+
+### Estados vacío y de error
+
+- **Biblioteca vacía:** una ficha en blanco, con renglones, línea roja y el sello «Fichero vacío».
+- **Libro que no abre:** una ficha con el sello «No se pudo abrir» y el detalle técnico a máquina.
+
 ## 8. Exploraciones para fases futuras
 
 Ideas del usuario, prototipadas y registradas en la especificación (§2.2.1). Se diseñarán en detalle cuando sus interacciones estén especificadas.
@@ -171,6 +212,7 @@ Las tres direcciones que se consideraron al principio siguen en `a-rubrica.html`
 | `app/src/tema-libro.ts` | CSS del interior del libro |
 | `app/src/fuentes.ts` | Fuentes empaquetadas y su declaración para el libro |
 | `app/src/ficha.ts` | Signatura |
+| `app/src/tipografia.ts`, `app/src/catalogo-fuentes.ts`, `app/src/pantalla-pagina.ts` | Panel «Aa»: preferencias, letras y panel |
 | `app/src/styles.css` | Toda la interfaz |
 | `app/src/tema.test.ts`, `app/e2e/tema.spec.ts` | Pruebas |
 | `diseno/prototipos/` | Prototipos HTML |
