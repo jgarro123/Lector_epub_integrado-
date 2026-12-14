@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Exploración · Hojear</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&display=swap" rel="stylesheet" />
+<style>
+/* Hojear: alejar con los dedos para recorrer el libro de corrido, como pasar las hojas con el pulgar.
+   - Leyendo: una página, como en la app.
+   - Al alejar (pellizco hacia dentro, o Ctrl + rueda hacia abajo en el PC), la página se encoge
+     y el libro se vuelve una tira continua que se desliza con impulso.
+   - Los capítulos son pestañas de ficha que se quedan arriba; a la derecha, una regla con tus notas.
+   - Tocar un párrafo propone «Leer desde aquí»; acercar los dedos vuelve a donde estabas. */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+:root {
+  --papel: #ebe2cc; --tinta: #262422; --acento: #a53426; --apoyo: #2f5f8f;
+  --superficie: #ded5c1; --hundido: #cec6b3; --borde: #bfb8a6; --tenue: #55514b; --renglon: #acb4b5; --mesa: #bfb8a6; --claude: #706d62;
+  --fuerza: 50%;
+}
+[data-modo="oscuro"] {
+  --papel: #1e1d1a; --tinta: #e8dfcb; --acento: #e67c64; --apoyo: #86aee0;
+  --superficie: #282723; --hundido: #34322d; --borde: #413e39; --tenue: #9e998d; --renglon: #3b4248; --mesa: #0e0e0c; --claude: #858075;
+  --fuerza: 34%;
+}
+body { font-family: "IBM Plex Mono", monospace; font-size: 13px; }
+.escena { min-height: 100vh; background: var(--mesa); color: var(--tinta); display: grid; grid-template-columns: 330px 1fr; gap: 28px; padding: 28px; align-items: start; }
+.explica h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: .04em; text-transform: uppercase; }
+.explica p { font-family: "Newsreader", serif; font-size: 16px; line-height: 1.45; margin: 0 0 12px; }
+.explica dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 12px; margin: 14px 0; }
+.explica dt { color: var(--tenue); } .explica dd { margin: 0; }
+.explica .botones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+button {
+  font: inherit; font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--tinta); background: var(--papel); border: 1.5px solid var(--tinta); border-radius: 0;
+  min-height: 34px; padding: 0 10px; box-shadow: 2px 2px 0 var(--tinta); cursor: pointer;
+}
+button:active { transform: translate(2px, 2px); box-shadow: none; }
+button.principal { background: var(--acento); color: var(--papel); }
+
+/* ---------- La tablet ---------- */
+.tablet {
+  width: 620px; height: 880px; margin: 0 auto; border-radius: 20px; overflow: hidden; position: relative;
+  background: var(--papel); box-shadow: 0 30px 60px -36px rgb(0 0 0 / .6), 0 0 0 1px var(--borde);
+  display: flex; flex-direction: column; touch-action: none;
+}
+.barra { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 2px solid var(--tinta); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.barra i { font-family: "Newsreader", serif; font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--tenue); flex: 1; }
+.barra .sello-hojeando { display: none; color: var(--acento); border: 1.5px solid var(--acento); padding: 1px 7px; transform: rotate(-3deg); font-weight: 600; }
+.pie { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 18px; border-top: 2px solid var(--tinta); font-size: 11px; color: var(--tenue); letter-spacing: .06em; }
+.pie span { flex: 1; text-align: center; }
+.pie button { font-size: 16px; min-width: 48px; letter-spacing: 0; }
+
+/* ---------- El libro ---------- */
+.ventana { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.libro {
+  --lh: 31px;
+  font-family: "Newsreader", serif; font-size: 19.5px; line-height: var(--lh); color: var(--tinta);
+  padding: 0 52px; transition: transform .45s cubic-bezier(.2, .8, .2, 1);
+}
+.libro h2 { font-weight: 500; font-size: 30px; line-height: calc(var(--lh) * 2); margin: var(--lh) 0; }
+.libro h2 small { display: block; font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); line-height: var(--lh); font-weight: 500; }
+.libro p { margin: 0; text-align: justify; hyphens: auto; }
+.libro p + p { text-indent: 1.5em; }
+mark { color: inherit; background: color-mix(in oklab, var(--m) var(--fuerza), transparent); padding: 0 1px; }
+.claude { text-decoration: underline dotted var(--claude); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+mark.con-nota { border-bottom: 2px solid var(--m); }
+
+/* Leyendo: una ventana del alto de una página; el libro se desplaza de página en página */
+[data-estado="leyendo"] .libro { transform: translateY(calc(var(--pagina) * var(--alto) * -1)); padding-top: 34px; }
+
+/* Transición: la página se encoge antes de volverse tira */
+[data-estado="alejando"] .libro { transform: translateY(calc(var(--pagina) * var(--alto) * -1)) scale(.62); transform-origin: 50% calc(var(--pagina) * var(--alto) + 200px); padding-top: 34px; }
+[data-estado="alejando"] .ventana { background: var(--mesa); }
+
+/* ---------- Hojeando: la tira continua ---------- */
+[data-estado="hojeando"] .barra .sello-hojeando { display: inline-block; }
+[data-estado="hojeando"] .ventana { overflow-y: auto; background: var(--mesa); scrollbar-width: none; scroll-behavior: auto; }
+[data-estado="hojeando"] .ventana::-webkit-scrollbar { display: none; }
+[data-estado="hojeando"] .libro {
+  zoom: .55; transform: none; transition: none;
+  width: var(--ancho-pagina); margin: 0 auto; padding: 34px 52px 200px; background: var(--papel);
+  box-shadow: 0 0 0 1px var(--borde), 0 30px 40px -30px rgb(0 0 0 / .5);
+  /* las hojas: una línea discontinua donde acaba cada página */
+  background-image: repeating-linear-gradient(transparent 0 calc(var(--alto) - 2px), var(--borde) calc(var(--alto) - 2px) var(--alto));
+  background-position: 0 34px;
+  cursor: pointer;
+}
+[data-estado="hojeando"] .libro p:hover { background: color-mix(in oklab, var(--apoyo) 10%, transparent); }
+[data-estado="hojeando"] .libro p.elegido { outline: 3px solid var(--acento); outline-offset: 6px; background: color-mix(in oklab, var(--acento) 8%, transparent); }
+/* Los capítulos, como pestañas de cartón que se quedan arriba mientras recorres ese capítulo */
+[data-estado="hojeando"] .libro h2 {
+  /* Mismo tamaño que al leer (para que las páginas no se descuadren); solo cambia el aspecto:
+     una pestaña de cartón con la línea roja, que se queda arriba mientras dura el capítulo. */
+  position: sticky; top: 0; z-index: 2; background: var(--hundido);
+  box-shadow: inset 0 -4px 0 var(--acento), -52px 0 0 var(--hundido), 52px 0 0 var(--hundido);
+}
+/* Número de página en el margen, al pie de cada hoja */
+.folio { display: none; }
+[data-estado="hojeando"] .folio {
+  display: block; position: absolute; right: -58px; width: 50px; text-align: left;
+  font-family: "IBM Plex Mono", monospace; font-size: 20px; color: var(--tenue); line-height: 1; zoom: 1;
+}
+[data-estado="hojeando"] .libro { position: relative; }
+/* De dónde venías */
+.aqui { display: none; }
+[data-estado="hojeando"] .aqui {
+  display: block; position: absolute; left: -2px; right: -2px; height: 0; border-top: 4px solid var(--acento); z-index: 1;
+}
+[data-estado="hojeando"] .aqui span {
+  position: absolute; right: 30px; top: -22px; transform: rotate(-3deg); background: var(--papel);
+  color: var(--acento); border: 3px solid var(--acento); padding: 2px 14px; font-family: "IBM Plex Mono", monospace;
+  font-size: 22px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+}
+
+/* ---------- La regla lateral: recorrer todo el libro arrastrando ---------- */
+.regla {
+  display: none; position: absolute; top: 64px; bottom: 120px; right: 12px; width: 30px; z-index: 5; cursor: ns-resize; touch-action: none;
+}
+[data-estado="hojeando"] .regla { display: block; }
+.regla .linea { position: absolute; left: 50%; top: 0; bottom: 0; width: 1.5px; background: var(--tinta); }
+.regla .cap { position: absolute; left: 6px; right: 6px; height: 1.5px; background: var(--tinta); }
+.regla .cap b { position: absolute; right: 22px; top: -7px; font-size: 9.5px; font-weight: 500; color: var(--tenue); }
+.regla .nota { position: absolute; left: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 3px; background: var(--m); }
+.regla .nota.de-claude { background: var(--papel); border: 1.5px solid var(--claude); }
+.regla .yo { position: absolute; left: -2px; right: -2px; height: 3px; background: var(--acento); }
+.regla .vista { position: absolute; left: 3px; right: 3px; border: 1.5px solid var(--tinta); background: color-mix(in oklab, var(--tinta) 12%, transparent); }
+
+/* ---------- La tira de decisión al tocar un párrafo ---------- */
+.decision {
+  display: none; position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; padding: 12px 18px; gap: 10px; align-items: center;
+  background: var(--superficie); border-top: 2px solid var(--tinta); box-shadow: 0 -18px 30px -24px rgb(0 0 0 / .55);
+}
+[data-estado="hojeando"] .decision { display: flex; }
+.decision .txt { flex: 1; font-size: 11.5px; color: var(--tenue); line-height: 1.5; }
+.decision .txt b { color: var(--tinta); font-weight: 600; }
+.pista-gesto { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 7; pointer-events: none;
+  background: var(--tinta); color: var(--papel); padding: 10px 16px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; opacity: 0; transition: opacity .3s; }
+.pista-gesto.ver { opacity: .92; }
+</style>
+</head>
+<body>
+<div class="escena" id="escena" data-modo="claro">
+  <div class="explica">
+    <p style="font-family:'IBM Plex Mono';font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--tenue);margin:0 0 6px">Exploración</p>
+    <h1>Hojear</h1>
+    <p>Alejar con los dedos para recorrer el libro de corrido, como pasar las hojas con el pulgar. Hojear no cuenta como leer: tu posición no cambia hasta que eliges «Leer desde aquí».</p>
+    <dl>
+      <dt>Alejar</dt><dd>Pellizco hacia dentro sobre la página · en el PC, Ctrl + rueda hacia abajo · o el botón de abajo</dd>
+      <dt>Recorrer</dt><dd>Desliza la tira con impulso, o arrastra la regla de la derecha para cruzar el libro entero</dd>
+      <dt>Elegir</dt><dd>Toca un párrafo: «Leer desde aquí»</dd>
+      <dt>Volver</dt><dd>Separa los dedos (acercar), Ctrl + rueda hacia arriba o «Volver a la pág.»: regresas a donde estabas</dd>
+    </dl>
+    <div class="botones">
+      <button id="btn-alejar">Alejar (hojear)</button>
+      <button data-modo="claro">Claro</button><button data-modo="oscuro">Oscuro</button>
+    </div>
+    <p style="font-size:13px;color:var(--tenue);margin-top:16px">Texto: comienzo del Quijote, repetido en varios capítulos solo para el prototipo.</p>
+  </div>
+
+  <div class="tablet" id="tablet" data-estado="leyendo">
+    <div class="barra"><span>‹ Biblioteca</span><i>Don Quijote de la Mancha</i><span class="sello-hojeando">Hojeando</span><span>Aa · Notas</span></div>
+    <div class="ventana" id="ventana">
+      <article class="libro" id="libro"></article>
+    </div>
+    <div class="regla" id="regla" aria-label="Recorrer el libro entero"></div>
+    <div class="pista-gesto" id="pista"></div>
+    <div class="decision" id="decision">
+      <span class="txt" id="decision-txt">Toca un párrafo para leer desde ahí</span>
+      <button id="btn-volver">Volver</button>
+      <button class="principal" id="btn-leer-aqui" disabled>Leer desde aquí</button>
+    </div>
+    <div class="pie"><button id="ant">‹</button><span id="folio">pág. 1</span><button id="sig">›</button></div>
+  </div>
+</div>
+<script>
+// ---------- El libro de prueba ----------
+const P = [
+  "En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor. Una olla de algo más vaca que carnero, salpicón las más noches, duelos y quebrantos los sábados, lentejas los viernes, algún palomino de añadidura los domingos, consumían las tres partes de su hacienda.",
+  "El resto della concluían sayo de velarte, calzas de velludo para las fiestas, con sus pantuflos de lo mismo, y los días de entresemana se honraba con su vellorí de lo más fino.",
+  "Tenía en su casa una ama que pasaba de los cuarenta, y una sobrina que no llegaba a los veinte, y un mozo de campo y plaza, que así ensillaba el rocín como tomaba la podadera. Frisaba la edad de nuestro hidalgo con los cincuenta años; era de complexión recia, seco de carnes, enjuto de rostro, gran madrugador y amigo de la caza.",
+  "Quieren decir que tenía el sobrenombre de Quijada, o Quesada, que en esto hay alguna diferencia en los autores que deste caso escriben, aunque por conjeturas verosímiles se deja entender que se llamaba Quijana. Pero esto importa poco a nuestro cuento: basta que en la narración dél no se salga un punto de la verdad.",
+  "Es, pues, de saber que este sobredicho hidalgo, los ratos que estaba ocioso, que eran los más del año, se daba a leer <span class=\"claude\">libros de caballerías</span> con tanta afición y gusto, que olvidó casi de todo punto el ejercicio de la caza, y aun la administración de su hacienda.",
+  "En resolución, él se enfrascó tanto en su letura, que se le pasaban las noches leyendo de claro en claro, y los días de turbio en turbio; y así, <mark style=\"--m:#f2c94c\" class=\"con-nota\">del poco dormir y del mucho leer</mark>, se le secó el celebro, de manera que vino a perder el juicio.",
+];
+const COLORES = ["#f2c94c", "#8fcf7a", "#7fb8e6", "#f19a8e", "#bb9be6"];
+const ROMANOS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+let s = 3; const azar = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+
+// Doce capítulos, con algunos subrayados repartidos (el texto se repite: es solo un prototipo).
+const NOTAS = []; // para la regla: [capítulo, párrafo, color | "claude"]
+let html = "";
+ROMANOS.forEach((r, c) => {
+  html += `<section class="capitulo" data-cap="${c}"><h2 data-cap="${c}"><small>Capítulo ${r}</small>${c === 0 ? "Que trata de la condición y ejercicio del famoso hidalgo" : "De lo que sucedió a nuestro hidalgo"}</h2>`;
+  for (let k = 0; k < 9; k++) {
+    let t = P[(c * 2 + k) % P.length];
+    if (azar() < 0.28) {
+      const col = COLORES[Math.floor(azar() * COLORES.length)];
+      t = t.replace(/^(\S+ \S+ \S+ \S+ \S+ \S+)/, `<mark style="--m:${col}">$1</mark>`);
+      NOTAS.push([c, k, col]);
+    }
+    if (t.includes('class="claude"')) NOTAS.push([c, k, "claude"]);
+    html += `<p data-cap="${c}">${t}</p>`;
+  }
+  html += "</section>";
+});
+const libro = document.getElementById("libro");
+libro.innerHTML = html + '<div class="aqui" id="aqui"><span>Estabas aquí</span></div>';
+
+// ---------- Estado ----------
+const tablet = document.getElementById("tablet");
+const ventana = document.getElementById("ventana");
+let pagina = 4; // la página donde estás leyendo
+let elegido = null;
+const alto = () => ventana.clientHeight - 6; // alto de una página (deja aire abajo)
+function paginas() { return Math.ceil((libro.scrollHeight - 34) / alto()); }
+
+function pintarLectura() {
+  tablet.style.setProperty("--pagina", pagina);
+  tablet.style.setProperty("--alto", alto() + "px");
+  tablet.style.setProperty("--ancho-pagina", ventana.clientWidth + "px");
+  document.getElementById("folio").textContent = `pág. ${pagina + 1} de ${paginas()} · ${Math.round(((pagina + 1) / paginas()) * 100)} %`;
+}
+
+// ---------- Pasar al modo hojear ----------
+const ZOOM = 0.55;
+function hojear() {
+  if (tablet.dataset.estado !== "leyendo") return;
+  tablet.dataset.estado = "alejando";
+  pista("Hojeando");
+  setTimeout(() => {
+    tablet.dataset.estado = "hojeando";
+    // la línea de «Estabas aquí» y los folios
+    document.getElementById("aqui").style.top = (34 + pagina * alto()) + "px";
+    libro.querySelectorAll(".folio").forEach((f) => f.remove());
+    for (let n = 1; n <= paginas(); n++) {
+      const f = document.createElement("span");
+      f.className = "folio"; f.textContent = n; f.style.top = (34 + n * alto() - 28) + "px";
+      libro.append(f);
+    }
+    // que la tira quede mostrando la página donde estabas
+    ventana.scrollTop = (34 + pagina * alto()) * ZOOM - 120;
+    pintarRegla();
+    elegir(null);
+  }, 430);
+}
+function volver(aPagina = pagina) {
+  if (tablet.dataset.estado !== "hojeando") return;
+  pagina = aPagina;
+  ventana.scrollTop = 0;
+  // Al volver, el salto es directo: sin la animación de pasar página (recorrería medio libro).
+  libro.style.transition = "none";
+  tablet.dataset.estado = "leyendo";
+  elegido?.classList.remove("elegido");
+  pintarLectura();
+  void libro.offsetHeight; // obliga al navegador a aplicar el salto antes de devolver la animación
+  libro.style.transition = "";
+  pista(aPagina === pagina ? `Pág. ${pagina + 1}` : "");
+}
+
+// ---------- Elegir un párrafo ----------
+function elegir(p) {
+  elegido?.classList.remove("elegido");
+  elegido = p;
+  const boton = document.getElementById("btn-leer-aqui");
+  const txt = document.getElementById("decision-txt");
+  document.getElementById("btn-volver").textContent = `Volver a la pág. ${pagina + 1}`;
+  if (!p) { boton.disabled = true; txt.innerHTML = "Toca un párrafo para leer desde ahí"; return; }
+  p.classList.add("elegido");
+  const pag = Math.floor((p.offsetTop - 34) / alto());
+  const cap = ROMANOS[+p.dataset.cap];
+  boton.disabled = false;
+  txt.innerHTML = `<b>Capítulo ${cap} · pág. ${pag + 1}</b><br>hojear no mueve tu posición hasta que elijas leer`;
+  boton.onclick = () => volver(pag);
+}
+libro.addEventListener("click", (e) => {
+  if (tablet.dataset.estado !== "hojeando") return;
+  const p = e.target.closest("p"); if (p) elegir(p);
+});
+
+// ---------- La regla lateral ----------
+const regla = document.getElementById("regla");
+function pintarRegla() {
+  const total = libro.scrollHeight;
+  const caps = [...libro.querySelectorAll("section.capitulo")].map((h, i) =>
+    `<span class="cap" style="top:${(h.offsetTop / total) * 100}%"><b>${ROMANOS[i]}</b></span>`).join("");
+  const parr = [...libro.querySelectorAll("p")];
+  const notas = NOTAS.map(([c, k, col]) => {
+    const p = parr[c * 9 + k];
+    return `<i class="nota ${col === "claude" ? "de-claude" : ""}" style="top:${(p.offsetTop / total) * 100}%;--m:${col}"></i>`;
+  }).join("");
+  const yo = ((34 + pagina * alto()) / total) * 100;
+  regla.innerHTML = `<span class="linea"></span>${caps}${notas}<span class="yo" style="top:${yo}%"></span><span class="vista" id="vista"></span>`;
+  pintarVista();
+}
+function pintarVista() {
+  const v = document.getElementById("vista"); if (!v) return;
+  const total = libro.scrollHeight * ZOOM;
+  v.style.top = (ventana.scrollTop / total) * 100 + "%";
+  v.style.height = Math.max(2, (ventana.clientHeight / total) * 100) + "%";
+}
+ventana.addEventListener("scroll", pintarVista);
+let arrastrando = false;
+const irA = (y) => {
+  const caja = regla.getBoundingClientRect();
+  const f = Math.min(1, Math.max(0, (y - caja.top) / caja.height));
+  ventana.scrollTop = f * libro.scrollHeight * ZOOM - ventana.clientHeight / 2;
+};
+regla.addEventListener("pointerdown", (e) => { arrastrando = true; regla.setPointerCapture(e.pointerId); irA(e.clientY); });
+regla.addEventListener("pointermove", (e) => arrastrando && irA(e.clientY));
+regla.addEventListener("pointerup", () => (arrastrando = false));
+
+// ---------- Gestos ----------
+// Pellizco con dos dedos (tablet): alejar → hojear; acercar → volver.
+let distancia0 = null;
+const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+tablet.addEventListener("touchstart", (e) => { if (e.touches.length === 2) distancia0 = dist(e.touches); }, { passive: true });
+tablet.addEventListener("touchmove", (e) => {
+  if (distancia0 === null || e.touches.length !== 2) return;
+  const r = dist(e.touches) / distancia0;
+  if (r < 0.75) { distancia0 = null; hojear(); }
+  else if (r > 1.3) { distancia0 = null; volver(); }
+}, { passive: true });
+tablet.addEventListener("touchend", () => (distancia0 = null));
+// PC: Ctrl + rueda, como el zoom del navegador.
+tablet.addEventListener("wheel", (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  if (e.deltaY > 0) hojear(); else volver();
+}, { passive: false });
+
+// ---------- Botones y pista ----------
+document.getElementById("btn-alejar").onclick = hojear;
+document.getElementById("btn-volver").onclick = () => volver();
+document.getElementById("ant").onclick = () => { if (tablet.dataset.estado === "leyendo" && pagina > 0) { pagina--; pintarLectura(); } };
+document.getElementById("sig").onclick = () => { if (tablet.dataset.estado === "leyendo" && pagina < paginas() - 1) { pagina++; pintarLectura(); } };
+document.querySelectorAll("[data-modo]").forEach((b) => (b.onclick = () => (document.getElementById("escena").dataset.modo = b.dataset.modo)));
+let tPista;
+function pista(texto) {
+  const el = document.getElementById("pista");
+  if (!texto) return;
+  el.textContent = texto; el.classList.add("ver");
+  clearTimeout(tPista); tPista = setTimeout(() => el.classList.remove("ver"), 900);
+}
+document.fonts.ready.then(pintarLectura);
+pintarLectura();
+</script>
+</body>
+</html>
