@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Exploración · El cajón y la espina de pescado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="comun.css" />
+<link rel="stylesheet" href="ficha.css" />
+<style>
+/* ===================== El cajón (biblioteca de notas) ===================== */
+.pestanas { display: flex; gap: 2px; }
+.pestanas span { padding: 4px 10px; color: var(--tenue); }
+.pestanas span.activa { background: var(--tinta); color: var(--papel); }
+
+.hallazgo-zona { padding: 26px 22px 8px; position: relative; }
+.hallazgo-zona .aviso { text-transform: uppercase; letter-spacing: .14em; font-size: 11px; color: var(--tenue); margin: 0 0 12px; display: flex; justify-content: space-between; }
+/* La ficha que "se sale" del cajón */
+.hallazgo {
+  position: relative; padding: 14px 18px 18px; transform: rotate(-1.2deg);
+  background-color: var(--superficie);
+  background-image: linear-gradient(var(--acento), var(--acento)),
+    repeating-linear-gradient(transparent 0 25px, color-mix(in oklab, var(--apoyo) 26%, transparent) 25px 26px);
+  background-size: 100% 1.5px, 100% 100%; background-position: 0 40px, 0 15px; background-repeat: no-repeat, repeat;
+  border: 1px solid var(--borde);
+  box-shadow: 0 18px 30px -18px rgb(0 0 0 / .45), 0 2px 0 var(--borde);
+  animation: salir .6s cubic-bezier(.2, .9, .3, 1.15);
+}
+@keyframes salir { from { transform: translateY(70px) rotate(0deg); opacity: 0; } }
+.hallazgo .encabezado { display: flex; justify-content: space-between; text-transform: uppercase; font-size: 11.5px; letter-spacing: .06em; line-height: 26px; }
+.hallazgo .encabezado .sig { color: var(--apoyo); }
+.hallazgo blockquote {
+  margin: 16px 0 0; padding-left: 12px; border-left: 4px solid var(--marca);
+  font-family: "Newsreader", serif; font-style: italic; font-size: 21px; line-height: 26px;
+}
+.hallazgo .texto { margin: 12px 0 0; font-family: "Newsreader", serif; font-size: 17px; line-height: 26px; }
+.hallazgo.de-claude-h { border: 1.5px dashed var(--claude); }
+.hallazgo.de-claude-h blockquote { border-left: 2px dashed var(--claude); }
+.hallazgo .cuando { margin: 12px 0 0; font-size: 11.5px; line-height: 18px; color: var(--tenue); }
+.hallazgo .sello { position: absolute; right: 14px; bottom: 54px; display: block; order: 0; margin: 0; }
+.hallazgo .acciones { display: flex; gap: 10px; margin-top: 14px; }
+
+.filtros { display: flex; gap: 6px; flex-wrap: wrap; padding: 18px 22px 10px; }
+.filtros span { border: 1px solid var(--borde); padding: 3px 9px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--tenue); }
+.filtros span.activa { border-color: var(--tinta); color: var(--tinta); background: var(--superficie); }
+.fichero { list-style: none; margin: 0; padding: 0 22px 24px; }
+.fichero li {
+  display: grid; grid-template-columns: 4px 1fr auto; gap: 0 12px; padding: 9px 12px 9px 0;
+  border: 1px solid var(--borde); margin-top: -1px; background: var(--superficie);
+}
+.fichero li::before { content: ""; grid-row: 1 / 3; background: var(--marca); }
+.fichero li.de-claude { border-style: dashed; border-color: var(--claude); }
+.fichero li.de-claude::before { background: none; border-left: 2px dashed var(--claude); }
+.fichero .q { font-family: "Newsreader", serif; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fichero .l { font-size: 11px; color: var(--tenue); text-transform: uppercase; letter-spacing: .04em; }
+.fichero .f { grid-row: 1 / 3; grid-column: 3; align-self: center; font-size: 11px; color: var(--tenue); }
+
+/* ===================== Barra cerrada: el "código de barras" de la lectura ===================== */
+.pie { padding: 10px 16px 16px; }
+.franja {
+  flex: 1; position: relative; height: 44px; cursor: pointer; border: 0; background: none; padding: 0;
+}
+.franja .base { position: absolute; left: 0; right: 0; bottom: 12px; height: 1px; background: var(--tenue); }
+.franja .leido { position: absolute; left: 0; bottom: 11px; height: 3px; width: 34%; background: var(--acento); }
+.franja i { position: absolute; bottom: 14px; width: 2px; }
+.franja i.s { height: 9px; background: var(--marca); }
+.franja i.n { height: 20px; background: var(--marca); }
+.franja i.n::after { content: ""; position: absolute; top: -3px; left: -2px; width: 6px; height: 6px; background: var(--marca); }
+.franja i.c { height: 20px; border-left: 2px dotted var(--claude); width: 0; }
+.franja i.c::after { content: ""; position: absolute; top: -4px; left: -4px; width: 5px; height: 5px; border: 1.5px solid var(--claude); background: var(--papel); }
+.franja .rotulo-f { position: absolute; left: 0; right: 0; bottom: -4px; display: flex; justify-content: space-between; font-size: 10.5px; color: var(--tenue); letter-spacing: .06em; }
+.franja .rotulo-f b { color: var(--tinta); font-weight: 500; }
+.franja:hover .rotulo-f b::after { content: " · tocar para abrir"; color: var(--tenue); font-weight: 400; }
+
+/* ===================== La hoja con la espina de pescado ===================== */
+.hoja {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 610px; z-index: 5;
+  background: var(--papel); border-top: 2px solid var(--tinta);
+  box-shadow: 0 -24px 40px -20px rgb(0 0 0 / .45);
+  display: flex; flex-direction: column;
+  transform: translateY(105%); transition: transform .45s cubic-bezier(.2, .8, .2, 1);
+}
+.hoja.abierta { transform: none; }
+.hoja .asa { width: 44px; height: 4px; background: var(--borde); margin: 8px auto 0; border-radius: 4px; }
+.hoja header { display: flex; align-items: baseline; gap: 10px; padding: 8px 18px 6px; text-transform: uppercase; font-size: 11.5px; letter-spacing: .06em; }
+.hoja header b { font-weight: 600; }
+.hoja header .cuentas { color: var(--tenue); }
+.hoja header .boton { margin-left: auto; box-shadow: none; padding: 3px 8px; }
+.leyenda { display: flex; gap: 14px; padding: 0 18px 6px; font-size: 10.5px; color: var(--tenue); text-transform: uppercase; letter-spacing: .04em; }
+.leyenda span { display: flex; align-items: center; gap: 5px; }
+.leyenda i { display: inline-block; width: 12px; height: 3px; background: #e0a93a; }
+.leyenda i.n { height: 8px; width: 8px; }
+.leyenda i.c { background: none; width: 9px; height: 9px; border: 1.5px dashed var(--claude); }
+
+.rio { flex: 1; overflow-x: auto; overflow-y: hidden; position: relative; scrollbar-width: thin; cursor: grab; }
+.lienzo { position: relative; height: 100%; }
+.lienzo svg { position: absolute; inset: 0; overflow: visible; }
+.espinita {
+  position: absolute; width: 124px; padding: 5px 7px 6px; font-family: "Newsreader", serif; font-size: 13px; line-height: 1.2;
+  background: var(--superficie); border: 1px solid var(--borde); border-top: 4px solid var(--marca); cursor: pointer;
+  box-shadow: 0 4px 8px -6px rgb(0 0 0 / .5); transition: transform .15s;
+}
+.espinita:hover { transform: translateY(-2px); }
+.espinita small { display: block; font-family: "IBM Plex Mono", monospace; font-size: 9.5px; color: var(--tenue); margin-bottom: 2px; text-transform: uppercase; }
+.espinita.de-claude { border: 1.5px dashed var(--claude); border-top-width: 1.5px; }
+.espinita.de-claude small { display: flex; gap: 4px; align-items: center; }
+.espinita.activa { outline: 2px solid var(--tinta); outline-offset: 1px; }
+.aqui {
+  position: absolute; transform: translateX(-50%) rotate(-4deg); color: var(--acento); border: 2px solid var(--acento);
+  font-size: 10.5px; font-weight: 600; letter-spacing: .14em; padding: 1px 7px; text-transform: uppercase; background: var(--papel);
+}
+.capitulo-n { position: absolute; font-size: 10px; color: var(--tenue); transform: translateX(-50%); }
+
+.detalle {
+  margin: 0 14px 14px; padding: 10px 14px 12px; background: var(--superficie); border: 1px solid var(--borde);
+  border-left: 4px solid var(--marca, var(--tinta)); min-height: 96px;
+}
+.detalle.de-claude { border: 1.5px dashed var(--claude); }
+.detalle .l { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--tenue); display: flex; justify-content: space-between; }
+.detalle blockquote { margin: 6px 0 4px; font-family: "Newsreader", serif; font-style: italic; font-size: 15px; line-height: 1.35; }
+.detalle p { margin: 0 0 8px; font-family: "Newsreader", serif; font-size: 15px; line-height: 1.35; }
+.detalle .vacio { color: var(--tenue); font-size: 12px; margin-top: 26px; text-align: center; }
+</style>
+</head>
+<body>
+<script src="comun.js"></script>
+<script>
+// ---------- Datos de ejemplo ----------
+const AMARILLO = "#f2c94c", VERDE = "#8fc79a", CORAL = "#ef8a74", AZUL = "#7fb2e5";
+
+const HALLAZGOS = [
+  { libro: "La vorágine", autor: "José Eustasio Rivera", sig: "e91c·0a7f", pag: "pág. 1", color: CORAL,
+    cita: "Antes que me hubiera apasionado por mujer alguna, jugué mi corazón al azar y me lo ganó la Violencia.",
+    nota: "La mejor primera línea que he leído en español. Volver a ella cuando termine.",
+    cuando: "La escribiste un domingo de marzo de 2025, de noche, en la tablet." },
+  { libro: "Ensayos", autor: "Michel de Montaigne", sig: "1a8b·d06e", pag: "Al lector", color: VERDE,
+    cita: "Yo mismo soy la materia de mi libro.",
+    nota: "Esto es lo que quiero que sea MI lector con mis notas.",
+    cuando: "La escribiste un martes de agosto de 2025, en el PC." },
+  { libro: "Meditaciones", autor: "Marco Aurelio", sig: "c4e7·1f92", pag: "libro IV", color: AMARILLO,
+    cita: "No actúes como si fueras a vivir diez mil años.",
+    nota: "Leído en la sala de espera del médico. Oportuno.",
+    cuando: "La escribiste un jueves de enero de 2025, a mediodía, en la tablet." },
+  { libro: "La vorágine", autor: "José Eustasio Rivera", sig: "e91c·0a7f", pag: "pág. 1", claude: true,
+    cita: "jugué mi corazón al azar y me lo ganó la Violencia",
+    nota: "Rivera publicó la novela en 1924. La «Violencia» con mayúscula anuncia el tono: la selva y la explotación del caucho van a ser personajes tanto como Cova.",
+    cuando: "Claude la escribió en marzo de 2025, cuando le preguntaste por esta frase." },
+];
+
+const FICHERO = [
+  { q: "Esos cabellos quitados a una cabeza infantil", l: "María · cap. I", f: "hace 2 días", c: AMARILLO },
+  { q: "colegio del doctor Lorenzo María Lleras", l: "María · cap. I · Claude", f: "hace 2 días", claude: true },
+  { q: "En un lugar de la Mancha, de cuyo nombre no quiero acordarme", l: "Don Quijote · cap. I", f: "nov. 2026", c: VERDE },
+  { q: "Llamadme Ismael.", l: "Moby Dick · cap. 1", f: "oct. 2026", c: AZUL },
+  { q: "jugué mi corazón al azar y me lo ganó la Violencia", l: "La vorágine · Claude", f: "mar. 2025", claude: true },
+  { q: "No actúes como si fueras a vivir diez mil años.", l: "Meditaciones · libro IV", f: "ene. 2025", c: AMARILLO },
+];
+
+// Generador pseudoaleatorio con semilla, para que el mapa salga siempre igual.
+let semilla = 7;
+const azar = () => ((semilla = (semilla * 16807) % 2147483647) / 2147483647);
+
+const NOTAS_MARIA = [
+  ["La hermana le guarda algo de él.", AMARILLO], ["¿Por qué lloran tanto en esta novela?", CORAL],
+  ["Efraín lo idealiza todo.", VERDE], ["Me recuerda la finca del abuelo.", AZUL],
+  ["Ojo con esta descripción del río.", VERDE], ["Aquí cambia el tono.", CORAL],
+  ["La enfermedad de María: presagio.", AMARILLO], ["Bonita palabra: «velada».", AZUL],
+  ["Volver a esto al terminar.", CORAL], ["Primera vez que habla el padre.", VERDE],
+];
+const NOTAS_CLAUDE = ["Lorenzo María Lleras · contexto", "«Cauca»: región y río", "Romanticismo hispanoamericano"];
+
+// Elementos del mapa: subrayados sueltos (s), subrayados con nota (n) y notas de Claude (c). Solo en lo leído (0–34 %).
+const ELEMENTOS = [];
+for (let i = 0; i < 64; i++) ELEMENTOS.push({ t: "s", x: 0.006 + azar() * 0.33, c: [AMARILLO, VERDE, CORAL, AZUL][Math.floor(azar() * 4)] });
+NOTAS_MARIA.forEach(([txt, c], i) => ELEMENTOS.push({ t: "n", x: 0.01 + (i / NOTAS_MARIA.length) * 0.32 + azar() * 0.012, c, txt }));
+NOTAS_CLAUDE.forEach((txt, i) => ELEMENTOS.push({ t: "c", x: [0.002, 0.13, 0.27][i], txt }));
+ELEMENTOS.sort((a, b) => a.x - b.x);
+
+// ---------- Pantalla 1: el cajón ----------
+function cajon() {
+  return `<section class="pantalla">
+    <header class="barra">
+      <span class="marca"><span class="mi">MI</span> lector</span>
+      <span class="relleno"></span>
+      <nav class="pestanas"><span>Biblioteca</span><span class="activa">Cajón</span></nav>
+    </header>
+    <div class="desplazable">
+      <div class="hallazgo-zona">
+        <p class="aviso"><span>Una nota te encontró</span><span id="contador"></span></p>
+        <div id="hallazgo"></div>
+      </div>
+      <p class="rotulo"><span>Fichero de notas</span> <span class="cuenta">213 notas · 1.048 subrayados</span></p>
+      <div class="filtros"><span class="activa">Todas</span><span>María</span><span>Don Quijote</span><span>La vorágine</span><span>Moby Dick</span><span>Solo Claude</span></div>
+      <ul class="fichero">${FICHERO.map((n) => `<li class="${n.claude ? "de-claude" : ""}" style="--marca:${n.c ?? "transparent"}">
+        <span class="q">${n.q}</span><span class="l">${n.claude ? ASTERISCO + " " : ""}${n.l}</span><span class="f">${n.f}</span></li>`).join("")}</ul>
+    </div>
+  </section>`;
+}
+
+let ultimo = -1;
+function sacarFicha() {
+  // Azar con criterio: nunca la misma dos veces seguidas.
+  let i;
+  do { i = Math.floor(Math.random() * HALLAZGOS.length); } while (i === ultimo);
+  ultimo = i;
+  const h = HALLAZGOS[i];
+  document.getElementById("hallazgo").innerHTML = `<article class="hallazgo ${h.claude ? "de-claude-h" : ""}" style="--marca:${h.color ?? "transparent"}">
+    <div class="encabezado"><span>${h.claude ? ASTERISCO + " Claude · " : ""}${h.autor}</span><span class="sig">${h.sig}</span></div>
+    <div class="encabezado"><span>${h.libro}</span><span>${h.pag}</span></div>
+    <blockquote>${h.cita}</blockquote>
+    <p class="texto">${h.nota}</p>
+    <p class="cuando">${h.cuando}</p>
+    <div class="acciones"><button class="boton" onclick="sacarFicha()">Otra</button><button class="boton primario" style="margin:0">Ir al pasaje</button></div>
+  </article>`;
+}
+
+// ---------- Pantalla 2: lector con la franja y la hoja ----------
+function franja() {
+  const marcas = ELEMENTOS.map((e) =>
+    e.t === "c" ? `<i class="c" style="left:${e.x * 100}%"></i>` : `<i class="${e.t}" style="left:${e.x * 100}%; --marca:${e.c}"></i>`).join("");
+  return `<button class="franja" aria-label="Abrir el mapa de notas" onclick="abrirHoja(true)">
+    <span class="base"></span><span class="leido"></span>${marcas}
+    <span class="rotulo-f"><b>64 subrayados · 13 notas</b><span>pág. 72 de 214 · 34 %</span></span>
+  </button>`;
+}
+
+const ANCHO = 3800, ESPINA = 205; // ancho del libro entero en px y altura de la espina
+function hoja() {
+  const leido = 0.34 * ANCHO;
+  let svg = "", html = "";
+  // vértebras: los 65 capítulos de María
+  for (let k = 0; k <= 65; k++) {
+    const x = (k / 65) * ANCHO, futuro = x > leido;
+    svg += `<line x1="${x}" y1="${ESPINA - 7}" x2="${x}" y2="${ESPINA + 7}" stroke="var(--tenue)" stroke-width="1.5" opacity="${futuro ? .35 : 1}"/>`;
+    if (k < 65) html += `<span class="capitulo-n" style="left:${x + ANCHO / 130}px; top:${ESPINA + 9}px; opacity:${futuro ? .4 : 1}">${romano(k + 1)}</span>`;
+  }
+  // espina central: sólida en lo leído, punteada en lo que falta
+  svg = `<line x1="0" y1="${ESPINA}" x2="${leido}" y2="${ESPINA}" stroke="var(--tinta)" stroke-width="3"/>
+         <line x1="${leido}" y1="${ESPINA}" x2="${ANCHO}" y2="${ESPINA}" stroke="var(--tenue)" stroke-width="1.5" stroke-dasharray="2 6"/>` + svg;
+
+  // carriles para que las fichitas no se monten: 3 arriba y 3 abajo
+  const carriles = { arriba: [-1e9, -1e9, -1e9], abajo: [-1e9, -1e9, -1e9] };
+  let lado = 0;
+  ELEMENTOS.forEach((e, idx) => {
+    const x = e.x * ANCHO;
+    if (e.t === "s") {
+      // subrayado suelto: una espinita corta con su color
+      const arriba = azar() < 0.5, largo = 12 + azar() * 20, sgn = arriba ? -1 : 1;
+      svg += `<line x1="${x}" y1="${ESPINA}" x2="${x - largo * 0.45}" y2="${ESPINA + sgn * largo}" stroke="${e.c}" stroke-width="3" stroke-linecap="round"/>`;
+      return;
+    }
+    const sitio = lado++ % 2 === 0 ? "arriba" : "abajo";
+    const lista = carriles[sitio];
+    let n = lista.findIndex((fin) => fin < x - 20);
+    if (n < 0) n = lista.indexOf(Math.min(...lista));
+    lista[n] = x + 124;
+    const largo = 38 + n * 50, sgn = sitio === "arriba" ? -1 : 1;
+    const xf = x - largo * 0.3, yf = ESPINA + sgn * largo;
+    const claude = e.t === "c";
+    svg += `<line x1="${x}" y1="${ESPINA}" x2="${xf}" y2="${yf}" stroke="${claude ? "var(--claude)" : e.c}" stroke-width="${claude ? 2 : 3}" ${claude ? 'stroke-dasharray="3 4"' : ""} stroke-linecap="round"/>`;
+    const top = sitio === "arriba" ? yf - 44 : yf;
+    html += `<div class="espinita ${claude ? "de-claude" : ""}" data-i="${idx}" style="left:${xf - 8}px; top:${top}px; --marca:${e.c ?? "transparent"}">
+      <small>${claude ? ASTERISCO + " Claude" : "cap. " + romano(Math.floor(e.x * 65) + 1)}</small>${e.txt}</div>`;
+  });
+  html += `<span class="aqui" style="left:${leido}px; top:${ESPINA - 30}px">Estás aquí</span>`;
+
+  return `<div class="hoja" id="hoja">
+    <div class="asa"></div>
+    <header><b>Mapa de notas · María</b><span class="cuentas">64 subrayados · 13 notas</span><button class="boton" onclick="abrirHoja(false)">Cerrar ✕</button></header>
+    <div class="leyenda"><span><i></i>Subrayado</span><span><i class="n"></i>Con nota</span><span><i class="c"></i>Claude</span><span>← desliza →</span></div>
+    <div class="rio" id="rio"><div class="lienzo" style="width:${ANCHO + 160}px">
+      <svg width="${ANCHO}" height="400">${svg}</svg>${html}
+    </div></div>
+    <div class="detalle" id="detalle"><p class="vacio">Toca una fichita para leer la nota completa.</p></div>
+  </div>`;
+}
+
+function romano(n) {
+  const t = [[50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+  let r = ""; for (const [v, s] of t) while (n >= v) { r += s; n -= v; } return r;
+}
+
+function abrirHoja(si) {
+  const h = document.getElementById("hoja");
+  h.classList.toggle("abierta", si);
+  if (si) { const rio = document.getElementById("rio"); rio.scrollLeft = 0.34 * ANCHO - rio.clientWidth + 90; }
+}
+
+function mostrarDetalle(el) {
+  document.querySelectorAll(".espinita.activa").forEach((x) => x.classList.remove("activa"));
+  el.classList.add("activa");
+  const e = ELEMENTOS[el.dataset.i], d = document.getElementById("detalle");
+  const claude = e.t === "c";
+  d.className = "detalle" + (claude ? " de-claude" : "");
+  d.style.setProperty("--marca", e.c ?? "transparent");
+  d.innerHTML = `<div class="l"><span>${claude ? ASTERISCO + " Claude · " : ""}cap. ${romano(Math.floor(e.x * 65) + 1)} · pág. ${Math.round(e.x * 214) + 1}</span><span>${claude ? "contexto" : "hace " + (2 + Math.floor(e.x * 40)) + " días · tablet"}</span></div>
+    <blockquote>«cortó de mi cabeza unos cabellos…»</blockquote>
+    <p>${e.txt}</p>
+    <button class="boton">Ir al pasaje</button>`;
+}
+
+// ---------- Montaje ----------
+document.body.innerHTML = `<div class="escena" data-modo="claro">
+  <div class="controles">
+    <div class="presentacion"><p class="sobre">Exploración · Fase 2</p><h1>El cajón</h1>
+      <p class="lema">Dos ideas sobre las notas, en la dirección Ficha. A la izquierda, la biblioteca de notas: al entrar, una nota tuya te encuentra al azar. A la derecha, el lector: la franja del pie es el «código de barras» de tu lectura; tócala y se abre la espina de pescado.</p></div>
+    <dl class="ficha-tecnica">
+      <dt>Azar</dt><dd>Nunca repite la anterior; prefiere notas viejas o que hace tiempo no ves</dd>
+      <dt>Contexto</dt><dd>Cuándo, dónde y en qué dispositivo la escribiste</dd>
+      <dt>Espina</dt><dd>Lo leído en tinta; lo que falta, punteado. Subrayados sueltos = espinitas cortas; notas = espinas con su ficha</dd>
+      <dt>Claude</dt><dd>Siempre punteado y sin color</dd>
+    </dl>
+    <div class="mandos"><div class="grupo"><button data-modo="claro" class="activo">Claro</button><button data-modo="oscuro">Oscuro</button></div><div class="muestras"></div></div>
+  </div>
+  <div class="dispositivos">${cajon()}<div id="lector"></div></div>
+</div>`;
+
+// El lector reutiliza la página del prototipo Ficha, con la franja nueva en el pie y la hoja encima.
+const lector = document.getElementById("lector");
+lector.outerHTML = lectura();
+const pantallaLector = document.querySelector(".lectura");
+pantallaLector.querySelector(".pie").innerHTML = `<button class="boton icono" aria-label="Página anterior">‹</button>${franja()}<button class="boton icono" aria-label="Página siguiente">›</button>`;
+pantallaLector.insertAdjacentHTML("beforeend", hoja());
+pantallaLector.addEventListener("click", (ev) => { const f = ev.target.closest(".espinita"); if (f) mostrarDetalle(f); });
+
+// Arrastrar la espina con el ratón, como se haría con el dedo en la tablet
+const rio = document.getElementById("rio");
+let arrastre = null;
+rio.addEventListener("pointerdown", (e) => { if (!e.target.closest(".espinita")) arrastre = { x: e.clientX, s: rio.scrollLeft }; });
+addEventListener("pointermove", (e) => { if (arrastre) rio.scrollLeft = arrastre.s - (e.clientX - arrastre.x); });
+addEventListener("pointerup", () => (arrastre = null));
+
+const MANILA = {
+  claro: { papel: "#ebe2cc", tinta: "#262422", acento: "#b3392a", apoyo: "#2f5f8f" },
+  oscuro: { papel: "#1e1d1a", tinta: "#e8dfcb", acento: "#e67c64", apoyo: "#86aee0" },
+};
+const escena = document.querySelector(".escena");
+function aplicar(modo) {
+  for (const [k, v] of Object.entries(MANILA[modo])) escena.style.setProperty(`--${k}`, v);
+  escena.dataset.modo = modo;
+  document.querySelectorAll("[data-modo]").forEach((b) => b.classList.toggle("activo", b.dataset.modo === modo));
+}
+document.querySelectorAll("[data-modo]").forEach((b) => (b.onclick = () => aplicar(b.dataset.modo)));
+aplicar("claro");
+sacarFicha();
+setTimeout(() => abrirHoja(true), 400);
+</script>
+</body>
+</html>
