@@ -40,6 +40,19 @@ La conversación con Claude ocurre en Claude (escritorio o móvil), no dentro de
 - **Notas de Claude** distinguibles a simple vista (§3.4).
 - Todo vive en la app; exportar se verá más adelante.
 
+### 2.2.1 Ideas para la Fase 2, en exploración (2026-12-14)
+
+Vienen del trabajo de diseño (dirección visual «Ficha», ver `docs/diseno.md`). Están en prototipo y no son rígidas, pero ya fijan requisitos de datos.
+
+- **El cajón:** una sección aparte, biblioteca de todas las notas. Al entrar, *una nota te encuentra*: se muestra una al azar con su contexto («pág. 112, la escribiste hace dos años en la tablet»). Debajo hay un fichero filtrable por libro. El azar tiene criterio: prefiere notas viejas o que hace tiempo no se ven, y no repite la última.
+- **Mapa de notas en espina de pescado** (sustituye a «mapa sobre la barra de progreso» de §2.4). Al tocar la barra del pie se abre una hoja con el libro como espina, los capítulos como vértebras y cada nota como una espina que termina en una fichita. **Incluye todos los subrayados, también los que no tienen nota**: el usuario subraya mucho sin anotar.
+
+Requisitos de datos que imponen:
+1. **`creadoEn` es inmutable.** No cambia al editar, ni al sincronizar, ni cuando el usuario «se queda» una nota de Claude (§3.4, punto 11). El usuario tiene más ideas que dependen del momento en que se hizo cada nota.
+2. **El ancla guarda también `fraccion`** (de 0 a 1, la posición dentro del libro), para dibujar el mapa sin abrir el libro. La sigue mandando el `cfi`; la fracción es un dato de apoyo.
+3. **`vistaEn` local por nota** (cuándo se mostró por última vez en el cajón). Vive solo en el dispositivo, en una tabla aparte, y no se sincroniza.
+4. Para decir «en la tablet», cada dispositivo publica su nombre en `dispositivos/{dispositivoId}.json` (§5).
+
 ### 2.3 Descartado por ahora
 
 | Idea | Motivo |
@@ -53,7 +66,7 @@ La conversación con Claude ocurre en Claude (escritorio o móvil), no dentro de
 
 - Estilos de marca (fondo, línea inferior, ondulado).
 - Búsqueda de texto dentro de las notas.
-- Mapa de notas sobre la barra de progreso.
+- ~~Mapa de notas sobre la barra de progreso.~~ Pasa a §2.2.1 como mapa en espina de pescado.
 - Historial de versiones de cada nota.
 
 ### 2.5 Modelo de datos de una nota (borrador)
@@ -67,6 +80,7 @@ Nota
   tipo             subrayado | nota_margen | nota_capitulo | nota_libro | consulta
   ancla            (vacía en nota_libro)
     cfi            posición exacta EPUB
+    fraccion       0 a 1, dónde cae en el libro (para dibujar el mapa, §2.2.1)
     cita           texto subrayado
     prefijo/sufijo unas palabras antes y después, para volver a encontrar el texto
                    si la posición falla (enfoque W3C Web Annotation)
@@ -80,7 +94,8 @@ Nota
   consulta         solo en tipo consulta:
     pregunta       texto libre (puede ir vacío)
     estado         pendiente | respondida
-  creadoEn / actualizadoEn
+  creadoEn         INMUTABLE: nunca cambia (ni al editar, sincronizar o «quedarse» una nota de Claude)
+  actualizadoEn
   version          contador que sube con cada edición
   borrado          sí / no (borrado lógico, para que el borrado se sincronice)
 
