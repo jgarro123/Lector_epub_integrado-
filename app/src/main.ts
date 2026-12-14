@@ -1,9 +1,11 @@
 // Punto de entrada de la app: conecta la interfaz (index.html) con el lector,
-// el almacén local y el sistema de actualizaciones.
+// el almacén local, el sistema de actualizaciones y el panel de Google Drive.
 import { getVersion } from "@tauri-apps/api/app";
 import { Lector, type Ubicacion } from "./lector";
 import { cargarPosicion, cargarUltimoLibro, guardarPosicion, guardarUltimoLibro } from "./almacen";
 import { abrirDescarga, buscarActualizacion } from "./actualizaciones";
+import { montarPanelDrive } from "./panel-drive";
+import { reenviarSiEsRetorno } from "./retorno-oauth";
 
 // Atajo para buscar elementos de la página por su id.
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -73,4 +75,8 @@ async function arrancar() {
   }
 }
 
-arrancar();
+// Si esta página es la ventana emergente que vuelve de Google (solo en navegador), no arranca la app.
+if (!reenviarSiEsRetorno()) {
+  montarPanelDrive();
+  arrancar();
+}

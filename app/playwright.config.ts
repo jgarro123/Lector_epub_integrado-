@@ -17,5 +17,12 @@ export default defineConfig({
     url: "http://localhost:1420",
     reuseExistingServer: true,
     timeout: 60_000,
+    // Credencial falsa para las pruebas (Google está simulado). Tiene prioridad sobre app/.env.local
+    // cuando Playwright arranca el servidor; si ya estaba arrancado, se usa la real (da igual: todo
+    // lo que habla con Google se intercepta).
+    env: {
+      VITE_GOOGLE_CLIENT_ID: "id-de-prueba.apps.googleusercontent.com",
+      VITE_GOOGLE_CLIENT_SECRET: "secreto-de-prueba",
+    },
   },
 });

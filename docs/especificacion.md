@@ -278,7 +278,7 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 | Fase | Qué | Versión |
 |---|---|---|
 | ✅ Base | Lector, actualizaciones, pruebas | v0.1.0 |
-| 0 | **Prueba de riesgo:** iniciar sesión con Google y escribir/leer un JSON en `appDataFolder`, desde la tablet y desde el PC. Si falla en Android, se evalúa Capacitor antes de seguir | v0.1.x |
+| 0 | **Prueba de riesgo:** iniciar sesión con Google y escribir/leer un JSON en `appDataFolder`, desde la tablet y desde el PC. Si falla en Android, se evalúa Capacitor antes de seguir. *PC: funciona (13-12-2026). Tablet: en prueba con v0.1.1* | v0.1.x |
 | 1 | Biblioteca (varios libros, identificados por hash) y paquete `core` compartido | v0.2 |
 | 2 | **Notas v1 en local** (§2.2), con el modelo preparado para sincronizar | v0.3 |
 | 3 | Motor de sincronización como lógica pura, con pruebas exhaustivas (sin red) | — |
@@ -286,3 +286,11 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 | 5 | Claude por MCP, local en el PC | v0.5 |
 | 6 | Grafo de personajes | v0.6 |
 | Después | MCP remoto, versión de Windows con actualizador, compilación en la nube | — |
+
+### 8.1 Cómo quedó la Fase 0 (técnico)
+
+- **Inicio de sesión:** OAuth 2.0 con PKCE, cliente de tipo «App de escritorio» (el mismo para PC y Android). Rust abre un puerto en `127.0.0.1`, la app abre el navegador del sistema y Google devuelve el código a ese puerto (`src-tauri/src/lib.rs`, `src/retorno-oauth.ts`). En el navegador de desarrollo se usa una ventana emergente.
+- **Red:** `fetch` normal del webview; Google responde con CORS para los orígenes de Tauri (`http://tauri.localhost`, `tauri://localhost`), así que no hace falta plugin HTTP.
+- **Llaves:** la sesión (accessToken + refreshToken) vive solo en el IndexedDB del dispositivo. «Desconectar» anula el permiso en Google y la borra.
+- **Credencial:** `app/.env.local` (fuera del repositorio) se incrusta al compilar. Google no considera secreto el «client secret» de una app instalada; lo que protege la cuenta es PKCE + el permiso de la persona.
+- **Prueba entre dispositivos:** cada dispositivo escribe solo `prueba-fase0-<dispositivoId>.json` y lee los de los demás (el mismo patrón que usará la sincronización de notas, §5).

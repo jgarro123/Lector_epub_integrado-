@@ -107,3 +107,29 @@ foliate-view {
 #pie button { font-size: 1.4rem; line-height: 1; padding: 4px 18px; }
 #progreso { flex: 1; text-align: center; color: var(--tenue); font-size: 0.9rem; }
 #version { color: var(--tenue); font-size: 0.8rem; }
+
+/* Panel de Google Drive: una tarjeta centrada sobre el libro. */
+#panel-drive {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh 16px 16px;
+  background: rgb(0 0 0 / 0.35);
+}
+#panel-drive[hidden] { display: none; }
+#panel-drive .tarjeta {
+  width: min(480px, 100%);
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+}
+#panel-drive h2 { margin: 0 0 8px; color: var(--acento); font-size: 1.2rem; }
+#panel-drive .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+#panel-drive button[hidden] { display: none; }
+#panel-drive button:disabled { opacity: 0.5; cursor: wait; }
+#drive-resultado { padding-left: 20px; }
+#drive-resultado li { margin: 4px 0; }

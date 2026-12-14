@@ -13,6 +13,7 @@
     <header id="barra">
       <span class="marca">MI lector</span>
       <span id="titulo-libro"></span>
+      <button id="btn-drive">Drive</button>
       <button id="btn-abrir">Abrir EPUB</button>
       <input id="selector" type="file" accept=".epub,application/epub+zip" hidden />
     </header>
@@ -23,6 +24,22 @@
       <button id="btn-descargar">Descargar</button>
       <button id="btn-cerrar-aviso" aria-label="Cerrar aviso">✕</button>
     </div>
+
+    <!-- Panel de Google Drive (prueba de la Fase 0): oculto hasta pulsar "Drive" -->
+    <section id="panel-drive" hidden>
+      <div class="tarjeta">
+        <h2>Google Drive</h2>
+        <p id="drive-estado"></p>
+        <div class="acciones">
+          <button id="btn-conectar">Conectar con Google</button>
+          <button id="btn-probar">Probar Drive</button>
+          <button id="btn-desconectar">Desconectar</button>
+          <button id="btn-cerrar-drive">Cerrar</button>
+        </div>
+        <ul id="drive-resultado"></ul>
+        <p class="tenue">MI lector solo ve los archivos que crea él mismo, nunca el resto de tu Drive.</p>
+      </div>
+    </section>
 
     <!-- Zona donde se dibuja el libro -->
     <main id="zona-lectura">
