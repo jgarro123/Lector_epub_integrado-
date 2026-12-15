@@ -15,6 +15,7 @@ export interface Libro {
   portada?: Blob; // miniatura de la portada, si el libro trae una
   color?: string; // color del libro en hex: el dominante de la portada o, sin portada, uno derivado del libroId
   nombreArchivo: string; // nombre con el que se añadió (solo informativo)
+  driveFileId?: string; // permite abrir el EPUB a demanda en un equipo nuevo
   tamano: number; // bytes del EPUB
   anadidoEn: string; // fecha ISO
   schemaVersion: number;
@@ -50,6 +51,7 @@ export interface DiaDeLectura {
   dispositivoId: string;
   desdeFraccion: number; // de 0 a 1: lo más atrás que se estuvo ese día
   hastaFraccion: number; // de 0 a 1: lo más adelante que se llegó ese día
+  tramoDesconocido?: boolean; // la v0.3 podía guardar NaN mientras se calculaba una página
   minutos: number; // tiempo aproximado de lectura (las pausas largas no cuentan)
   actualizadoEn: string; // fecha ISO del último paso de página registrado
 }

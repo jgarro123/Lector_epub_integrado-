@@ -91,13 +91,20 @@ export class Lector {
   /** Abre un libro y, si se indica, salta a la última posición guardada. Devuelve el título. */
   async abrir(archivo: Blob, posicion?: string, marcas: Marca[] = []): Promise<string> {
     this.cerrar();
+    this.ultimaFraccion = 0;
     this.marcas = new Map(marcas.map((m) => [m.cfi, m]));
 
     const vista = document.createElement("foliate-view") as VistaFoliate;
     this.contenedor.replaceChildren(vista);
     vista.addEventListener("relocate", (e) => {
+      if (!vista.isConnected) return;
       const ubicacion = (e as CustomEvent<Ubicacion>).detail;
-      if (ubicacion.fraction !== undefined) this.ultimaFraccion = ubicacion.fraction;
+      // Mientras calcula el diseño, foliate puede emitir NaN en la primera
+      // reubicación. Esperar la siguiente evita contaminar todo el día de lectura.
+      if (ubicacion.fraction !== undefined) {
+        if (!Number.isFinite(ubicacion.fraction)) return;
+        this.ultimaFraccion = fraccionValida(ubicacion.fraction);
+      }
       this.eventos.alMoverse(ubicacion);
     });
     // Cada capítulo se carga en su propio documento: le enseñamos a responder a las flechas
@@ -149,7 +156,7 @@ export class Lector {
     if (!this.vista || index === undefined) return null;
     return {
       cfi: this.vista.getCFI(index),
-      fraccion: ubicacion?.fraction ?? 0,
+      fraccion: fraccionValida(ubicacion?.fraction),
       etiqueta: ubicacion?.tocItem?.label || `Capítulo ${index + 1}`,
     };
   }
@@ -165,7 +172,7 @@ export class Lector {
     const cita = inicio.length > 85 ? inicio.slice(0, 85).trimEnd() + "…" : inicio;
     return {
       capitulo,
-      ancla: { cfi: collapse(posicion.cfi), fraccion: posicion.fraction ?? 0, cita, prefijo: "", sufijo: "" },
+      ancla: { cfi: collapse(posicion.cfi), fraccion: fraccionValida(posicion.fraction), cita, prefijo: "", sufijo: "" },
     };
   }
 
@@ -237,7 +244,7 @@ export class Lector {
         rango.setStart(inicio.startContainer, inicio.startOffset);
       } else if (tramo) {
         this.tramos.push(tramo);
-        this.fraccionInicio = nueva.fraction ?? this.ultimaFraccion;
+        this.fraccionInicio = fraccionValida(nueva.fraction ?? this.ultimaFraccion);
       }
       seleccionarRango(rango);
       this.leerSeleccion(rango.startContainer.ownerDocument!, nueva.section.current);
@@ -341,7 +348,7 @@ export class Lector {
     });
   }
 
-  private cerrar() {
+  cerrar() {
     clearTimeout(this.esperaSeleccion);
     this.arrastre.cancelar();
     this.tramos = [];
@@ -350,6 +357,10 @@ export class Lector {
     this.vista = null;
     this.docSeleccion = null;
   }
+}
+
+function fraccionValida(valor = 0) {
+  return Number.isFinite(valor) ? Math.max(0, Math.min(1, valor)) : 0;
 }
 
 function anclar(vista: VistaFoliate, index: number, rango: Range, fraccion: number, cita = rango.toString().trim()): Ancla {

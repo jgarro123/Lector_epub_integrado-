@@ -32,10 +32,12 @@ export function acumularLectura(
   }
   const desdeAnterior = evento.momento.getTime() - new Date(previo.actualizadoEn).getTime();
   const sumar = desdeAnterior > 0 && desdeAnterior <= PAUSA_MAXIMA_MS ? desdeAnterior / 60_000 : 0;
+  // Una posición válida sustituye el tramo desconocido sin perder sus minutos.
+  const { tramoDesconocido, ...anterior } = previo;
   return {
-    ...previo,
-    desdeFraccion: Math.min(previo.desdeFraccion, fraccion),
-    hastaFraccion: Math.max(previo.hastaFraccion, fraccion),
+    ...anterior,
+    desdeFraccion: !tramoDesconocido && Number.isFinite(previo.desdeFraccion) ? Math.min(previo.desdeFraccion, fraccion) : fraccion,
+    hastaFraccion: !tramoDesconocido && Number.isFinite(previo.hastaFraccion) ? Math.max(previo.hastaFraccion, fraccion) : fraccion,
     minutos: Math.round((previo.minutos + sumar) * 10) / 10, // una décima de minuto basta
     actualizadoEn: evento.momento.toISOString(),
   };

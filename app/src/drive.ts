@@ -1,12 +1,19 @@
-// Acceso mínimo a Google Drive: leer y escribir archivos JSON en la carpeta oculta de la app
-// ("appDataFolder"). Esa carpeta no aparece en tu Drive normal y solo MI lector puede verla.
+// Los JSON viven en appDataFolder. Solo los EPUB se ven en MI lector/Libros.
 //
 // No sabe nada de cómo se inicia sesión: recibe una función que le da un accessToken válido.
 // Igual que en google.ts, `pedir` se puede sustituir en las pruebas para simular a Google.
 import type { Pedir } from "./google";
+import { CARPETA_LIBROS } from "./core/rutas";
+import type { Libro } from "./core/modelo";
 
 const API = "https://www.googleapis.com/drive/v3/files";
 const API_SUBIDA = "https://www.googleapis.com/upload/drive/v3/files";
+const CARPETA = "application/vnd.google-apps.folder";
+const EPUB = "application/epub+zip";
+
+function escapar(texto: string) {
+  return texto.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+}
 
 export interface ArchivoDrive {
   id: string;
@@ -30,24 +37,89 @@ export class Drive {
       headers: { ...(opciones.headers as Record<string, string>), Authorization: `Bearer ${token}` },
     });
     if (respuesta.status === 401) throw new Error("Google ya no acepta la sesión: vuelve a conectar.");
-    if (!respuesta.ok) throw new Error(`Drive respondió ${respuesta.status}: ${await respuesta.text()}`);
+    if (!respuesta.ok) throw new Error(`Drive respondió ${respuesta.status}. Inténtalo de nuevo.`);
     return respuesta;
   }
 
+  async cuenta(): Promise<string> {
+    const respuesta = await this.llamar("https://www.googleapis.com/drive/v3/about?fields=user(permissionId)");
+    const id = (await respuesta.json()).user?.permissionId;
+    if (typeof id !== "string" || !id) throw new Error("No se pudo identificar tu cuenta de Drive.");
+    return id;
+  }
+
   // Lista los archivos de la carpeta de la app cuyo nombre empieza por `prefijo`.
-  async buscar(prefijo: string): Promise<ArchivoDrive[]> {
-    // En las consultas de Drive las comillas simples van escapadas con barra invertida.
-    const seguro = prefijo.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  async buscar(prefijo = ""): Promise<ArchivoDrive[]> {
+    const archivos = await this.listar("appDataFolder", prefijo ? `name contains '${escapar(prefijo)}'` : "");
+    return archivos.filter(f => f.name.startsWith(prefijo));
+  }
+
+  private async listar(spaces: "appDataFolder" | "drive", condicion: string): Promise<ArchivoDrive[]> {
     const parametros = new URLSearchParams({
-      spaces: "appDataFolder",
-      q: `name contains '${seguro}' and trashed = false`,
-      fields: "files(id,name,modifiedTime)",
+      spaces, q: condicion ? condicion + " and trashed = false" : "trashed = false",
+      fields: "nextPageToken,incompleteSearch,files(id,name,modifiedTime)",
       pageSize: "100",
     });
-    const respuesta = await this.llamar(`${API}?${parametros}`);
-    const datos = (await respuesta.json()) as { files: ArchivoDrive[] };
-    // "contains" busca en cualquier parte del nombre; nos quedamos con los que empiezan por el prefijo.
-    return datos.files.filter((f) => f.name.startsWith(prefijo));
+    const archivos: ArchivoDrive[] = [];
+    const paginas = new Set<string>();
+    for (;;) {
+      const respuesta = await this.llamar(`${API}?${parametros}`);
+      const { files, nextPageToken, incompleteSearch } = await respuesta.json();
+      if (!Array.isArray(files) || incompleteSearch || paginas.has(nextPageToken)) {
+        throw new Error("Drive entregó una lista incompleta de archivos.");
+      }
+      archivos.push(...files);
+      if (!nextPageToken) return archivos;
+      paginas.add(nextPageToken);
+      parametros.set("pageToken", nextPageToken);
+    }
+  }
+
+  private async carpetaLibros() {
+    let padre = "root";
+    for (const nombre of CARPETA_LIBROS) {
+      const [carpeta] = await this.listar("drive",
+        `'${escapar(padre)}' in parents and mimeType = '${CARPETA}' and name = '${escapar(nombre)}'`);
+      if (carpeta) padre = carpeta.id;
+      else {
+        const creada = await this.llamar(API + "?fields=id", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: nombre, mimeType: CARPETA, parents: [padre] }),
+        });
+        padre = (await creada.json()).id;
+      }
+    }
+    return padre;
+  }
+
+  // También encuentra un EPUB renombrado o subido justo antes de perder la conexión.
+  async asegurarEpub(libro: Libro, archivo: Blob): Promise<string> {
+    const [existente] = await this.listar("drive",
+      `appProperties has { key='libroId' and value='${escapar(libro.libroId)}' }`);
+    if (existente) return existente.id;
+    const padre = await this.carpetaLibros();
+    const inicio = await this.llamar(API_SUBIDA + "?uploadType=resumable&fields=id", {
+      method: "POST", headers: {
+        "Content-Type": "application/json", "X-Upload-Content-Type": EPUB,
+        "X-Upload-Content-Length": String(archivo.size),
+      },
+      body: JSON.stringify({
+        name: `${libro.titulo} — ${libro.libroId.slice(0, 8)}.epub`, mimeType: EPUB, parents: [padre],
+        appProperties: { libroId: libro.libroId },
+      }),
+    });
+    const destino = inicio.headers.get("Location");
+    if (!destino || new URL(destino).origin !== new URL(API_SUBIDA).origin) {
+      throw new Error("Drive no inició la subida del libro.");
+    }
+    const subida = await this.llamar(destino, { method: "PUT", headers: { "Content-Type": EPUB }, body: archivo });
+    const id = (await subida.json()).id;
+    if (!id) throw new Error("Drive no confirmó la subida del libro.");
+    return id;
+  }
+
+  async descargarEpub(id: string): Promise<Blob> {
+    return (await this.llamar(`${API}/${encodeURIComponent(id)}?alt=media`)).blob();
   }
 
   async leerJson<T>(id: string): Promise<T> {

@@ -4,6 +4,7 @@
 // El aspecto final (cuadrícula, colores, tipografía) lo define el trabajo de diseño
 // (docs/diseno.md): aquí el marcado es semántico y con clases claras para poder vestirlo.
 import { cargarBiblioteca } from "./biblioteca";
+import { archivosLocales } from "./almacen-sync";
 import type { LibroConProgreso } from "./core/biblioteca";
 import { signatura } from "./ficha";
 
@@ -22,14 +23,15 @@ export class PantallaBiblioteca {
   ) {}
 
   async mostrar(): Promise<void> {
-    const libros = await cargarBiblioteca();
+    const [libros, ids] = await Promise.all([cargarBiblioteca(), archivosLocales()]);
+    const locales = new Set(ids);
     this.urlsPortadas.forEach((url) => URL.revokeObjectURL(url));
     this.urlsPortadas = [];
-    this.lista.replaceChildren(...libros.map((x) => this.tarjeta(x)));
+    this.lista.replaceChildren(...libros.map(x => this.tarjeta(x, !locales.has(x.libro.libroId))));
     this.vacia.hidden = libros.length > 0;
   }
 
-  private tarjeta({ libro, progreso }: LibroConProgreso): HTMLElement {
+  private tarjeta({ libro, progreso }: LibroConProgreso, remoto: boolean): HTMLElement {
     const li = document.createElement("li");
     li.className = "libro";
     li.dataset.libroId = libro.libroId;
@@ -67,6 +69,10 @@ export class PantallaBiblioteca {
     relleno.style.width = `${porcentaje}%`;
     barra.append(relleno);
     const estado = elemento("span", "libro-porcentaje", progreso ? `${porcentaje} %` : "Sin empezar");
+    if (remoto) {
+      estado.textContent = "↓ " + (progreso ? `${porcentaje} %` : "Drive");
+      abrir.setAttribute("aria-label", `Descargar y abrir «${libro.titulo}» desde Drive`);
+    }
 
     abrir.append(portada, titulo, autor, sig, barra, estado);
 

@@ -73,24 +73,28 @@
       <button id="btn-cerrar-aviso" aria-label="Cerrar aviso">✕</button>
     </div>
 
-    <!-- Panel de Google Drive (prueba de la Fase 0): oculto hasta pulsar "Drive" -->
-    <section id="panel-drive" hidden>
+    <!-- PROVISIONAL: usa la tarjeta de Drive del tema, también en horizontal. -->
+    <section id="panel-drive" hidden style="overflow-y: auto">
       <div class="tarjeta">
         <h2>Google Drive</h2>
-        <p id="drive-estado"></p>
+        <p id="drive-estado" role="status"></p>
+        <p class="tenue" id="drive-detalle"></p>
         <div class="acciones">
           <button id="btn-conectar">Conectar con Google</button>
+          <button id="btn-sincronizar" hidden>Sincronizar ahora</button>
           <button id="btn-probar">Probar Drive</button>
           <button id="btn-desconectar">Desconectar</button>
           <button id="btn-cerrar-drive">Cerrar</button>
         </div>
         <ul id="drive-resultado"></ul>
+        <div id="drive-conflictos"></div>
         <p class="tenue">MI lector solo ve los archivos que crea él mismo, nunca el resto de tu Drive.</p>
       </div>
     </section>
 
     <!-- Biblioteca: los libros de este dispositivo, el último leído primero -->
     <main id="biblioteca">
+      <p id="estado-libro" role="status" hidden></p>
       <div id="bienvenida" hidden>
         <h1>MI lector</h1>
         <p>Toca <strong>Añadir libro</strong> para empezar tu biblioteca.</p>

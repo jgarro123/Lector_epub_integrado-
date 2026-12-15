@@ -137,6 +137,10 @@ export class PantallaNotas {
     await this.cerrar();
     this.libroId = libroId;
     const notas = await notasDe(libroId);
+    return this.prepararMarcas(notas);
+  }
+
+  private prepararMarcas(notas: Nota[]) {
     this.marcadores.cargar(notas);
     this.notas.clear();
     const marcas = new Map<string, Marca>();
@@ -149,6 +153,26 @@ export class PantallaNotas {
       }
     }
     return Array.from(marcas.values());
+  }
+
+  get hayEditor() {
+    return this.hojas.visible || !this.globo.hidden;
+  }
+
+  /** Refresca los trazos sin reabrir el libro ni desplazar la página. */
+  async recibirCambios() {
+    await this.enOrden(async () => {
+      if (!this.libroId || this.hayEditor) return;
+      const notas = await notasDe(this.libroId);
+      const anteriores = new Set(Array.from(this.notas.values()).flatMap(tramosDe));
+      const marcas = this.prepararMarcas(notas);
+      this.actualizarPagina(this.lector.ubicacionActual());
+      for (const marca of marcas) {
+        anteriores.delete(marca.cfi);
+        await this.lector.ponerMarca(marca);
+      }
+      for (const cfi of anteriores) await this.lector.quitarMarca(cfi);
+    });
   }
 
   /** Oculta barra y globo (al volver a la biblioteca), guardando antes lo que se estuviera escribiendo. */

@@ -57,6 +57,14 @@ describe("ConexionGoogle", () => {
     expect(google.llamadas[google.llamadas.length - 1].cuerpo.get("grant_type")).toBe("refresh_token");
   });
 
+  it("renueva una sola vez si varias descargas comienzan con la sesión caducada", async () => {
+    const google = googleFalso();
+    await guardarSesion({ accessToken: "A", refreshToken: "R9", expiraEn: 0 });
+    const conexion = new ConexionGoogle(config, retornoFalso, google.pedir);
+    expect(await Promise.all([conexion.token(), conexion.token(), conexion.token()])).toEqual(["A1", "A1", "A1"]);
+    expect(google.llamadas).toHaveLength(1);
+  });
+
   it("al desconectar anula el permiso en Google y borra las llaves locales", async () => {
     const google = googleFalso();
     const conexion = new ConexionGoogle(config, retornoFalso, google.pedir);

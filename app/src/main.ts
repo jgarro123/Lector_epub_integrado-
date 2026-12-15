@@ -32,6 +32,9 @@ const progreso = $("progreso");
 const botonCapitulo = $<HTMLButtonElement>("btn-nota-capitulo");
 
 let libroActual: string | null = null; // libroId del libro abierto
+let abriendo = false;
+let restaurando = false;
+let posicionAlArrancar: string | undefined;
 const dispositivo = obtenerDispositivoId(); // promesa: se resuelve una vez y se reutiliza
 
 // Cambia entre la biblioteca y el lector (el CSS muestra u oculta según data-vista).
@@ -41,13 +44,17 @@ function verVista(vista: "biblioteca" | "lector") {
 
 const lector = new Lector(zona, {
   async alMoverse(ubicacion: Ubicacion) {
+    if (!libroActual) return;
     void notas.guardarPendiente();
     if (!botonCapitulo.disabled) notas.actualizarPagina(ubicacion.cfi);
     if (ubicacion.fraction !== undefined) {
       const capitulo = ubicacion.tocItem?.label ? ` · ${ubicacion.tocItem.label}` : "";
       progreso.textContent = `${Math.round(ubicacion.fraction * 100)} %${capitulo}`;
     }
-    if (libroActual && ubicacion.cfi) {
+    // Reabrir una posición guardada al arrancar no cuenta como una lectura
+    // nueva que deba pisar lo último que se leyó en otro dispositivo.
+    if (libroActual && ubicacion.cfi && !restaurando) {
+      posicionAlArrancar = undefined;
       await registrarLectura(
         libroActual,
         { cfi: ubicacion.cfi, fraccion: ubicacion.fraction, capitulo: ubicacion.tocItem?.label },
@@ -77,7 +84,11 @@ const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
 
 async function mostrarBiblioteca() {
   libroActual = null;
+  posicionAlArrancar = undefined;
   await notas.cerrar(); // guarda antes la nota que se estuviera escribiendo
+  // Un lector oculto puede emitir ubicaciones al volver a mostrarse y atribuir
+  // su avance al libro siguiente. Cerrarlo también libera el EPUB en memoria.
+  lector.cerrar();
   titulo.textContent = "";
   titulo.removeAttribute("title");
   progreso.textContent = "";
@@ -85,13 +96,39 @@ async function mostrarBiblioteca() {
   await biblioteca.mostrar();
 }
 
-async function abrirLibro(libroId: string) {
+async function abrirLibro(libroId: string, reabrir = false) {
+  if (abriendo) return;
+  abriendo = true;
+  const estado = $("estado-libro");
+  estado.hidden = true;
+  try {
+    await abrirEnLector(libroId, reabrir);
+  } catch (error) {
+    await mostrarBiblioteca();
+    estado.textContent = error instanceof Error && !(error instanceof TypeError) ? error.message :
+      "No se pudo descargar el libro. Revisa la conexión y vuelve a tocar la portada.";
+    estado.hidden = false;
+  } finally {
+    abriendo = false;
+    restaurando = false;
+  }
+}
+
+async function abrirEnLector(libroId: string, reabrir: boolean) {
   const [libro, archivo, avance] = await Promise.all([
     cargarLibro(libroId),
     cargarArchivo(libroId),
     cargarProgreso(libroId),
   ]);
-  if (!libro || !archivo) return mostrarBiblioteca(); // ya no está en este dispositivo
+  if (!libro) return mostrarBiblioteca();
+  if (!archivo) {
+    $("estado-libro").textContent = "Descargando «" + libro.titulo + "»…";
+    $("estado-libro").hidden = false;
+  }
+  const epub = archivo ?? await panelDrive.descargar(libro, leerMetadatos);
+  $("estado-libro").hidden = true;
+  restaurando = reabrir && !!avance;
+  posicionAlArrancar = reabrir ? avance?.cfi : undefined;
 
   libroActual = libroId;
   titulo.textContent = libro.titulo;
@@ -104,13 +141,13 @@ async function abrirLibro(libroId: string) {
   await guardarLibroAbierto(libroId);
   try {
     const marcas = await notas.cargarLibro(libroId); // una marca por pasaje, aunque haya varias notas
-    await lector.abrir(archivo, avance?.cfi, marcas);
+    await lector.abrir(epub, avance?.cfi, marcas);
     botonCapitulo.disabled = false;
     notas.actualizarPagina(lector.ubicacionActual());
   } catch (error) {
     console.error(error);
     libroActual = null;
-    zona.innerHTML = `<div class="error-lector"><p>No se pudo abrir el libro.</p><p class="tenue">${String(error)}</p></div>`;
+    zona.textContent = "No se pudo abrir el libro.";
   }
 }
 
@@ -181,12 +218,28 @@ async function arrancar() {
   await completarColores(colorDePortada).catch((error) => console.error("No se pudo dar color a los libros", error));
 
   const abierto = await cargarLibroAbierto();
-  if (abierto) await abrirLibro(abierto);
+  if (abierto) await abrirLibro(abierto, true);
   else await mostrarBiblioteca();
 }
 
 // Si esta página es la ventana emergente que vuelve de Google (solo en navegador), no arranca la app.
+let panelDrive: ReturnType<typeof montarPanelDrive>;
 if (!reenviarSiEsRetorno()) {
-  montarPanelDrive();
-  arrancar();
+  panelDrive = montarPanelDrive(async () => {
+    if (!libroActual) return biblioteca.mostrar();
+    const id = libroActual;
+    await notas.recibirCambios();
+    // Si la lectura ya avanzó aquí, no desplazar la página bajo el dedo.
+    const avance = posicionAlArrancar && await cargarProgreso(id);
+    if (avance && posicionAlArrancar && id === libroActual && avance.cfi !== posicionAlArrancar && !notas.hayEditor) {
+      restaurando = true;
+      try {
+        await lector.irAMarcador(avance.cfi);
+      } finally {
+        restaurando = false;
+        posicionAlArrancar = undefined;
+      }
+    }
+  }, () => notas.hayEditor || abriendo);
+  void arrancar().then(() => panelDrive.iniciar());
 }

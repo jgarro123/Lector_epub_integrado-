@@ -46,14 +46,20 @@ export class ConexionGoogle {
   }
 
   // Devuelve un accessToken válido, renovándolo si caducó. Es lo que usa Drive en cada llamada.
-  token = async (): Promise<string> => {
+  private enCurso?: Promise<string>;
+  token = (): Promise<string> => {
+    // Una descarga por lotes pide varias llaves a la vez. Renovamos solo una.
+    return this.enCurso ??= this.obtenerToken().finally(() => { this.enCurso = undefined; });
+  };
+
+  private async obtenerToken(): Promise<string> {
     const sesion = await cargarSesion();
     if (!sesion) throw new Error("No hay sesión de Google: conecta primero.");
     if (sesionVigente(sesion, this.reloj())) return sesion.accessToken;
     const nueva = await renovarSesion(this.config, sesion.refreshToken, this.pedir, this.reloj());
     await guardarSesion(nueva);
     return nueva.accessToken;
-  };
+  }
 
   // Desconectar = pedir a Google que anule el permiso y borrar las llaves de este dispositivo.
   async desconectar(): Promise<void> {

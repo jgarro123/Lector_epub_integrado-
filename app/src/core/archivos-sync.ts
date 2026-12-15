@@ -73,6 +73,7 @@ function registroValido(archivo: ArchivoCompartido, r: unknown): boolean {
         typeof r.porcentaje === "number" && r.porcentaje >= 0 && r.porcentaje <= 100;
     case "lecturas":
       return propio && typeof r.dia === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.dia) && fecha(r.dia) &&
+        (r.tramoDesconocido === undefined || typeof r.tramoDesconocido === "boolean") &&
         fraccion(r.desdeFraccion) && fraccion(r.hastaFraccion) && Number(r.desdeFraccion) <= Number(r.hastaFraccion) &&
         typeof r.minutos === "number" && Number.isFinite(r.minutos) && r.minutos >= 0 && fecha(r.actualizadoEn);
     case "paletas":
@@ -104,7 +105,9 @@ export function leerCopia(ruta: string, datos: unknown): Copia {
       !fecha(datos.escritoEn) || !Array.isArray(datos.registros)) throw new Error("Formato de sincronización incompatible");
   const archivo = datos as ArchivoCompartido;
   if (rutaDe(archivo, archivo.dispositivoId) !== ruta) throw new Error("La ruta no coincide con el archivo");
-  if (!archivo.registros.every(r => registroValido(archivo, r))) throw new Error("Registro de sincronización inválido");
+  if (!archivo.registros.every(r => registroValido(archivo, r))) {
+    throw new Error("Registro de sincronización inválido en " + archivo.tipo + ".");
+  }
   return { ruta, archivo };
 }
 
@@ -147,6 +150,10 @@ function completar(registros: Registro[], anterior: ArchivoCompartido) {
   return registros.map(r => {
     const previo = previos.get(clave(anterior.tipo, r));
     if (!previo) return r;
+    if (anterior.tipo === "lecturas" && "tramoDesconocido" in previo) {
+      const { tramoDesconocido: _antes, ...otros } = previo;
+      return { ...otros, ...r };
+    }
     if (anterior.tipo === "progreso" && "capitulo" in previo) {
       // El CFI nuevo puede pertenecer a una parte sin título.
       const { capitulo: _anterior, ...otros } = previo;

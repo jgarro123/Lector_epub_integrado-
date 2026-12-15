@@ -6,7 +6,6 @@ import type { Paleta } from "./paleta";
 
 // El EPUB y su miniatura son binarios. El catálogo solo necesita la ficha.
 export type FichaLibro = Omit<Libro, "portada"> & {
-  driveFileId?: string;
   actualizadoEn?: string;
   borrado?: boolean;
 };

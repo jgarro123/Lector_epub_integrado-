@@ -14,6 +14,7 @@ import {
   borrarDatosV01,
   borrarLibro,
   cargarDiaDeLectura,
+  cargarArchivo,
   cargarLibro,
   cargarLibroAbierto,
   cargarLibroV01,
@@ -27,6 +28,7 @@ import {
   listarProgresos,
   olvidarLibroAbierto,
 } from "./almacen";
+import { guardarDescarga } from "./almacen-sync";
 
 export type LeerMetadatos = (archivo: Blob) => Promise<Metadatos>;
 
@@ -38,7 +40,14 @@ export async function anadirLibro(
 ): Promise<{ libro: Libro; yaExistia: boolean }> {
   const libroId = await calcularLibroId(archivo);
   const existente = await cargarLibro(libroId);
-  if (existente) return { libro: existente, yaExistia: true };
+  if (existente) {
+    // Permite aportar el archivo a mano cuando la ficha ya vino de Drive y no hay red.
+    if (!await cargarArchivo(libroId)) {
+      const { portada } = await leerMetadatos(archivo);
+      await guardarDescarga(libroId, archivo, portada);
+    }
+    return { libro: existente, yaExistia: true };
+  }
 
   const meta = await leerMetadatos(archivo);
   const libro: Libro = {
@@ -79,10 +88,11 @@ export async function registrarLectura(
   dispositivoId: string,
   ahora = new Date(),
 ): Promise<void> {
+  if (ubicacion.fraccion !== undefined && !Number.isFinite(ubicacion.fraccion)) return;
   await guardarProgreso({
     libroId,
     cfi: ubicacion.cfi,
-    porcentaje: Math.round((ubicacion.fraccion ?? 0) * 100),
+    porcentaje: Math.max(0, Math.min(100, Math.round((ubicacion.fraccion ?? 0) * 100))),
     capitulo: ubicacion.capitulo,
     leidoEn: ahora.toISOString(),
     dispositivoId,
