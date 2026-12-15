@@ -207,6 +207,8 @@ body[data-vista="lector"] #barra:has(#btn-notas[aria-expanded="true"]) { z-index
   color: var(--acento);
 }
 #acciones-notas { position: relative; }
+#btn-continuar-seleccion { color: var(--acento); background: var(--acento-suave); }
+#barra:has(~ #barra-seleccion[hidden]) #btn-continuar-seleccion { display: none; }
 #menu-notas {
   position: absolute;
   top: calc(100% + var(--e1));

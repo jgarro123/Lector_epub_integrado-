@@ -31,6 +31,7 @@ export class PantallaNotas {
   private seleccion: Seleccion | null = null;
   private estilo: EstiloMarca = "fondo"; // el último estilo elegido se mantiene al seguir subrayando
   private abierta: Nota | null = null; // nota que muestra el globo
+  private cfiTocado?: string; // puede ser una continuación en otro capítulo
   private pendiente: ReturnType<typeof setTimeout> | undefined; // guardado programado
   private avisoGuardada: ReturnType<typeof setTimeout> | undefined;
   private turno: Promise<void> = Promise.resolve();
@@ -58,6 +59,9 @@ export class PantallaNotas {
       }),
     );
     $("btn-marcar-pagina").onclick = () => void this.enOrden(() => this.marcarPagina());
+    const continuar = $("btn-continuar-seleccion");
+    continuar.onmousedown = (ev) => ev.preventDefault();
+    continuar.onclick = () => void this.enOrden(() => this.lector.continuarSeleccion());
     $("btn-marcadores").onclick = () => void this.enOrden(() => this.abrirHoja("marcadores"));
     // Al cambiar de herramientas con el dedo, el foco permanece en el EPUB
     // para que el navegador conserve la selección y sus manijas.
@@ -139,9 +143,10 @@ export class PantallaNotas {
     for (const nota of notas) {
       if (!nota.ancla || nota.tipo === "nota_capitulo" || nota.tipo === "marcador") continue;
       this.notas.set(nota.id, nota);
-      const cfi = nota.ancla.cfi;
-      const actual = marcas.get(cfi);
-      if (!actual || actual.estilo === "margen") marcas.set(cfi, marcaDe(nota));
+      for (const cfi of tramosDe(nota)) {
+        const actual = marcas.get(cfi);
+        if (!actual || actual.estilo === "margen") marcas.set(cfi, marcaDe(nota, cfi));
+      }
     }
     return Array.from(marcas.values());
   }
@@ -151,6 +156,7 @@ export class PantallaNotas {
     this.cerrarMenu();
     await this.enOrden(async () => {
       await this.cerrarEditores();
+      this.lector.limpiarSeleccion();
       this.libroId = null;
       this.actualizarPagina();
       $("panel-pagina").hidden = true;
@@ -195,6 +201,7 @@ export class PantallaNotas {
   }
 
   private ubicarBarra() {
+    $("btn-continuar-seleccion").hidden = !this.lector.puedeContinuarSeleccion;
     this.barra.classList.toggle("arriba", window.innerHeight <= ALTO_COMPACTO && this.lector.seleccionEnMitadInferior());
   }
 
@@ -251,22 +258,24 @@ export class PantallaNotas {
 
   private async marcar(nota: Nota) {
     this.notas.set(nota.id, nota);
-    await this.actualizarMarca(nota.ancla!.cfi);
+    await this.actualizarMarcas(nota);
     this.seleccion = null;
     this.lector.limpiarSeleccion();
     this.barra.hidden = true;
   }
 
   private enPasaje(cfi: string) {
-    return Array.from(this.notas.values()).filter((n) => n.ancla?.cfi === cfi)
+    return Array.from(this.notas.values()).filter((n) => tramosDe(n).includes(cfi))
       .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn) || a.id.localeCompare(b.id));
   }
 
-  private async actualizarMarca(cfi: string) {
-    const notas = this.enPasaje(cfi);
-    const visible = notas.find((n) => n.color) ?? notas[0];
-    if (visible) await this.lector.ponerMarca(marcaDe(visible));
-    else await this.lector.quitarMarca(cfi);
+  private async actualizarMarcas(nota: Nota) {
+    for (const cfi of tramosDe(nota)) {
+      const notas = this.enPasaje(cfi);
+      const visible = notas.find((n) => n.color) ?? notas[0];
+      if (visible) await this.lector.ponerMarca(marcaDe(visible, cfi));
+      else await this.lector.quitarMarca(cfi);
+    }
   }
 
   // «Nota»: subraya con el primer color de la paleta y abre el editor directamente.
@@ -286,6 +295,7 @@ export class PantallaNotas {
       await this.cerrarEditores();
       $("panel-pagina").hidden = true;
       const [nota] = this.enPasaje(cfi);
+      this.cfiTocado = cfi;
       if (nota) this.mostrarGlobo(nota);
     });
   }
@@ -293,7 +303,7 @@ export class PantallaNotas {
   private async siguienteNota() {
     if (!this.abierta) return;
     await this.guardarGlobo();
-    const notas = this.enPasaje(this.abierta.ancla!.cfi);
+    const notas = this.enPasaje(this.cfiTocado ?? this.abierta.ancla!.cfi);
     const indice = notas.findIndex((n) => n.id === this.abierta?.id);
     this.mostrarGlobo(notas[(indice + 1) % notas.length]);
   }
@@ -311,7 +321,7 @@ export class PantallaNotas {
     this.globo.style.setProperty("--color-nota", nota.color ?? "");
     this.globo.dataset.tipo = nota.tipo;
     this.globo.classList.toggle("de-claude", nota.autor === "claude");
-    const grupo = marcador ? [nota] : this.enPasaje(nota.ancla!.cfi);
+    const grupo = marcador ? [nota] : this.enPasaje(this.cfiTocado ?? nota.ancla!.cfi);
     this.globo.toggleAttribute("data-varias", grupo.length > 1);
     $("globo-navegacion").hidden = grupo.length < 2;
     $("globo-contador").textContent = `${grupo.findIndex((n) => n.id === nota.id) + 1} de ${grupo.length}`;
@@ -398,6 +408,7 @@ export class PantallaNotas {
     this.seleccion = null;
     this.barra.hidden = true;
     this.abierta = null;
+    this.cfiTocado = undefined;
     this.globo.hidden = true;
     $("edicion-nota").hidden = true;
     this.reiniciarBorrar();
@@ -410,7 +421,7 @@ export class PantallaNotas {
       await this.guardarGlobo();
       const editada = await cambiarNota(this.abierta.id, cambios);
       this.notas.set(editada.id, editada);
-      await this.actualizarMarca(editada.ancla!.cfi);
+      await this.actualizarMarcas(editada);
       this.mostrarGlobo(editada, { editar: seguirEditando });
     });
   }
@@ -423,7 +434,7 @@ export class PantallaNotas {
     if (nota.tipo === "marcador") this.marcadores.quitar(nota.id);
     else {
       this.notas.delete(nota.id);
-      await this.actualizarMarca(nota.ancla!.cfi);
+      await this.actualizarMarcas(nota);
     }
     await this.cerrarEditores();
   }
@@ -463,8 +474,13 @@ export class PantallaNotas {
   }
 }
 
-function marcaDe(nota: Nota): Marca {
-  const cfi = nota.ancla!.cfi;
+// Cada documento dibuja su parte. El punto del margen solo se dibuja al inicio.
+function tramosDe(nota: Nota): string[] {
+  const ancla = nota.ancla!;
+  return nota.color && ancla.continuaciones ? [ancla.cfi, ...ancla.continuaciones] : [ancla.cfi];
+}
+
+function marcaDe(nota: Nota, cfi: string): Marca {
   return nota.color ? { cfi, color: nota.color, estilo: nota.estilo ?? "fondo" } : { cfi, estilo: "margen" };
 }
 

@@ -9,6 +9,7 @@ export type EstiloMarca = "fondo" | "linea" | "ondulado";
 /** Dónde está la nota dentro del libro. */
 export interface Ancla {
   cfi: string; // posición exacta en formato EPUB CFI: es la que manda
+  continuaciones?: string[]; // un CFI más por cada documento del EPUB que cruza el pasaje
   fraccion: number; // de 0 a 1, para dibujar la regla y la espina sin abrir el libro
   cita: string; // el texto subrayado
   prefijo: string; // unas palabras antes y después, para reencontrar el texto

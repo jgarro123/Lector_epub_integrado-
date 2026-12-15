@@ -6,6 +6,7 @@ import "foliate-js/view.js";
 import { colorDeTrazo } from "./tema-libro";
 import { Overlayer } from "foliate-js/overlayer.js";
 import { collapse } from "foliate-js/epubcfi.js";
+import { ArrastreSeleccion, primeraPalabra, seleccionarRango } from "./arrastre-seleccion";
 import type { Ancla, EstiloMarca } from "./core/notas";
 
 // foliate-js está escrito en JavaScript y no trae "tipos" de TypeScript.
@@ -28,6 +29,7 @@ interface VistaFoliate extends HTMLElement {
   close(): void;
   goLeft(): Promise<void>;
   goRight(): Promise<void>;
+  next(): Promise<void>;
   goTo(destino: string | number): Promise<unknown>;
   resolveCFI(cfi: string): { index: number };
   lastLocation?: Ubicacion;
@@ -35,7 +37,12 @@ interface VistaFoliate extends HTMLElement {
   addAnnotation(anotacion: Anotacion): Promise<unknown>;
   deleteAnnotation(anotacion: Anotacion): Promise<unknown>;
   book: { metadata?: { title?: string | Record<string, string> } };
-  renderer: HTMLElement & { setStyles?(css: string): void };
+  renderer: HTMLElement & {
+    setStyles?(css: string): void;
+    atEnd?: boolean;
+    page?: number;
+    pages?: number;
+  };
 }
 
 /** Solo al tocar una herramienta calculamos el CFI y el contexto del pasaje. */
@@ -64,6 +71,14 @@ export class Lector {
   private marcas = new Map<string, Marca>(); // por cfi
   private ultimaFraccion = 0; // dónde se está leyendo: sirve de fracción aproximada al subrayar
   private docSeleccion: Document | null = null; // documento (capítulo) con la selección actual
+  private fraccionInicio = 0;
+  private tramos: Ancla[] = [];
+  private avanzando = false;
+  private esperaSeleccion?: ReturnType<typeof setTimeout>;
+  private arrastre = new ArrastreSeleccion(
+    () => this.avanzando ? undefined : this.vista?.lastLocation?.range,
+    () => this.continuarSeleccion(),
+  );
   private eventos: EventosLector;
 
   constructor(
@@ -91,6 +106,7 @@ export class Lector {
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail;
       doc.addEventListener("keydown", (ev) => this.teclado(ev));
       this.escucharSeleccion(doc, index);
+      this.arrastre.escuchar(doc);
     });
     // foliate pide las marcas de cada capítulo cuando lo dibuja: se las damos todas y él
     // pinta solo las que caen en ese capítulo.
@@ -178,9 +194,62 @@ export class Lector {
 
   /** Quita la selección de texto (por ejemplo, después de subrayar). */
   limpiarSeleccion() {
+    clearTimeout(this.esperaSeleccion);
+    this.arrastre.cancelar();
+    this.tramos = [];
     this.docSeleccion?.getSelection()?.removeAllRanges();
     this.docSeleccion = null;
     this.eventos.alSeleccionar?.(null);
+  }
+
+  get puedeContinuarSeleccion() {
+    return !!this.docSeleccion && !!this.vista?.lastLocation?.range && !this.vista.renderer.atEnd;
+  }
+
+  /** Un rango puede abarcar muchas páginas, pero no dos documentos. Antes de
+   * descargar un capítulo guardamos su tramo para unirlos en una sola nota. */
+  async continuarSeleccion() {
+    const vista = this.vista;
+    const pagina = vista?.lastLocation;
+    const doc = this.docSeleccion;
+    const seleccion = doc?.getSelection();
+    if (!vista || !pagina?.range || !doc || !seleccion || seleccion.isCollapsed ||
+        this.avanzando || !this.puedeContinuarSeleccion) return;
+    const inicio = seleccion.getRangeAt(0).cloneRange();
+    const { page, pages } = vista.renderer;
+    let tramo: Ancla | undefined;
+    if (page !== undefined && pages !== undefined && page >= pages - 2 && pagina.section) {
+      inicio.setEnd(pagina.range.endContainer, pagina.range.endOffset);
+      tramo = anclar(vista, pagina.section.current, inicio, this.fraccionInicio);
+    }
+    clearTimeout(this.esperaSeleccion);
+    this.avanzando = true;
+    // Foliate mantiene next() pendiente un instante después de mostrar la
+    // página. Desde el primer fotograma ya debe responder al dedo en esa página.
+    const extender = () => {
+      if (!this.avanzando || this.vista !== vista || this.docSeleccion !== doc) return;
+      const nueva = vista.lastLocation;
+      if (!nueva?.range || !nueva.section || nueva.cfi === pagina.cfi) return;
+      if (tramo && nueva.section.current === pagina.section?.current) return;
+      const rango = primeraPalabra(nueva.range);
+      if (!rango) return;
+      if (rango.startContainer.ownerDocument === doc) {
+        rango.setStart(inicio.startContainer, inicio.startOffset);
+      } else if (tramo) {
+        this.tramos.push(tramo);
+        this.fraccionInicio = nueva.fraction ?? this.ultimaFraccion;
+      }
+      seleccionarRango(rango);
+      this.leerSeleccion(rango.startContainer.ownerDocument!, nueva.section.current);
+      this.avanzando = false;
+    };
+    vista.addEventListener("relocate", extender);
+    try {
+      await vista.next();
+    } finally {
+      vista.removeEventListener("relocate", extender);
+      this.avanzando = false;
+    }
   }
 
   /** En horizontal el libro llega hasta los bordes. El extremo que se mueve es el
@@ -217,53 +286,79 @@ export class Lector {
   }
 
   teclado(ev: KeyboardEvent) {
+    if (ev.shiftKey && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) return;
     if (ev.key === "Escape" && this.docSeleccion) this.limpiarSeleccion();
+    if (ev.key === "PageDown" && this.docSeleccion) {
+      ev.preventDefault();
+      void this.continuarSeleccion();
+      return;
+    }
     if (ev.key === "ArrowLeft" || ev.key === "PageUp") this.anterior();
     if (ev.key === "ArrowRight" || ev.key === "PageDown" || ev.key === " ") this.siguiente();
   }
 
-  // La primera vez esperamos a que se estabilice. Con la paleta a la vista, el
-  // siguiente toque ya tiene que actuar sobre el último ajuste de las manijas.
+  // El siguiente toque ya tiene que actuar sobre el último ajuste de las manijas.
   private escucharSeleccion(doc: Document, index: number) {
-    let espera: ReturnType<typeof setTimeout> | undefined;
+    // La captura llega antes del paginador. Así la selección no programa un
+    // retroceso en paralelo con el avance que decide ArrastreSeleccion.
     doc.addEventListener("selectionchange", () => {
-      clearTimeout(espera);
+      if (this.avanzando || !doc.defaultView?.frameElement?.isConnected) return;
+      clearTimeout(this.esperaSeleccion);
       // Al tocar la paleta Android puede quitar la selección antes de enviar el
       // clic. Damos margen a ese clic antes de ocultar la barra.
-      if (this.docSeleccion === doc && !doc.getSelection()?.isCollapsed) this.leerSeleccion(doc, index);
-      else espera = setTimeout(() => this.leerSeleccion(doc, index), 250);
-    });
+      if (!doc.getSelection()?.isCollapsed) this.leerSeleccion(doc, index);
+      else this.esperaSeleccion = setTimeout(() => this.leerSeleccion(doc, index), 250);
+    }, true);
   }
 
   private leerSeleccion(doc: Document, index: number) {
     const seleccion = doc.getSelection();
-    const cita = seleccion?.toString().trim() ?? "";
-    if (!seleccion || seleccion.isCollapsed || seleccion.rangeCount === 0 || !cita || !this.vista) {
+    const cita = seleccion?.toString().trim();
+    if (!seleccion || seleccion.isCollapsed || !cita || !this.vista) {
       if (this.docSeleccion === doc) {
         this.docSeleccion = null;
+        this.tramos = [];
         this.eventos.alSeleccionar?.(null);
       }
       return;
     }
     const rango = seleccion.getRangeAt(0).cloneRange();
     const vista = this.vista;
-    const fraccion = this.ultimaFraccion;
+    if (!this.docSeleccion) this.fraccionInicio = this.ultimaFraccion;
+    const fraccion = this.fraccionInicio;
+    const tramos = this.tramos.slice();
     this.docSeleccion = doc;
     // Leer el contexto recorre el capítulo. No lo hacemos en cada movimiento del dedo.
-    this.eventos.alSeleccionar?.(() => ({
-      cfi: vista.getCFI(index, rango),
-      fraccion,
-      cita,
-      ...contexto(rango, doc),
-    }));
+    this.eventos.alSeleccionar?.(() => {
+      const ultimo = anclar(vista, index, rango, fraccion, cita);
+      if (!tramos.length) return ultimo;
+      return {
+        ...tramos[0],
+        continuaciones: [...tramos.slice(1), ultimo].map((t) => t.cfi),
+        cita: [...tramos, ultimo].map((t) => t.cita).join("\n\n"),
+        sufijo: ultimo.sufijo,
+      };
+    });
   }
 
   private cerrar() {
+    clearTimeout(this.esperaSeleccion);
+    this.arrastre.cancelar();
+    this.tramos = [];
     this.vista?.close();
     this.vista?.remove();
     this.vista = null;
     this.docSeleccion = null;
   }
+}
+
+function anclar(vista: VistaFoliate, index: number, rango: Range, fraccion: number, cita = rango.toString().trim()): Ancla {
+  return {
+    cfi: vista.getCFI(index, rango),
+    fraccion,
+    cita,
+    ...contexto(rango, rango.startContainer.ownerDocument!),
+  };
 }
 
 // Foliate detecta toques sobre las palabras. Como el punto queda a su izquierda,
