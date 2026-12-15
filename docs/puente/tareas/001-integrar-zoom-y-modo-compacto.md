@@ -1,6 +1,6 @@
 # 001 · Integrar el arreglo del zoom y el modo compacto, y publicar v0.3.3
 
-Estado: hecha
+Estado: revisada (Claude leyó el informe el 2026-12-15; código sin revisar en detalle)
 Rama: (no hace falta: es una fusión)
 Integrar: sí
 Publicar: sí, v0.3.3, SOLO cuando Juan lo diga (al decirlo, cambia el estado a pendiente)

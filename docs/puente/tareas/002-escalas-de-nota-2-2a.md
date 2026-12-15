@@ -1,6 +1,6 @@
 # 002 · Escalas de nota (entrega 2.2a): al margen, de capítulo y cuaderno del libro
 
-Estado: hecha
+Estado: revisada (Claude leyó el informe el 2026-12-15; código sin revisar en detalle)
 Rama: codex/002-escalas-de-nota
 Integrar: sí
 Publicar: no (Juan decide; probablemente junto con el diseño, como v0.4.0)
