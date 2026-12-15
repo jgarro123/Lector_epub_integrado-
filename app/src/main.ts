@@ -41,7 +41,8 @@ function verVista(vista: "biblioteca" | "lector") {
 
 const lector = new Lector(zona, {
   async alMoverse(ubicacion: Ubicacion) {
-    void notas.guardarPendiente(); // al pasar de página, la nota que se escribe queda guardada
+    void notas.guardarPendiente();
+    if (!botonCapitulo.disabled) notas.actualizarPagina(ubicacion.cfi);
     if (ubicacion.fraction !== undefined) {
       const capitulo = ubicacion.tocItem?.label ? ` · ${ubicacion.tocItem.label}` : "";
       progreso.textContent = `${Math.round(ubicacion.fraction * 100)} %${capitulo}`;
@@ -98,12 +99,14 @@ async function abrirLibro(libroId: string) {
   // Foliate anuncia el primer porcentaje antes de terminar de inicializar la vista.
   // Hasta entonces el lector todavía no puede identificar el capítulo de la nota.
   botonCapitulo.disabled = true;
+  notas.actualizarPagina();
   verVista("lector");
   await guardarLibroAbierto(libroId);
   try {
     const marcas = await notas.cargarLibro(libroId); // una marca por pasaje, aunque haya varias notas
     await lector.abrir(archivo, avance?.cfi, marcas);
     botonCapitulo.disabled = false;
+    notas.actualizarPagina(lector.ubicacionActual());
   } catch (error) {
     console.error(error);
     libroActual = null;

@@ -2,11 +2,11 @@
 // La pantalla solo llama a estas funciones; las reglas (versión, creadoEn inmutable,
 // borrado lógico, paleta estable) viven en el núcleo y están probadas allí.
 import {
-  borrarNota, crearEntradaCuaderno, crearNotaCapitulo, crearNotaMargen, crearSubrayado,
+  borrarNota, crearEntradaCuaderno, crearMarcador, crearNotaCapitulo, crearNotaMargen, crearSubrayado,
   cuadernoDelLibro, editarNota, notasDelLibro, type Ancla, type CambiosNota, type EstiloMarca, type Nota,
 } from "./core/notas";
 import { PALETA_INICIAL, usarColor } from "./core/paleta";
-import { cargarNota, cargarPaleta, guardarCapituloSiFalta, guardarNota, guardarPaleta, listarNotasDeLibro } from "./almacen";
+import { cargarNota, cargarPaleta, guardarSiFalta, guardarNota, guardarPaleta, listarNotasDeLibro } from "./almacen";
 
 /** Las notas vivas de un libro, en el orden en que aparecen. */
 export async function notasDe(libroId: string): Promise<Nota[]> {
@@ -21,7 +21,11 @@ export async function anotarMargen(libroId: string, ancla: Ancla, dispositivoId:
 
 /** Solo al empezar a escribir. Para abrir la hoja basta con consultar las notas existentes. */
 export function anotarCapitulo(libroId: string, ancla: Ancla, capitulo: string, dispositivoId: string): Promise<Nota> {
-  return guardarCapituloSiFalta(crearNotaCapitulo({ libroId, ancla, capitulo, dispositivoId }));
+  return guardarSiFalta(crearNotaCapitulo({ libroId, ancla, capitulo, dispositivoId }));
+}
+
+export function marcarPagina(libroId: string, ancla: Ancla, capitulo: string, dispositivoId: string): Promise<Nota> {
+  return guardarSiFalta(crearMarcador({ libroId, ancla, capitulo, dispositivoId }));
 }
 
 export async function cuadernoDe(libroId: string): Promise<Nota[]> {

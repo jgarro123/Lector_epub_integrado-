@@ -179,7 +179,7 @@ body[data-vista="lector"] #barra:has(#btn-notas[aria-expanded="true"]) { z-index
   line-height: 1.1;
   padding-inline: var(--e1);
 }
-#barra svg {
+#barra svg, #barra-seleccion svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -213,6 +213,8 @@ body[data-vista="lector"] #barra:has(#btn-notas[aria-expanded="true"]) { z-index
   right: 0;
   width: max-content;
   max-width: calc(100vw - 80px);
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 64px);
+  overflow-y: auto;
   background: var(--superficie);
   border: 1px solid var(--borde);
   border-top: 2px solid var(--acento);
@@ -232,6 +234,18 @@ body[data-vista="lector"] #barra:has(#btn-notas[aria-expanded="true"]) { z-index
 #menu-notas svg { flex: none; width: 18px; height: 18px; }
 #menu-notas button:disabled { color: var(--tenue); }
 #menu-notas button:focus-visible { outline-offset: -2px; }
+/* Un separador en la esquina identifica la página guardada sin añadir otro botón. */
+#btn-notas.pagina-marcada::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 9px;
+  height: 14px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+  background: var(--acento);
+}
+#btn-notas.pagina-marcada + #menu-notas #btn-marcar-pagina svg { color: var(--acento); }
 @media (hover: hover) {
   #barra :is(.accion-lector, #menu-notas button):enabled:hover { background: var(--hundido); }
 }
@@ -563,6 +577,23 @@ foliate-view {
   white-space: nowrap;
 }
 #version { color: var(--tenue); font-size: 11px; letter-spacing: 0.04em; }
+#pie:has(#btn-anotar-marcador:not([hidden])) :is(#progreso, #version) { display: none; }
+#pie #btn-anotar-marcador {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font-size: 12px;
+  text-transform: none;
+  white-space: normal;
+  color: var(--tinta);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+#btn-anotar-marcador strong { color: var(--acento); text-decoration: underline; margin-inline-start: var(--e1); }
+@media (max-width: 400px) {
+  #pie #btn-anotar-marcador strong { display: block; }
+}
 /* En la biblioteca el pie solo lleva la versión: se aligera. */
 body[data-vista="biblioteca"] #pie { border-top-width: 1px; border-top-color: var(--borde); }
 
@@ -608,10 +639,12 @@ body[data-vista="biblioteca"] #pie { border-top-width: 1px; border-top-color: va
 
 /* =============================================================================================
    Notas (entrega 2.1): la barra de selección y el globo de una nota. Ver docs/diseno.md §6.
-   Las dos «hojas» van fijas abajo, pegadas encima del pie, para no chocar con el menú de
-   Android (Copiar, Compartir), que sale encima de la selección.
+   Las hojas aparecen al empezar a escribir. Mientras se selecciona, la paleta usa el pie.
    ============================================================================================= */
-:root { --alto-pie: calc(var(--toque) + 2 * var(--e2) + 2px); }
+:root {
+  --alto-controles: calc(var(--toque) + 2 * var(--e2) + 2px);
+  --alto-pie: var(--alto-controles);
+}
 
 .hoja {
   position: fixed;
@@ -690,11 +723,79 @@ body[data-vista="biblioteca"] .hoja { display: none; }
 .estilo-ondulado { text-decoration-line: underline; text-decoration-style: wavy; text-decoration-color: color-mix(in oklab, var(--color-nota, var(--apoyo)) 80%, var(--tinta)); }
 .estilo-marca[aria-pressed="true"] { border: 1.5px solid var(--tinta); box-shadow: 2px 2px 0 var(--tinta); }
 
-/* Separadores finos entre grupos de la barra */
-#barra-seleccion > * + * { padding-left: var(--e3); border-left: 1px solid var(--borde); }
-#barra-seleccion > .color-amplio { padding-left: 0; border-left: 1.5px dashed var(--tenue); margin-left: calc(-1 * var(--e1)); }
-#btn-nota-seleccion { margin-left: auto; background: var(--acento); color: var(--sobre-acento); border-color: var(--tinta); padding: 0 var(--e4); }
-#barra-seleccion > #btn-nota-seleccion { border-left: 1.5px solid var(--tinta); padding-left: var(--e4); }
+/* El pie sigue reservando su altura, incluso mientras la paleta ocupa su lugar.
+   Así el motor del EPUB no pagina otra vez ni mueve las manijas de selección. */
+body[data-vista="lector"]:has(#barra-seleccion:not([hidden])) #pie { visibility: hidden; }
+body[data-vista="lector"] #barra-seleccion:not([hidden]) {
+  position: fixed;
+  z-index: 20;
+  left: env(safe-area-inset-left);
+  right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom);
+  height: var(--alto-controles);
+  border-top: 2px solid var(--tinta);
+  background: var(--superficie);
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  gap: var(--e2);
+  padding-inline: var(--e1);
+  overflow-x: auto;
+}
+#barra-seleccion :is(.colores, .estilos), #opciones-seleccion {
+  display: flex;
+  align-items: center;
+  gap: var(--e1);
+}
+#barra-seleccion button { padding-inline: var(--e2); box-shadow: none; }
+#barra-seleccion .color-paleta {
+  /* El borde transparente también se puede tocar, incluso en el teléfono. */
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color) 60%, var(--tinta));
+}
+#barra-seleccion .color-amplio:focus-within { outline: 2px solid var(--apoyo); }
+/* Al volver a los colores se sigue viendo cómo quedará el trazo. */
+#barra-seleccion:has(.estilo-linea[aria-pressed="true"]) .color-paleta::after,
+#barra-seleccion:has(.estilo-ondulado[aria-pressed="true"]) .color-paleta::after {
+  content: "A";
+  font: 18px var(--letra-pagina);
+  color: #262422;
+  text-shadow: 0 0 3px #fff;
+  text-decoration: underline 2px;
+  text-underline-offset: 3px;
+}
+#barra-seleccion:has(.estilo-ondulado[aria-pressed="true"]) .color-paleta::after { text-decoration-style: wavy; }
+#btn-nota-seleccion { min-width: var(--toque); background: var(--acento); color: var(--sobre-acento); }
+#btn-mas-seleccion, #btn-volver-colores { display: none; }
+@media (max-width: 720px) {
+  #barra-seleccion :is(.colores, .estilos), #opciones-seleccion { gap: 0; }
+  body[data-vista="lector"] #barra-seleccion:not([hidden]) { gap: var(--e1); }
+  #btn-mas-seleccion, #btn-volver-colores {
+    display: grid;
+    place-items: center;
+    min-width: var(--toque);
+    border: 0;
+    background: transparent;
+  }
+  #barra-seleccion:not(.mas) #opciones-seleccion,
+  #barra-seleccion.mas :is(#colores-seleccion, #btn-nota-seleccion, #btn-mas-seleccion) { display: none; }
+  #opciones-seleccion .color-amplio { order: 1; margin-left: var(--e1); }
+  #barra-seleccion .estilo-marca { min-width: var(--toque); padding-inline: 1.6vw; }
+  #btn-margen-seleccion { margin-left: var(--e1); }
+}
+@media (max-width: 390px) {
+  body[data-vista="lector"] #barra-seleccion:not([hidden]) { padding-inline: 0; }
+  #barra-seleccion button { padding-inline: var(--e1); }
+  #barra-seleccion .estilo-marca { padding-inline: 2px; font-size: 15px; }
+  #barra-seleccion #btn-nota-seleccion { min-width: clamp(44px, 15vw, 56px); }
+  #barra-seleccion :is(#btn-nota-seleccion, #btn-margen-seleccion) { font-size: 11px; letter-spacing: 0; }
+}
+@media (max-width: 340px) {
+  #barra-seleccion .estilo-marca { padding-inline: 1px; font-size: 14px; }
+  #barra-seleccion #btn-margen-seleccion { padding-inline: 2px; }
+  #opciones-seleccion .color-amplio, #btn-margen-seleccion { margin-left: 2px; }
+}
 
 /* ---------- El globo: una ficha de nota ---------- */
 #globo-nota {
@@ -947,6 +1048,9 @@ html[data-modo="oscuro"] foliate-view { --overlayer-highlight-opacity: 0.3; --ov
 #globo-nota[data-sin-color] :is(.colores, .color-amplio, .estilos) { display: none; }
 #globo-nota[data-sin-color] #globo-cita { background: none; }
 #globo-nota[data-tipo="nota_margen"]:not(.de-claude)::before { content: "Al margen"; }
+#globo-nota[data-tipo="marcador"]::before { content: "Marcador"; }
+#globo-nota[data-tipo="marcador"] #globo-cita::before,
+#globo-nota[data-tipo="marcador"] #globo-cita::after { content: none; }
 #globo-navegacion:not([hidden]), .hoja-notas header {
   display: flex;
   align-items: center;
@@ -986,7 +1090,36 @@ html[data-modo="oscuro"] foliate-view { --overlayer-highlight-opacity: 0.3; --ov
 }
 #btn-borrar-capitulo { align-self: flex-end; }
 #btn-borrar-capitulo.armado, #error-notas { color: var(--acento); }
-#lista-cuaderno { list-style: none; margin: 0; padding: 0; overflow: auto; }
+#lista-cuaderno, #lista-marcadores { list-style: none; margin: 0; padding: 0; overflow: auto; }
+#lista-marcadores > li {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  padding: var(--e2) var(--e1);
+  border-top: 1px dashed var(--borde);
+}
+#lista-marcadores button { font-size: 12px; text-transform: none; letter-spacing: normal; box-shadow: none; }
+#lista-marcadores .ir-marcador {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: var(--e1);
+  color: var(--acento);
+  overflow-wrap: anywhere;
+}
+.ir-marcador span:last-child {
+  margin-top: var(--e1);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font: 17px/1.25 var(--letra-pagina);
+  color: var(--tinta);
+}
+.ir-marcador p { margin: 0; }
 .entrada-cuaderno {
   display: flex;
   align-items: center;
@@ -1000,9 +1133,7 @@ html[data-modo="oscuro"] foliate-view { --overlayer-highlight-opacity: 0.3; --ov
 .texto-entrada > :first-child { margin-top: 0; }
 .texto-entrada > :last-child { margin-bottom: 0; }
 @media (max-width: 760px) {
-  .hoja-notas, #barra-seleccion { padding-inline: var(--e2); }
-  #barra-seleccion { gap: var(--e2); max-height: 60dvh; overflow-y: auto; }
-  #colores-seleccion { gap: var(--e1); }
+  .hoja-notas { padding-inline: var(--e2); }
 }
 
 .pagina-pie { padding-top: var(--e3); display: flex; justify-content: flex-end; }
@@ -1018,6 +1149,15 @@ html[data-modo="oscuro"] foliate-view { --overlayer-highlight-opacity: 0.3; --ov
 
 @media (max-height: 540px) {
   :root { --alto-pie: 0px; } /* las hojas (notas, panel «Aa») se apoyan en el borde de abajo */
+
+  /* Sin pie reservado, dejamos libre el lado de la manija que se está moviendo. */
+  body[data-vista="lector"] #barra-seleccion.arriba:not([hidden]) {
+    top: env(safe-area-inset-top);
+    bottom: auto;
+    border-top: 0;
+    border-bottom: 2px solid var(--tinta);
+  }
+  body[data-vista="lector"]:has(#barra-seleccion:not([hidden])) :is(#barra, .pestana-barras) { visibility: hidden; }
 
   body[data-vista="lector"] #barra,
   body[data-vista="lector"] #pie {

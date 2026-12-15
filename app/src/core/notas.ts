@@ -3,7 +3,7 @@
 // El modelo completo está en la especificación §2.5 y en el draw.io (pestaña 6).
 import { SCHEMA_VERSION } from "./modelo";
 
-export type TipoNota = "subrayado" | "nota_margen" | "nota_capitulo" | "nota_libro" | "consulta";
+export type TipoNota = "subrayado" | "nota_margen" | "nota_capitulo" | "nota_libro" | "marcador" | "consulta";
 export type EstiloMarca = "fondo" | "linea" | "ondulado";
 
 /** Dónde está la nota dentro del libro. */
@@ -21,7 +21,7 @@ export interface Nota {
   autor: "yo" | "claude";
   dispositivoId: string; // dónde se creó
   tipo: TipoNota;
-  capitulo?: string; // título del índice cuando la nota es de capítulo
+  capitulo?: string; // título del índice para capítulos y marcadores
   ancla?: Ancla; // vacía en las notas del cuaderno del libro
   color?: string; // hex; las notas de Claude no usan color (§3.4)
   estilo?: EstiloMarca;
@@ -73,6 +73,11 @@ export function crearNotaMargen(datos: DatosNota & { ancla: Ancla }): Nota {
 
 export function crearNotaCapitulo(datos: DatosNota & { ancla: Ancla; capitulo: string }): Nota {
   return { ...notaNueva(datos, "nota_capitulo"), ancla: datos.ancla, capitulo: datos.capitulo };
+}
+
+/** El lugar basta para guardar un marcador. La nota se puede añadir más adelante. */
+export function crearMarcador(datos: DatosNota & { ancla: Ancla; capitulo: string }): Nota {
+  return { ...notaNueva(datos, "marcador"), ancla: datos.ancla, capitulo: datos.capitulo };
 }
 
 export function crearEntradaCuaderno(datos: DatosNota): Nota {

@@ -158,20 +158,20 @@ export class HojasNotas {
 }
 
 // Devuelve la función que cancela la confirmación al cambiar de nota o cerrar.
-export function confirmarBorrado(boton: HTMLElement, borrar: () => void) {
+export function confirmarBorrado(boton: HTMLElement, borrar: () => void, etiqueta = () => "Borrar") {
   let armado: ReturnType<typeof setTimeout> | undefined;
   function desarmar() {
     clearTimeout(armado);
     armado = undefined;
     boton.classList.remove("armado");
-    boton.textContent = "Borrar";
+    boton.textContent = etiqueta();
   }
   boton.onclick = () => {
     if (armado) {
       desarmar();
       borrar();
     } else {
-      boton.textContent = "¿Borrar? Toca otra vez";
+      boton.textContent = `¿${etiqueta()}? Toca otra vez`;
       boton.classList.add("armado");
       armado = setTimeout(desarmar, 4000);
     }

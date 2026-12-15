@@ -1,7 +1,7 @@
 // Pruebas del núcleo de notas y de la paleta del libro.
 import { describe, expect, it } from "vitest";
 import {
-  borrarNota, crearEntradaCuaderno, crearNotaCapitulo, crearNotaMargen, crearSubrayado,
+  borrarNota, crearEntradaCuaderno, crearMarcador, crearNotaCapitulo, crearNotaMargen, crearSubrayado,
   cuadernoDelLibro, editarNota, esLarga, notasDelLibro, type Ancla,
 } from "./notas";
 import { SCHEMA_VERSION } from "./modelo";
@@ -32,8 +32,9 @@ describe("escalas de nota", () => {
   const margen = crearNotaMargen({ ...datos, ancla: punto });
   const capitulo = crearNotaCapitulo({ ...datos, ancla: punto, capitulo: "La partida" });
   const entrada = crearEntradaCuaderno(datos);
+  const marcador = crearMarcador({ ...datos, ancla: punto, capitulo: "La partida" });
 
-  it.each([margen, capitulo, entrada])("$tipo nace vacía, sin color ni estilo, con versión y fechas iniciales", (n) => {
+  it.each([margen, capitulo, entrada, marcador])("$tipo nace vacía, sin color ni estilo, con versión y fechas iniciales", (n) => {
     expect(n).toMatchObject({
       contenido: "", autor: "yo", version: 1, borrado: false, schemaVersion: SCHEMA_VERSION,
       creadoEn: datos.ahora.toISOString(), actualizadoEn: datos.ahora.toISOString(),
@@ -42,7 +43,8 @@ describe("escalas de nota", () => {
     expect(n.estilo).toBeUndefined();
   });
 
-  it("solo las notas al margen y de capítulo llevan ancla", () => {
+  it("el margen, el capítulo y el marcador llevan ancla, el cuaderno queda libre", () => {
+    expect(marcador).toMatchObject({ tipo: "marcador", ancla: punto, capitulo: "La partida" });
     expect(margen).toMatchObject({ tipo: "nota_margen", ancla: punto });
     expect(capitulo).toMatchObject({ tipo: "nota_capitulo", ancla: punto, capitulo: "La partida" });
     expect(entrada.tipo).toBe("nota_libro");

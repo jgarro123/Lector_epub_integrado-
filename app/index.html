@@ -34,7 +34,7 @@
         </button>
         <div id="menu-notas" role="group" aria-labelledby="btn-notas" hidden>
           <button id="btn-nota-capitulo" aria-controls="hoja-capitulo" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4ZM9 8h6"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l4 4v14H5ZM15 3v5h5M9 12h7m-7 4h5"/></svg>
             Nota del capítulo
           </button>
           <button id="btn-cuaderno" aria-controls="hoja-cuaderno">
@@ -43,6 +43,14 @@
               <path d="M3 7h4m-4 5h4m-4 5h4m4-9h5m-5 4h4"/>
             </svg>
             Cuaderno del libro
+          </button>
+          <button id="btn-marcar-pagina" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4ZM9 10h6m-3-3v6"/></svg>
+            <span>Marcar esta página</span>
+          </button>
+          <button id="btn-marcadores" aria-controls="hoja-marcadores" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12v15l-6-4-6 4ZM8 3h12v14"/></svg>
+            Ver marcadores
           </button>
         </div>
       </div>
@@ -91,14 +99,22 @@
     <main id="zona-lectura"></main>
     <p id="error-notas" role="alert" hidden>No se pudo completar el cambio en las notas. Vuelve a intentarlo.</p>
 
-    <!-- Barra de selección (Fase 2.1): aparece al seleccionar texto. Va fija abajo para no chocar
-         con el menú propio de Android, que sale encima de la selección. -->
-    <section id="barra-seleccion" class="hoja" aria-label="Subrayar la selección" hidden>
+    <!-- Durante la selección usamos el sitio del pie. En teléfono, «Más» cambia
+         las herramientas de la misma fila sin desplegar nada encima del párrafo. -->
+    <section id="barra-seleccion" aria-label="Subrayar la selección" hidden>
       <div id="colores-seleccion" class="colores"></div>
-      <label class="color-amplio" title="Más colores">+<input id="color-amplio-seleccion" type="color" /></label>
-      <div id="estilos-seleccion" class="estilos"></div>
+      <div id="opciones-seleccion">
+        <button id="btn-volver-colores" aria-label="Volver a los colores">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+        </button>
+        <label class="color-amplio" title="Más colores">+<input id="color-amplio-seleccion" aria-label="Más colores" type="color" /></label>
+        <div id="estilos-seleccion" class="estilos" role="group" aria-label="Estilo del subrayado"></div>
+        <button id="btn-margen-seleccion">Al margen</button>
+      </div>
       <button id="btn-nota-seleccion">Nota</button>
-      <button id="btn-margen-seleccion">Al margen</button>
+      <button id="btn-mas-seleccion" aria-label="Más opciones de subrayado y nota al margen" aria-controls="opciones-seleccion">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.1m6.9 0h.1m6.9 0h.1" stroke-width="3.5"/></svg>
+      </button>
     </section>
 
     <!-- Globo de un subrayado: su cita, su nota y lo que se puede hacer con ella -->
@@ -142,6 +158,15 @@
       <ul id="lista-cuaderno"></ul>
     </section>
 
+    <section id="hoja-marcadores" class="hoja hoja-notas" aria-labelledby="titulo-marcadores" hidden>
+      <header>
+        <h2 id="titulo-marcadores">Marcadores</h2>
+        <button id="btn-cerrar-marcadores" aria-label="Cerrar los marcadores">✕</button>
+      </header>
+      <p id="marcadores-vacio" class="tenue">Todavía no hay marcadores. En Notas, toca «Marcar esta página» para guardar tu lugar.</p>
+      <ul id="lista-marcadores"></ul>
+    </section>
+
     <!-- Panel «Aa»: la página a tu medida (letra, tamaño, márgenes, tema). Lo llena pantalla-pagina.ts -->
     <section id="panel-pagina" class="hoja" aria-label="La página" hidden></section>
 
@@ -149,6 +174,7 @@
     <footer id="pie">
       <button id="btn-anterior" aria-label="Página anterior">‹</button>
       <span id="progreso"></span>
+      <button id="btn-anotar-marcador" hidden>Página marcada <strong>Añadir nota</strong></button>
       <button id="btn-siguiente" aria-label="Página siguiente">›</button>
       <span id="version"></span>
     </footer>

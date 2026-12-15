@@ -5,6 +5,7 @@
 import "foliate-js/view.js";
 import { colorDeTrazo } from "./tema-libro";
 import { Overlayer } from "foliate-js/overlayer.js";
+import { collapse } from "foliate-js/epubcfi.js";
 import type { Ancla, EstiloMarca } from "./core/notas";
 
 // foliate-js está escrito en JavaScript y no trae "tipos" de TypeScript.
@@ -12,6 +13,7 @@ import type { Ancla, EstiloMarca } from "./core/notas";
 export interface Ubicacion {
   fraction?: number; // avance en el libro, de 0 a 1
   cfi?: string; // posición exacta en formato estándar EPUB (CFI)
+  range?: Range; // texto visible de esta página
   tocItem?: { label?: string }; // capítulo actual según el índice
   section?: { current: number }; // índice del documento en el EPUB
 }
@@ -26,6 +28,8 @@ interface VistaFoliate extends HTMLElement {
   close(): void;
   goLeft(): Promise<void>;
   goRight(): Promise<void>;
+  goTo(destino: string | number): Promise<unknown>;
+  resolveCFI(cfi: string): { index: number };
   lastLocation?: Ubicacion;
   getCFI(index: number, range?: Range): string;
   addAnnotation(anotacion: Anotacion): Promise<unknown>;
@@ -34,8 +38,8 @@ interface VistaFoliate extends HTMLElement {
   renderer: HTMLElement & { setStyles?(css: string): void };
 }
 
-/** Lo que se seleccionó con el dedo (o el ratón), listo para convertirse en subrayado. */
-export type Seleccion = Ancla;
+/** Solo al tocar una herramienta calculamos el CFI y el contexto del pasaje. */
+export type Seleccion = () => Ancla;
 
 /** Cómo se dibuja una marca. */
 export type Marca =
@@ -134,6 +138,33 @@ export class Lector {
     };
   }
 
+  /** Un marcador apunta al inicio del texto visible. El número de página cambia
+   * con la letra o al girar el dispositivo, pero ese punto del EPUB sigue ahí. */
+  paginaActual(): { ancla: Ancla; capitulo: string } | null {
+    const posicion = this.vista?.lastLocation;
+    if (!posicion?.cfi) return null;
+    const capitulo = this.capituloActual()?.etiqueta ?? "Página";
+    const texto = posicion.range?.toString().replace(/\s+/g, " ").trim() ?? "";
+    const inicio = texto.startsWith(capitulo) ? texto.slice(capitulo.length).trimStart() : texto;
+    const cita = inicio.length > 85 ? inicio.slice(0, 85).trimEnd() + "…" : inicio;
+    return {
+      capitulo,
+      ancla: { cfi: collapse(posicion.cfi), fraccion: posicion.fraction ?? 0, cita, prefijo: "", sufijo: "" },
+    };
+  }
+
+  ubicacionActual() {
+    return this.vista?.lastLocation?.cfi;
+  }
+
+  async irAMarcador(cfi: string) {
+    const vista = this.vista;
+    if (!vista) return;
+    // Las páginas sin un rango de texto solo proporcionan el CFI de su sección.
+    const destino = cfi.includes("!") ? cfi : vista.resolveCFI(cfi).index;
+    if (!await vista.goTo(destino)) throw new Error("No se encontró la página del marcador.");
+  }
+
   /** Dibuja (o vuelve a dibujar, si cambió de color o estilo) una marca. */
   async ponerMarca(marca: Marca) {
     this.marcas.set(marca.cfi, marca);
@@ -150,6 +181,19 @@ export class Lector {
     this.docSeleccion?.getSelection()?.removeAllRanges();
     this.docSeleccion = null;
     this.eventos.alSeleccionar?.(null);
+  }
+
+  /** En horizontal el libro llega hasta los bordes. El extremo que se mueve es el
+   * foco de la selección, incluso si se arrastra desde abajo hacia arriba. */
+  seleccionEnMitadInferior(): boolean {
+    const seleccion = this.docSeleccion?.getSelection();
+    if (!seleccion?.rangeCount || !seleccion.focusNode) return false;
+    const rango = seleccion.getRangeAt(0);
+    const rects = rango.getClientRects();
+    const alInicio = seleccion.focusNode === rango.startContainer && seleccion.focusOffset === rango.startOffset;
+    const extremo = rects[alInicio ? 0 : rects.length - 1];
+    const marco = this.docSeleccion?.defaultView?.frameElement?.getBoundingClientRect();
+    return !!extremo && (marco?.top ?? 0) + extremo.top + extremo.height / 2 > window.innerHeight / 2;
   }
 
   /** Cambia los estilos del libro (por ejemplo, al pasar de claro a oscuro) sin cerrarlo. */
@@ -173,17 +217,21 @@ export class Lector {
   }
 
   teclado(ev: KeyboardEvent) {
+    if (ev.key === "Escape" && this.docSeleccion) this.limpiarSeleccion();
     if (ev.key === "ArrowLeft" || ev.key === "PageUp") this.anterior();
     if (ev.key === "ArrowRight" || ev.key === "PageDown" || ev.key === " ") this.siguiente();
   }
 
-  // La selección cambia muchas veces mientras se arrastran las manijas: esperamos a que
-  // se quede quieta un momento antes de avisar.
+  // La primera vez esperamos a que se estabilice. Con la paleta a la vista, el
+  // siguiente toque ya tiene que actuar sobre el último ajuste de las manijas.
   private escucharSeleccion(doc: Document, index: number) {
     let espera: ReturnType<typeof setTimeout> | undefined;
     doc.addEventListener("selectionchange", () => {
       clearTimeout(espera);
-      espera = setTimeout(() => this.leerSeleccion(doc, index), 250);
+      // Al tocar la paleta Android puede quitar la selección antes de enviar el
+      // clic. Damos margen a ese clic antes de ocultar la barra.
+      if (this.docSeleccion === doc && !doc.getSelection()?.isCollapsed) this.leerSeleccion(doc, index);
+      else espera = setTimeout(() => this.leerSeleccion(doc, index), 250);
     });
   }
 
@@ -197,14 +245,17 @@ export class Lector {
       }
       return;
     }
-    const rango = seleccion.getRangeAt(0);
+    const rango = seleccion.getRangeAt(0).cloneRange();
+    const vista = this.vista;
+    const fraccion = this.ultimaFraccion;
     this.docSeleccion = doc;
-    this.eventos.alSeleccionar?.({
-      cfi: this.vista.getCFI(index, rango),
-      fraccion: this.ultimaFraccion,
+    // Leer el contexto recorre el capítulo. No lo hacemos en cada movimiento del dedo.
+    this.eventos.alSeleccionar?.(() => ({
+      cfi: vista.getCFI(index, rango),
+      fraccion,
       cita,
       ...contexto(rango, doc),
-    });
+    }));
   }
 
   private cerrar() {

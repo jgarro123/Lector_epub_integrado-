@@ -9,8 +9,10 @@ import type { Lector, Marca, Seleccion } from "./lector";
 import type { EstiloMarca, Nota } from "./core/notas";
 import { esLarga } from "./core/notas";
 import { markdownAHtml } from "./markdown";
-import { anotarMargen, cambiarNota, notasDe, paletaDe, quitarNota, subrayar } from "./notas";
+import { anotarMargen, cambiarNota, marcarPagina, notasDe, paletaDe, quitarNota, subrayar } from "./notas";
 import { confirmarBorrado, HojasNotas } from "./hojas-notas";
+import { ALTO_COMPACTO } from "./modo-compacto";
+import { Marcadores, ubicacionMarcador } from "./marcadores";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -33,6 +35,7 @@ export class PantallaNotas {
   private avisoGuardada: ReturnType<typeof setTimeout> | undefined;
   private turno: Promise<void> = Promise.resolve();
   private hojas: HojasNotas;
+  private marcadores: Marcadores;
   private reiniciarBorrar: () => void;
 
   private barra = $("barra-seleccion");
@@ -44,6 +47,40 @@ export class PantallaNotas {
     private dispositivo: Promise<string>,
   ) {
     this.hojas = new HojasNotas(dispositivo, (accion) => this.enOrden(accion));
+    this.marcadores = new Marcadores(
+      (nota) => void this.enOrden(async () => {
+        await this.cerrarEditores();
+        this.mostrarGlobo(nota, { foco: true });
+      }),
+      (cfi) => void this.enOrden(async () => {
+        await this.cerrarEditores();
+        await this.lector.irAMarcador(cfi);
+      }),
+    );
+    $("btn-marcar-pagina").onclick = () => void this.enOrden(() => this.marcarPagina());
+    $("btn-marcadores").onclick = () => void this.enOrden(() => this.abrirHoja("marcadores"));
+    // Al cambiar de herramientas con el dedo, el foco permanece en el EPUB
+    // para que el navegador conserve la selección y sus manijas.
+    this.barra.addEventListener("mousedown", (ev) => {
+      if ((ev.target as Element).closest("button")) ev.preventDefault();
+    });
+    $("btn-mas-seleccion").onclick = (ev) => {
+      this.barra.classList.add("mas");
+      if (!ev.detail) $("btn-volver-colores").focus({ preventScroll: true });
+    };
+    $("btn-volver-colores").onclick = (ev) => {
+      this.barra.classList.remove("mas");
+      if (!ev.detail) $("btn-mas-seleccion").focus({ preventScroll: true });
+    };
+    this.barra.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape") return;
+      ev.stopPropagation();
+      if (this.barra.classList.contains("mas")) $("btn-volver-colores").click();
+      else this.lector.limpiarSeleccion();
+    });
+    window.addEventListener("resize", () => {
+      if (this.seleccion) this.ubicarBarra();
+    });
     $("btn-nota-seleccion").onclick = () => void this.enOrden(() => this.subrayarConNota());
     $("btn-margen-seleccion").onclick = () => void this.enOrden(() => this.anotarMargen());
     $("btn-nota-siguiente").onclick = () => void this.enOrden(() => this.siguienteNota());
@@ -52,7 +89,7 @@ export class PantallaNotas {
     $("btn-nueva-entrada").onclick = () => void this.enOrden(async () => {
       if (this.libroId) await this.hojas.agregarEntrada(this.libroId);
     });
-    for (const id of ["btn-cerrar-capitulo", "btn-cerrar-cuaderno", "btn-aa"]) {
+    for (const id of ["btn-cerrar-capitulo", "btn-cerrar-cuaderno", "btn-cerrar-marcadores", "btn-aa"]) {
       $(id).addEventListener("click", () => void this.enOrden(() => this.cerrarEditores()));
     }
     $<HTMLInputElement>("color-amplio-seleccion").addEventListener("change", (e) =>
@@ -74,7 +111,11 @@ export class PantallaNotas {
       if (document.hidden) void this.guardarPendiente();
     });
     $("btn-cerrar-globo").onclick = () => void this.enOrden(() => this.cerrarEditores());
-    this.reiniciarBorrar = confirmarBorrado($("btn-borrar-nota"), () => void this.enOrden(() => this.borrarAbierta()));
+    this.reiniciarBorrar = confirmarBorrado(
+      $("btn-borrar-nota"),
+      () => void this.enOrden(() => this.borrarAbierta()),
+      () => this.abierta?.tipo === "marcador" ? "Quitar marcador" : "Borrar",
+    );
   }
 
   // Un cierre, un cambio de color o un segundo guardado esperan a la escritura anterior.
@@ -92,10 +133,11 @@ export class PantallaNotas {
     await this.cerrar();
     this.libroId = libroId;
     const notas = await notasDe(libroId);
+    this.marcadores.cargar(notas);
     this.notas.clear();
     const marcas = new Map<string, Marca>();
     for (const nota of notas) {
-      if (!nota.ancla || nota.tipo === "nota_capitulo") continue;
+      if (!nota.ancla || nota.tipo === "nota_capitulo" || nota.tipo === "marcador") continue;
       this.notas.set(nota.id, nota);
       const cfi = nota.ancla.cfi;
       const actual = marcas.get(cfi);
@@ -110,17 +152,36 @@ export class PantallaNotas {
     await this.enOrden(async () => {
       await this.cerrarEditores();
       this.libroId = null;
+      this.actualizarPagina();
       $("panel-pagina").hidden = true;
     });
   }
 
-  private async abrirHoja(tipo: "capitulo" | "cuaderno") {
+  actualizarPagina(cfi?: string) {
+    this.marcadores.actualizarPagina(this.libroId ? cfi : undefined);
+  }
+
+  private async marcarPagina() {
+    if (!this.libroId) return;
+    const pagina = this.lector.paginaActual();
+    if (!pagina) return;
+    await this.cerrarEditores();
+    $("panel-pagina").hidden = true;
+    this.lector.limpiarSeleccion();
+    const existente = this.marcadores.deEstaPagina;
+    if (existente) return this.mostrarGlobo(existente, { foco: true });
+    const nota = await marcarPagina(this.libroId, pagina.ancla, pagina.capitulo, await this.dispositivo);
+    this.marcadores.recordar(nota, true);
+  }
+
+  private async abrirHoja(tipo: "capitulo" | "cuaderno" | "marcadores") {
     if (!this.libroId) return;
     const abierta = !$(`hoja-${tipo}`).hidden;
     await this.cerrarEditores();
     if (abierta) return;
     $("panel-pagina").hidden = true;
     this.lector.limpiarSeleccion();
+    if (tipo === "marcadores") return this.marcadores.abrirLista();
     if (tipo === "cuaderno") return this.hojas.abrirCuaderno(this.libroId);
     const actual = this.lector.capituloActual();
     if (actual) await this.hojas.abrirCapitulo(this.libroId, actual);
@@ -133,21 +194,38 @@ export class PantallaNotas {
     return this.enOrden(() => this.mostrarSeleccion(seleccion));
   }
 
+  private ubicarBarra() {
+    this.barra.classList.toggle("arriba", window.innerHeight <= ALTO_COMPACTO && this.lector.seleccionEnMitadInferior());
+  }
+
   private async mostrarSeleccion(seleccion: Seleccion | null) {
     if (!seleccion || !this.libroId) {
       this.seleccion = null;
       this.barra.hidden = true;
       return;
     }
+    this.ubicarBarra();
+    // Mover una manija no debe reconstruir los botones ni volver a leer IndexedDB.
+    if (this.seleccion) {
+      this.seleccion = seleccion;
+      return;
+    }
     await this.cerrarEditores();
+    this.cerrarMenu();
     $("panel-pagina").hidden = true;
     this.seleccion = seleccion;
+    this.barra.classList.remove("mas");
     await this.pintarColores($("colores-seleccion"), (color) => this.elegirColor(color));
     // Elegir un estilo no subraya todavía: marca cuál se usará con el próximo color.
     const pintarEstilo = () =>
       this.pintarEstilos($("estilos-seleccion"), this.estilo, (estilo) => {
+        const conTeclado = this.barra.contains(document.activeElement);
         this.estilo = estilo;
         pintarEstilo();
+        if (this.barra.classList.contains("mas")) {
+          this.barra.classList.remove("mas");
+          if (conTeclado) $("colores-seleccion").querySelector("button")?.focus({ preventScroll: true });
+        }
       });
     pintarEstilo();
     this.barra.hidden = false;
@@ -159,14 +237,14 @@ export class PantallaNotas {
 
   private async anotarMargen() {
     if (!this.seleccion || !this.libroId) return;
-    const nota = await anotarMargen(this.libroId, this.seleccion, await this.dispositivo);
+    const nota = await anotarMargen(this.libroId, this.seleccion(), await this.dispositivo);
     await this.marcar(nota);
     this.mostrarGlobo(nota, { foco: true });
   }
 
   private async subrayarCon(color: string): Promise<Nota | undefined> {
     if (!this.seleccion || !this.libroId) return;
-    const nota = await subrayar(this.libroId, this.seleccion, color, this.estilo, await this.dispositivo);
+    const nota = await subrayar(this.libroId, this.seleccion(), color, this.estilo, await this.dispositivo);
     await this.marcar(nota);
     return nota;
   }
@@ -226,11 +304,14 @@ export class PantallaNotas {
     this.limpiarAviso();
     this.abierta = nota;
     this.barra.hidden = true;
-    $("globo-cita").textContent = nota.ancla?.cita ?? "";
+    const marcador = nota.tipo === "marcador";
+    $("globo-cita").textContent = marcador ? ubicacionMarcador(nota) : nota.ancla?.cita ?? "";
+    this.globo.setAttribute("aria-label", marcador ? "Marcador de página" : "Nota");
+    $<HTMLTextAreaElement>("editor-nota").placeholder = marcador ? "Nota opcional del marcador…" : "Escribe tu nota… se guarda sola";
     this.globo.style.setProperty("--color-nota", nota.color ?? "");
     this.globo.dataset.tipo = nota.tipo;
     this.globo.classList.toggle("de-claude", nota.autor === "claude");
-    const grupo = this.enPasaje(nota.ancla!.cfi);
+    const grupo = marcador ? [nota] : this.enPasaje(nota.ancla!.cfi);
     this.globo.toggleAttribute("data-varias", grupo.length > 1);
     $("globo-navegacion").hidden = grupo.length < 2;
     $("globo-contador").textContent = `${grupo.findIndex((n) => n.id === nota.id) + 1} de ${grupo.length}`;
@@ -289,7 +370,8 @@ export class PantallaNotas {
     if (contenido === this.abierta.contenido) return;
     // Si queda vacía, se guarda vacía: el subrayado sigue, solo que sin nota.
     const editada = await cambiarNota(this.abierta.id, { contenido });
-    this.notas.set(editada.id, editada);
+    if (editada.tipo === "marcador") this.marcadores.recordar(editada);
+    else this.notas.set(editada.id, editada);
     this.globo.classList.toggle("de-claude", editada.autor === "claude");
     if (this.abierta?.id === editada.id) this.abierta = editada;
     this.globo.classList.toggle("larga", esLarga(contenido));
@@ -312,6 +394,7 @@ export class PantallaNotas {
   private async cerrarEditores() {
     await this.guardarGlobo();
     await this.hojas.cerrar();
+    this.marcadores.cerrar();
     this.seleccion = null;
     this.barra.hidden = true;
     this.abierta = null;
@@ -336,9 +419,12 @@ export class PantallaNotas {
     const nota = this.abierta;
     if (!nota) return;
     await quitarNota(nota.id);
-    this.notas.delete(nota.id);
     this.abierta = null;
-    await this.actualizarMarca(nota.ancla!.cfi);
+    if (nota.tipo === "marcador") this.marcadores.quitar(nota.id);
+    else {
+      this.notas.delete(nota.id);
+      await this.actualizarMarca(nota.ancla!.cfi);
+    }
     await this.cerrarEditores();
   }
 

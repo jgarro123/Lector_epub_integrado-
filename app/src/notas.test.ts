@@ -2,7 +2,7 @@
 // Pruebas del servicio de notas contra la base de datos simulada.
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { anotarCapitulo, anotarMargen, cambiarNota, cuadernoDe, notasDe, nuevaEntrada, paletaDe, quitarNota, subrayar } from "./notas";
+import { anotarCapitulo, anotarMargen, cambiarNota, cuadernoDe, marcarPagina, notasDe, nuevaEntrada, paletaDe, quitarNota, subrayar } from "./notas";
 import { cargarNota } from "./almacen";
 import { PALETA_INICIAL } from "./core/paleta";
 import type { Ancla } from "./core/notas";
@@ -18,6 +18,24 @@ beforeEach(
 );
 
 describe("servicio de notas", () => {
+  it("el marcador es único por posición y libro, incluso si coinciden una nota y un subrayado", async () => {
+    const posicion = ancla(0.15);
+    const crear = () => marcarPagina("L", posicion, "Inicio", "tablet");
+    const capitulo = await anotarCapitulo("L", posicion, "Inicio", "tablet");
+    const marca = await subrayar("L", posicion, "#e0a93a", "fondo", "tablet");
+    const [a, b] = await Promise.all([crear(), crear()]);
+    expect(a.id).toBe(b.id);
+    expect((await marcarPagina("B", posicion, "Inicio", "tablet")).id).not.toBe(a.id);
+    await cambiarNota(a.id, { contenido: "Vuelvo aquí" });
+    expect(await crear()).toMatchObject({ id: a.id, contenido: "Vuelvo aquí", version: 2, creadoEn: a.creadoEn });
+    expect(await notasDe("L")).toHaveLength(3);
+    expect(await cuadernoDe("L")).toEqual([]);
+    await quitarNota(a.id);
+    expect(await cargarNota(a.id)).toMatchObject({ borrado: true, version: 3 });
+    expect((await notasDe("L")).map(n => n.id).sort()).toEqual([capitulo.id, marca.id].sort());
+    expect((await crear()).id).not.toBe(a.id);
+  });
+
   it("solo crea una nota por libro y CFI aun con dos peticiones simultáneas", async () => {
     const crear = () => anotarCapitulo("L", ancla(0.1), "Inicio", "tablet");
     const [a, b] = await Promise.all([crear(), crear()]);
