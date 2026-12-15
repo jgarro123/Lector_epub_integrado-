@@ -23,7 +23,7 @@ const parrafo = (page: Page) =>
     return { letra: s.fontFamily, tam: s.fontSize, alineacion: s.textAlign, gap: vista.renderer.getAttribute("gap") };
   });
 
-test("el panel Aa cambia la letra, el tamaño y los márgenes del libro al instante", async ({ page }) => {
+test("el engranaje abre los ajustes de letra, tamaño y márgenes del libro", async ({ page }) => {
   await abrirLibro(page);
   await expect(page.locator("#btn-aa")).toBeVisible();
   await page.locator("#btn-aa").click();
@@ -68,7 +68,7 @@ test("desde el panel se cambia el tema y el modo", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-modo", "claro");
 });
 
-test("el botón Aa no aparece en la biblioteca", async ({ page }) => {
+test("el acceso a ajustes de lectura no aparece en la biblioteca", async ({ page }) => {
   await abrirLibro(page);
   await page.locator("#btn-biblioteca").click();
   await expect(page.locator("#btn-aa")).toBeHidden();

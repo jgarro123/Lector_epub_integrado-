@@ -37,6 +37,7 @@ export class PantallaNotas {
 
   private barra = $("barra-seleccion");
   private globo = $("globo-nota");
+  private cerrarMenu = montarMenuNotas();
 
   constructor(
     private lector: Lector,
@@ -51,7 +52,7 @@ export class PantallaNotas {
     $("btn-nueva-entrada").onclick = () => void this.enOrden(async () => {
       if (this.libroId) await this.hojas.agregarEntrada(this.libroId);
     });
-    for (const id of ["btn-cerrar-capitulo", "btn-cerrar-cuaderno", "btn-aa", "btn-drive"]) {
+    for (const id of ["btn-cerrar-capitulo", "btn-cerrar-cuaderno", "btn-aa"]) {
       $(id).addEventListener("click", () => void this.enOrden(() => this.cerrarEditores()));
     }
     $<HTMLInputElement>("color-amplio-seleccion").addEventListener("change", (e) =>
@@ -105,6 +106,7 @@ export class PantallaNotas {
 
   /** Oculta barra y globo (al volver a la biblioteca), guardando antes lo que se estuviera escribiendo. */
   async cerrar() {
+    this.cerrarMenu();
     await this.enOrden(async () => {
       await this.cerrarEditores();
       this.libroId = null;
@@ -378,4 +380,51 @@ export class PantallaNotas {
 function marcaDe(nota: Nota): Marca {
   const cfi = nota.ancla!.cfi;
   return nota.color ? { cfi, color: nota.color, estilo: nota.estilo ?? "fondo" } : { cfi, estilo: "margen" };
+}
+
+// Solo elegimos la hoja al pulsar una opción. Desplegar y cerrar el menú
+// no interrumpe la edición de una nota ni borra una entrada vacía.
+function montarMenuNotas() {
+  const grupo = $("acciones-notas");
+  const boton = $("btn-notas");
+  const menu = $("menu-notas");
+
+  function mostrar(abierto: boolean) {
+    menu.hidden = !abierto;
+    boton.setAttribute("aria-expanded", String(abierto));
+  }
+  function cerrar() {
+    if (!menu.hidden) mostrar(false);
+  }
+  function cerrarFuera(ev: Event) {
+    if (!menu.hidden && !grupo.contains(ev.target as Node)) cerrar();
+  }
+
+  boton.addEventListener("click", () => {
+    mostrar(menu.hasAttribute("hidden"));
+    boton.focus({ preventScroll: true });
+  });
+  menu.addEventListener("click", (ev) => {
+    if ((ev.target as Element).closest("button")) cerrar();
+  });
+  grupo.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !menu.hidden) {
+      cerrar();
+      boton.focus();
+    }
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      mostrar(true);
+      const opciones = Array.from(menu.querySelectorAll<HTMLButtonElement>("button:enabled"));
+      const actual = opciones.findIndex((opcion) => opcion === document.activeElement);
+      const siguiente = ev.key === "ArrowDown" ? actual + 1 : actual - 1;
+      if (siguiente < 0) opciones[opciones.length - 1]?.focus();
+      else (opciones[siguiente] ?? opciones[0])?.focus();
+    }
+  });
+  document.addEventListener("pointerdown", cerrarFuera);
+  document.addEventListener("focusin", cerrarFuera);
+  // Los toques en el EPUB ocurren en otro documento y no llegan al de la barra.
+  window.addEventListener("blur", cerrar);
+  return cerrar;
 }

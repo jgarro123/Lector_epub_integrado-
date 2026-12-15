@@ -116,7 +116,7 @@ export function montarPagina(lector: LectorPintable): void {
     if (d.parrafos) cambiar({ parrafos: d.parrafos as Pagina["parrafos"] });
   });
 
-  // El botón «Aa» de la barra abre y cierra el panel.
+  // El engranaje conserva el acceso directo a los ajustes de lectura.
   $("btn-aa").addEventListener("click", () => {
     panel.hidden = !panel.hidden;
     if (!panel.hidden) reflejar();

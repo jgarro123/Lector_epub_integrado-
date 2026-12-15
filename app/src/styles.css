@@ -140,6 +140,7 @@ button[hidden] { display: none; }
   flex: none;
 }
 .marca {
+  margin-inline-end: auto;
   font-weight: 600;
   font-size: 13px;
   letter-spacing: 0.06em;
@@ -153,25 +154,91 @@ button[hidden] { display: none; }
   padding: 2px 6px 1px;
   margin-right: 3px;
 }
+/* La barra de lectura siempre ocupa una fila. El menú flota sobre el libro para
+   que abrirlo no cambie la paginación ni el progreso. */
+body[data-vista="biblioteca"] #barra > :is(.accion-lector, #titulo-libro, #acciones-notas),
+body[data-vista="lector"] #barra > :is(.marca, #btn-drive, #btn-abrir) { display: none; }
+body[data-vista="lector"] #barra {
+  position: relative;
+  z-index: 15;
+  gap: var(--e1);
+  padding: var(--e1) clamp(4px, 2vw, 20px);
+}
+body[data-vista="lector"] #barra:has(#btn-notas[aria-expanded="true"]) { z-index: 21; }
 #titulo-libro {
   flex: 1;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-family: var(--letra-pagina);
   font-style: italic;
-  font-size: 16px;
-  color: var(--tenue);
+  font-size: clamp(18px, 2vw, 20px);
+  line-height: 1.1;
+  padding-inline: var(--e1);
 }
-/* En el lector, la barra se aligera: los botones son solo rótulos. */
-body[data-vista="lector"] #barra button {
-  border-color: transparent;
+#barra svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.accion-lector, #menu-notas button {
+  display: flex;
+  align-items: center;
+  border: 0;
   box-shadow: none;
   background: transparent;
-  padding: 0 var(--e2);
+  min-height: 44px;
 }
-body[data-vista="lector"] #barra #btn-abrir { color: var(--tenue); }
+.accion-lector {
+  flex: none;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+.accion-lector[aria-expanded="true"], #barra:has(~ #panel-pagina:not([hidden])) #btn-aa {
+  background: var(--acento-suave);
+  color: var(--acento);
+}
+#acciones-notas { position: relative; }
+#menu-notas {
+  position: absolute;
+  top: calc(100% + var(--e1));
+  right: 0;
+  width: max-content;
+  max-width: calc(100vw - 80px);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-top: 2px solid var(--acento);
+  box-shadow: 0 10px 22px -12px rgb(0 0 0 / 0.45);
+}
+#menu-notas button {
+  width: 100%;
+  padding: var(--e2) var(--e4);
+  gap: var(--e3);
+  font-size: 13px;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+  text-align: left;
+}
+#menu-notas button + button { border-top: 1px solid var(--borde); }
+#menu-notas svg { flex: none; width: 18px; height: 18px; }
+#menu-notas button:disabled { color: var(--tenue); }
+#menu-notas button:focus-visible { outline-offset: -2px; }
+@media (hover: hover) {
+  #barra :is(.accion-lector, #menu-notas button):enabled:hover { background: var(--hundido); }
+}
+@media (max-width: 380px) {
+  body[data-vista="biblioteca"] #barra { gap: var(--e2); padding-inline: var(--e2); }
+  body[data-vista="biblioteca"] #barra button { padding-inline: var(--e2); }
+}
 
 /* ---------------------------------------------------------------------------------------------
    Aviso de versión nueva: una tira con el acento suave.
@@ -195,7 +262,6 @@ body[data-vista="lector"] #barra #btn-abrir { color: var(--tenue); }
    Vistas: body[data-vista] decide qué pantalla se ve (estructural, lo usa main.ts).
    --------------------------------------------------------------------------------------------- */
 body[data-vista="biblioteca"] #zona-lectura,
-body[data-vista="biblioteca"] #btn-biblioteca,
 body[data-vista="lector"] #biblioteca { display: none; }
 body[data-vista="biblioteca"] #btn-anterior,
 body[data-vista="biblioteca"] #btn-siguiente,
@@ -771,8 +837,6 @@ html[data-modo="oscuro"] foliate-view { --overlayer-highlight-opacity: 0.3; --ov
    Panel «Aa»: la página a tu medida (pantalla-pagina.ts). Una hoja que sube desde abajo,
    como las de las notas, y deja ver el libro encima para que cada cambio se vea al momento.
    ============================================================================================= */
-body[data-vista="biblioteca"] #btn-aa { display: none; }
-#btn-aa { font-family: var(--letra-pagina); font-size: 17px; text-transform: none; letter-spacing: 0; }
 
 #panel-pagina {
   flex-direction: column;
@@ -880,7 +944,6 @@ body[data-vista="biblioteca"] #btn-aa { display: none; }
 .pagina-tema .muestras i { width: 12px; height: 18px; border: 1px solid rgb(0 0 0 / 0.15); }
 
 /* PROVISIONAL · Notas 2.2a. La sesión de diseño dará el acabado a estas hojas. */
-body[data-vista="biblioteca"] :is(#btn-nota-capitulo, #btn-cuaderno),
 #globo-nota[data-sin-color] :is(.colores, .color-amplio, .estilos) { display: none; }
 #globo-nota[data-sin-color] #globo-cita { background: none; }
 #globo-nota[data-tipo="nota_margen"]:not(.de-claude)::before { content: "Al margen"; }
@@ -937,13 +1000,6 @@ body[data-vista="biblioteca"] :is(#btn-nota-capitulo, #btn-cuaderno),
 .texto-entrada > :first-child { margin-top: 0; }
 .texto-entrada > :last-child { margin-bottom: 0; }
 @media (max-width: 760px) {
-  body[data-vista="lector"] #barra {
-    flex-wrap: wrap;
-    padding: var(--e1) var(--e2);
-    gap: 0 var(--e1);
-  }
-  body[data-vista="lector"] #barra .marca { display: none; }
-  body[data-vista="lector"] #barra button { padding-inline: var(--e1); }
   .hoja-notas, #barra-seleccion { padding-inline: var(--e2); }
   #barra-seleccion { gap: var(--e2); max-height: 60dvh; overflow-y: auto; }
   #colores-seleccion { gap: var(--e1); }

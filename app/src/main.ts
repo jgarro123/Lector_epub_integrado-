@@ -60,7 +60,7 @@ const lector = new Lector(zona, {
 });
 const notas = new PantallaNotas(lector, dispositivo);
 
-// Tema y página (panel «Aa»): colores, letra, tamaño, márgenes… de la app y del interior del libro.
+// Ajustes de lectura: colores, letra, tamaño y márgenes de la página.
 // Si el dispositivo cambia entre claro y oscuro, el libro abierto se vuelve a pintar al momento.
 montarPagina(lector);
 // En pantallas bajas (el celular en horizontal), las barras se esconden al leer.
@@ -78,6 +78,7 @@ async function mostrarBiblioteca() {
   libroActual = null;
   await notas.cerrar(); // guarda antes la nota que se estuviera escribiendo
   titulo.textContent = "";
+  titulo.removeAttribute("title");
   progreso.textContent = "";
   verVista("biblioteca");
   await biblioteca.mostrar();
@@ -93,6 +94,7 @@ async function abrirLibro(libroId: string) {
 
   libroActual = libroId;
   titulo.textContent = libro.titulo;
+  titulo.title = libro.titulo;
   // Foliate anuncia el primer porcentaje antes de terminar de inicializar la vista.
   // Hasta entonces el lector todavía no puede identificar el capítulo de la nota.
   botonCapitulo.disabled = true;

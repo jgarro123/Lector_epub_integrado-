@@ -23,8 +23,9 @@ export function montarModoCompacto(): void {
   body.append(pestana);
 
   let temporizador: ReturnType<typeof setTimeout> | undefined;
-  // Mientras haya una hoja abierta (panel «Aa», nota o selección), las barras no se esconden solas.
-  const hayHojaAbierta = () => [...document.querySelectorAll<HTMLElement>(".hoja")].some((h) => !h.hidden);
+  // Deja tiempo para elegir una nota incluso en horizontal, con las barras superpuestas.
+  const menuNotas = document.getElementById("menu-notas")!;
+  const hayHojaAbierta = () => !menuNotas.hidden || document.querySelector(".hoja:not([hidden])") !== null;
 
   const esconder = () => {
     clearTimeout(temporizador);
@@ -39,9 +40,16 @@ export function montarModoCompacto(): void {
     esperarYEsconder();
   };
 
+  // Si se gira el teléfono a mitad de una elección, el menú sigue anclado a su botón.
+  const pantallaBaja = matchMedia(`(max-height: ${ALTO_COMPACTO}px)`);
+  pantallaBaja.addEventListener("change", () => {
+    if (pantallaBaja.matches && !menuNotas.hidden) mostrar();
+  });
   pestana.addEventListener("click", () => (body.classList.contains("barras-visibles") ? esconder() : mostrar()));
   // Usar las barras cuenta como «las estoy mirando»: se reinicia la espera.
   for (const el of [barra, pie]) el.addEventListener("pointerdown", () => body.classList.contains("barras-visibles") && esperarYEsconder());
   // Al pasar de página (cambia el progreso), las barras se van: se lee sin estorbos.
-  new MutationObserver(esconder).observe(progreso, { childList: true, characterData: true, subtree: true });
+  new MutationObserver(() => {
+    if (menuNotas.hidden) esconder();
+  }).observe(progreso, { childList: true, characterData: true, subtree: true });
 }

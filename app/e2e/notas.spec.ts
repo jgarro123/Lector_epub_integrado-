@@ -300,20 +300,27 @@ test("dos notas en el mismo pasaje conservan su autor, el subrayado tiene priori
   await expect(page.locator("#btn-nota-siguiente")).toBeHidden();
 });
 
+async function abrirDesdeNotas(page: Page, opcion: "capitulo" | "cuaderno") {
+  await page.locator("#btn-notas").click();
+  await page.locator(opcion === "capitulo" ? "#btn-nota-capitulo" : "#btn-cuaderno").click();
+  await expect(page.locator("#menu-notas")).toBeHidden();
+  await expect(page.locator(`#hoja-${opcion}`)).toBeVisible();
+}
+
 test("capítulo solo crea al escribir, conserva una única nota y pide confirmar el borrado", async ({ page }) => {
   await abrirLibro(page);
   const abrir = page.locator("#btn-nota-capitulo");
   const cerrar = page.locator("#btn-cerrar-capitulo");
   const editor = page.locator("#editor-capitulo");
-  await abrir.click();
+  await abrirDesdeNotas(page, "capitulo");
   await expect(page.locator("#titulo-capitulo")).toContainText("Capítulo 1");
   await cerrar.click();
   await expect(editor).toBeHidden();
   expect(await contarNotas(page)).toEqual({ vivas: 0, total: 0 });
-  await abrir.click();
+  await abrirDesdeNotas(page, "capitulo");
   await editor.fill("Un viaje");
   await cerrar.click();
-  await abrir.click();
+  await abrirDesdeNotas(page, "capitulo");
   await expect(editor).toHaveValue("Un viaje");
   await editor.fill("Después de una pausa");
   await expect.poll(async () => (await leerNotas(page))[0]?.contenido).toBe("Después de una pausa");
@@ -337,6 +344,7 @@ test("capítulo solo crea al escribir, conserva una única nota y pide confirmar
   await page.locator(".libro-abrir").first().click();
   await expect(page.locator("#progreso")).toContainText("%");
   await expect(page.locator("body")).toHaveAttribute("data-esperando-vista", "sí");
+  await page.locator("#btn-notas").click();
   await expect(abrir).toBeDisabled();
   await page.evaluate(() => window.dispatchEvent(new Event("terminar-reapertura")));
   await expect(abrir).toBeEnabled();
@@ -358,16 +366,15 @@ type VistaPrueba = HTMLElement & {
 
 test("al cambiar de capítulo guarda la nota anterior y el CFI permite recuperar su sección", async ({ page }) => {
   await abrirLibro(page);
-  const abrir = page.locator("#btn-nota-capitulo");
   const editor = page.locator("#editor-capitulo");
-  await abrir.click();
+  await abrirDesdeNotas(page, "capitulo");
   await editor.fill("Solo para el primero");
   await page.locator("foliate-view").evaluate(async (elemento) => {
     await (elemento as VistaPrueba).goTo(1);
   });
   await expect(page.locator("#progreso")).toContainText("Capítulo 2");
   await expect(editor).toBeHidden();
-  await abrir.click();
+  await abrirDesdeNotas(page, "capitulo");
   await expect(editor).toHaveValue("");
   await editor.fill("Solo para el segundo");
   await page.locator("#btn-cerrar-capitulo").click();
@@ -383,7 +390,7 @@ test("al cambiar de capítulo guarda la nota anterior y el CFI permite recuperar
   }, primero!);
   expect(indice).toBe(0);
   await expect(page.locator("#progreso")).toContainText("Capítulo 1");
-  await abrir.click();
+  await abrirDesdeNotas(page, "capitulo");
   await expect(editor).toHaveValue("Solo para el primero");
   expect(await contarNotas(page)).toEqual({ vivas: 2, total: 2 });
 });
@@ -391,7 +398,7 @@ test("al cambiar de capítulo guarda la nota anterior y el CFI permite recuperar
 test("cuaderno en pantalla estrecha guarda al cambiar de entrada y borra al vaciar y cerrar", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await abrirLibro(page);
-  await page.locator("#btn-cuaderno").click();
+  await abrirDesdeNotas(page, "cuaderno");
   const nueva = page.locator("#btn-nueva-entrada");
   const filas = page.locator("#lista-cuaderno > li.entrada-cuaderno");
   const editor = page.locator("#lista-cuaderno textarea");
@@ -406,7 +413,7 @@ test("cuaderno en pantalla estrecha guarda al cambiar de entrada y borra al vaci
   await expect(page.locator("#hoja-cuaderno")).toBeHidden();
   await page.reload();
   await expect(page.locator("#progreso")).toContainText("%");
-  await page.locator("#btn-cuaderno").click();
+  await abrirDesdeNotas(page, "cuaderno");
   await expect(filas.first()).toContainText("La segunda");
   await expect(filas.last().locator("time")).toBeVisible();
   await filas.last().locator(".texto-entrada").click();
@@ -415,7 +422,7 @@ test("cuaderno en pantalla estrecha guarda al cambiar de entrada y borra al vaci
   await expect(editor).toHaveValue("La segunda");
   await editor.fill("");
   await page.locator("#btn-cerrar-cuaderno").click();
-  await page.locator("#btn-cuaderno").click();
+  await abrirDesdeNotas(page, "cuaderno");
   await expect(filas).toHaveCount(1);
   await expect(filas).toContainText("Primera modificada");
   expect(await contarNotas(page)).toEqual({ vivas: 1, total: 2 });
