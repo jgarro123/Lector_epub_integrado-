@@ -143,6 +143,18 @@ Es una **lista de fichas** (decidido con el usuario), no una cuadrícula. Se con
   - **Línea y ondulado:** el color se ajusta lo justo para destacar sobre el papel, con contraste ≥ 3 (`trazoLegible` en `tema-libro.ts`). Un amarillo de resaltador, por ejemplo, se vuelve ocre de día. El color guardado en la nota no cambia.
 - **Paleta de partida de cada libro** (`core/paleta.ts`): `#f2c94c #8fcf7a #7fb8e6 #f19a8e #bb9be6`. Se comprobó sobre Manila en claro y en oscuro, y se queda.
 
+### Escalas de nota (entrega 2.2a)
+
+Funciones hechas por Codex (`hojas-notas.ts`); aspecto en el bloque «Notas 2.2a» de `styles.css`. Todas siguen el patrón del globo: ficha, encabezado a máquina con la línea roja y escritura sobre renglones.
+
+- **Al margen:** el globo dice «Al margen». La cita no va subrayada: lleva una barrita de tinta, como una anotación en el margen de un libro. En el texto se dibuja un punto.
+- **Varias notas en un pasaje:** «1 de 3» a máquina y «Siguiente ›» en el tono del apoyo, bajo el encabezado.
+- **Nota del capítulo:** el rótulo «Nota del capítulo ·» a máquina y el título del capítulo en Newsreader cursiva.
+- **Cuaderno del libro:** entradas como un diario. La fecha va a máquina, en el tono del apoyo (como un fechador); el texto, sobre renglones; «Editar» discreto. «+ Nueva entrada» lleva el acento.
+- **Marcadores:** cada uno con su cinta roja. El capítulo y el porcentaje van a máquina; el comienzo del texto, en cursiva. En el pie, «Página marcada» lleva la misma cinta.
+- **Menú de notas:** una ficha que cae de la barra, con borde y sombra dura de tinta.
+- **Error:** un sello rojo arriba, que no tapa el texto.
+
 ## 7. La página (el lector)
 
 `estilosLibro()` (`app/src/tema-libro.ts`) genera el CSS que foliate inyecta en cada capítulo con `renderer.setStyles()`. `main.ts` lo vuelve a aplicar cuando cambia el tema (`Lector.ponerEstilos`).
