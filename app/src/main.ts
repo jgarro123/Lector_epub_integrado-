@@ -35,6 +35,7 @@ let libroActual: string | null = null; // libroId del libro abierto
 let apertura: symbol | undefined;
 let restaurando = false;
 let posicionAlArrancar: string | undefined;
+let lecturaEnCurso = Promise.resolve();
 const dispositivo = obtenerDispositivoId(); // promesa: se resuelve una vez y se reutiliza
 
 // Cambia entre la biblioteca y el lector (el CSS muestra u oculta según data-vista).
@@ -55,11 +56,14 @@ const lector = new Lector(zona, {
     // nueva que deba pisar lo último que se leyó en otro dispositivo.
     if (libroActual && ubicacion.cfi && !restaurando) {
       posicionAlArrancar = undefined;
-      await registrarLectura(
-        libroActual,
-        { cfi: ubicacion.cfi, fraccion: ubicacion.fraction, capitulo: ubicacion.tocItem?.label },
+      const id = libroActual;
+      const { cfi } = ubicacion;
+      // El cierre espera también el registro del día, que se guarda después de la posición.
+      lecturaEnCurso = lecturaEnCurso.then(async () => registrarLectura(
+        id, { cfi, fraccion: ubicacion.fraction, capitulo: ubicacion.tocItem?.label },
         await dispositivo,
-      );
+      )).catch(error => console.error("No se pudo guardar el avance", error));
+      await lecturaEnCurso;
     }
   },
   // Una selección abre la barra. El subrayado y el punto del margen abren el mismo globo.
@@ -185,6 +189,7 @@ selector.addEventListener("change", async () => {
 $("btn-biblioteca").addEventListener("click", async () => {
   await olvidarLibroAbierto();
   await mostrarBiblioteca();
+  void panelDrive.alSalir();
 });
 
 // Pasar página: botones, teclado y (dentro del libro) deslizar el dedo.
@@ -251,6 +256,9 @@ if (!reenviarSiEsRetorno()) {
         posicionAlArrancar = undefined;
       }
     }
-  }, () => notas.hayEditor || !!apertura);
+  }, () => notas.hayEditor || !!apertura, async () => {
+    if (notas.hayEditor) await notas.guardarPendiente();
+    await lecturaEnCurso;
+  });
   void arrancar().then(() => panelDrive.iniciar());
 }

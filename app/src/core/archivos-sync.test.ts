@@ -214,11 +214,26 @@ describe("Compatibilidad y límites de los archivos", () => {
     expect(JSON.stringify(plan.subidas)).not.toMatch(/"portada"|"epub"|vistaEn|sesion|ajustes|privada/);
   });
 
-  it("admite copias idénticas, pero detiene el plan si hay dos archivos diferentes en la misma ruta", () => {
+  it("admite copias idénticas y combina archivos ajenos diferentes sin escribir en esa ruta", () => {
     const a = leerCopia(ruta, archivo);
     const b = leerCopia(ruta, { ...archivo, registros: [marcador] });
     expect(ciclo("pc", [a, a]).datos.notas).toEqual([nota]);
-    expect(() => ciclo("pc", [a, b])).toThrow(/misma ruta/);
+    const plan = ciclo("pc", [a, b]);
+    expect(plan.datos.notas).toEqual([nota, marcador]);
+    expect(plan.subidas).toEqual([]);
+    expect(ciclo("pc", [b, a]).datos).toEqual(plan.datos);
+  });
+
+  it("combina duplicados propios incluso sin cambios y no sobrescribe una ruta bloqueada", () => {
+    const a = leerCopia(ruta, archivo);
+    const b = leerCopia(ruta, { ...archivo, registros: [marcador] });
+    const plan = ciclo("tablet", [a, b]);
+    expect(plan.subidas).toHaveLength(1);
+    expect(plan.subidas[0].archivo.registros).toEqual([nota, marcador]);
+    const bloqueada = planificarSincronizacion({ dispositivoId: "tablet", escritoEn: t2, copias: [a, b],
+      pendientes: { notas: [capitulo] }, bloqueadas: new Set([ruta]) });
+    expect(bloqueada.subidas).toEqual([]);
+    expect(bloqueada.bloqueadas).toEqual([ruta]);
   });
 
   it.each([null, {}, { ...archivo, schemaVersion: 2 }, { ...archivo, tipo: "inventado" },

@@ -3,7 +3,7 @@
 // No sabe nada de cómo se inicia sesión: recibe una función que le da un accessToken válido.
 // Igual que en google.ts, `pedir` se puede sustituir en las pruebas para simular a Google.
 import type { Pedir } from "./google";
-import { CARPETA_LIBROS } from "./core/rutas";
+import { CARPETA_LIBROS, nombreRespaldo } from "./core/rutas";
 import type { Libro } from "./core/modelo";
 
 const API = "https://www.googleapis.com/drive/v3/files";
@@ -21,6 +21,8 @@ export interface ArchivoDrive {
   modifiedTime?: string;
 }
 
+export class ErrorSesionDrive extends Error {}
+
 export class Drive {
   constructor(
     private obtenerToken: () => Promise<string>,
@@ -31,12 +33,15 @@ export class Drive {
 
   // Hace una petición con la llave de acceso y convierte los errores en mensajes claros.
   private async llamar(url: string, opciones: RequestInit = {}): Promise<Response> {
-    const token = await this.obtenerToken();
+    const token = await this.obtenerToken().catch(error => {
+      if (error instanceof TypeError) throw error;
+      throw new ErrorSesionDrive("Vuelve a conectar la cuenta de Google.");
+    });
     const respuesta = await this.pedir(url, {
       ...opciones,
       headers: { ...(opciones.headers as Record<string, string>), Authorization: `Bearer ${token}` },
     });
-    if (respuesta.status === 401) throw new Error("Google ya no acepta la sesión: vuelve a conectar.");
+    if (respuesta.status === 401) throw new ErrorSesionDrive("Google ya no acepta la sesión: vuelve a conectar.");
     if (!respuesta.ok) throw new Error(`Drive respondió ${respuesta.status}. Inténtalo de nuevo.`);
     return respuesta;
   }
@@ -120,6 +125,17 @@ export class Drive {
 
   async descargarEpub(id: string): Promise<Blob> {
     return (await this.llamar(`${API}/${encodeURIComponent(id)}?alt=media`)).blob();
+  }
+
+  // appDataFolder rechaza trashed=true. Renombrar dentro de esa misma carpeta
+  // conserva el contenido y el id para restaurarlo y lo retira del inventario activo.
+  async archivarDuplicado(id: string, ruta: string): Promise<void> {
+    const name = nombreRespaldo(ruta, id);
+    const respuesta = await this.llamar(API + "/" + encodeURIComponent(id) + "?fields=id,name", {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+    });
+    const confirmado = await respuesta.json();
+    if (confirmado.id !== id || confirmado.name !== name) throw new Error("No se confirmó el archivo del duplicado.");
   }
 
   async leerJson<T>(id: string): Promise<T> {

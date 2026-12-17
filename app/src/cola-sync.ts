@@ -23,5 +23,8 @@ export function encolar(tx: IDBTransaction, registro: Registro, avisar = true) {
   const clave = claveCambio(registro);
   const pendiente: Pendiente = { ...registro, clave, marca: crypto.randomUUID() };
   tx.objectStore("datos").put(pendiente, clave);
-  if (avisar) tx.addEventListener("complete", () => avisos.dispatchEvent(new Event("cambio")));
+  // El avance y los minutos se envían juntos al salir o con el ciclo periódico.
+  if (avisar && registro.tipo !== "progreso" && registro.tipo !== "lecturas") {
+    tx.addEventListener("complete", () => avisos.dispatchEvent(new Event("cambio")));
+  }
 }

@@ -4,6 +4,12 @@
 
 export const CLAUDE = "claude"; // el servidor MCP escribe como si fuera un dispositivo más
 
+// Queda fuera del inventario de archivos activos. El id permite distinguir
+// respaldos de varias copias del mismo equipo sin alterar su contenido.
+export function nombreRespaldo(ruta: string, idDrive: string) {
+  return "respaldos/duplicados/" + ruta.split("/").join("_") + "." + idDrive + ".json";
+}
+
 export const rutas = {
   biblioteca: (dispositivoId: string) => `biblioteca/${dispositivoId}.json`,
   progreso: (dispositivoId: string) => `progreso/${dispositivoId}.json`,

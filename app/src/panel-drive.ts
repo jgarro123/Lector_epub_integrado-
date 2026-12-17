@@ -12,11 +12,11 @@ import { cuentaActiva, estadoSync, hayPendientes, elegirVersion } from "./almace
 import { abrirDesdeDrive, sincronizarDrive } from "./sincronizar-drive";
 import type { Libro } from "./core/modelo";
 import type { LeerMetadatos } from "./biblioteca";
-import type { ConflictoNota } from "./core/sincronizacion";
+import { jsonEstable, type ConflictoNota } from "./core/sincronizacion";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () => boolean) {
+export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () => boolean, terminarGuardado: () => Promise<void>) {
   const panel = $("panel-drive");
   const estado = $("drive-estado");
   const resultado = $("drive-resultado");
@@ -37,6 +37,7 @@ export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () =>
   const nombreDispositivo = detectarPlataforma() === "android" ? "Tablet Android" : "PC";
   const equipo = { nombre: nombreDispositivo, plataforma: detectarPlataforma() };
   let ocupada = false;
+  let salidaPendiente = false;
   let espera: ReturnType<typeof setTimeout>;
   let aviso = "";
   let ultima = "";
@@ -58,6 +59,13 @@ export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () =>
     const previo = activa ? await estadoSync() : undefined;
     const cuando = ultima || previo?.ultima;
     const pendientes = activa ? await hayPendientes() : 0;
+    const avisos = $("drive-avisos");
+    avisos.replaceChildren(...(previo?.avisos ?? []).map(texto => {
+      const li = document.createElement("li");
+      li.textContent = texto;
+      return li;
+    }));
+    avisos.hidden = !avisos.childElementCount;
     detalle.textContent = activa
       ? (cuando ? "Última sincronización el " + new Date(cuando).toLocaleString("es") + ". " : "") +
         (pendientes ? `Cambios pendientes de envío (${pendientes}).` : "Sincronización automática activa.")
@@ -81,6 +89,12 @@ export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () =>
     } finally {
       ocupada = false;
       botones.forEach((b) => (b.disabled = false));
+      // Si se ocultó la app durante una subida, el temporizador normal ya no
+      // podrá enviar el último avance. Comprobar la cola al terminar esa subida.
+      if (salidaPendiente) {
+        salidaPendiente = false;
+        void alSalir();
+      }
     }
   }
 
@@ -132,9 +146,18 @@ export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () =>
       const resumen = document.createElement("summary");
       resumen.textContent = "Ediciones de una nota · Elegir versión";
       grupo.append(resumen);
-      for (const nota of [conflicto.elegida, ...conflicto.alternativas]) {
+      const variantes = [conflicto.elegida, ...conflicto.alternativas];
+      const bases = variantes.map(({ color, estilo, etiquetas, actualizadoEn, ...resto }) => jsonEstable(resto));
+      const soloAspecto = bases.every(b => b === bases[0]);
+      const distintos = (["color", "estilo", "etiquetas"] as const).filter(campo =>
+        variantes.some(n => jsonEstable(n[campo]) !== jsonEstable(variantes[0][campo])));
+      for (const nota of variantes) {
         const descripcion = document.createElement("p");
-        descripcion.textContent = [nota.borrado ? "Eliminada" : nota.tipo, nota.ancla?.cita, nota.contenido,
+        descripcion.textContent = soloAspecto && distintos.length ? distintos.map(campo => {
+          if (campo === "etiquetas") return nota.etiquetas.join(", ") || "Sin etiquetas";
+          if (campo === "color") return nota.color || "Sin color";
+          return nota.estilo === "linea" ? "Línea" : nota.estilo === "ondulado" ? "Ondulado" : "Fondo";
+        }).join(" · ") : [nota.borrado ? "Eliminada" : nota.tipo, nota.ancla?.cita, nota.contenido,
           nota.color, nota.estilo, ...nota.etiquetas, new Date(nota.actualizadoEn).toLocaleString("es")].filter(Boolean).join(" · ");
         const boton = document.createElement("button");
         boton.textContent = nota.borrado ? "Confirmar borrado" : "Conservar esta versión";
@@ -154,9 +177,13 @@ export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () =>
     espera = setTimeout(() => void sincronizar(false), 4000);
   }
 
-  async function sincronizar(manual: boolean) {
-    if (!drive || (!manual && (!await cuentaActiva() || document.hidden))) return;
-    if (ocupada || editando()) {
+  async function sincronizar(manual: boolean, salida = false) {
+    if (!drive || (!manual && (!await cuentaActiva() || (document.hidden && !salida)))) return;
+    if (ocupada && salida) {
+      salidaPendiente = true;
+      return;
+    }
+    if (ocupada || (editando() && !salida)) {
       programar();
       return;
     }
@@ -167,20 +194,30 @@ export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () =>
       const ciclo = navigator.locks ? await navigator.locks.request("mi-lector-drive", ejecutar) : await ejecutar();
       ultima = ciclo.escritoEn;
       resultado.replaceChildren();
-      aviso = ciclo.conflictos.length ? "Hay ediciones distintas de una nota. Revisa las versiones." : "Sincronización completada.";
+      aviso = ciclo.conflictos.length ? "Hay ediciones distintas de una nota. Revisa las versiones." :
+        ciclo.avisos.length ? "Sincronización con avisos." : "Sincronización completada.";
       if (ciclo.descargas || ciclo.conflictos.length) await alRecibir();
       return aviso;
     });
   }
 
   btnSync.onclick = () => void sincronizar(true);
+  async function alSalir() {
+    if (!drive || !await cuentaActiva()) return;
+    await terminarGuardado();
+    if (await hayPendientes()) await sincronizar(false, true);
+  }
   return {
+    alSalir,
     iniciar() {
       if (!drive) return;
       alGuardarCambio(programar);
       const volver = () => void sincronizar(false);
       window.addEventListener("online", volver);
-      document.addEventListener("visibilitychange", () => { if (!document.hidden) volver(); });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) void alSalir();
+        else volver();
+      });
       setInterval(async () => {
         if (!document.hidden && await cuentaActiva() && await hayPendientes()) volver();
       }, 3 * 60_000);

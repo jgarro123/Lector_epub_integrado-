@@ -1,46 +1,22 @@
-// Transporte de la fase 4. Las reglas de mezcla siguen en core para compartirlas
-// con Claude. Aquí las llamadas de red siempre quedan fuera de las transacciones.
-import type { ArchivoDrive, Drive } from "./drive";
+// Transporte de la fase 4. El primer lote confirma los JSON. El segundo publica
+// las fichas cuyos EPUB se pudieron subir, sin retener las notas durante la espera.
+import type { Drive } from "./drive";
 import { cargarArchivo, obtenerDispositivoId } from "./almacen";
-import { activarSync, cola, confirmarCiclo, cuentaActiva, estadoSync, guardarDescarga, type CopiaLocal } from "./almacen-sync";
+import { activarSync, cola, confirmarCiclo, cuentaActiva, estadoSync, guardarDescarga } from "./almacen-sync";
 import type { Pendiente } from "./cola-sync";
-import { descargasPendientes, leerCopia, planificarSincronizacion } from "./core/archivos-sync";
+import { planificarSincronizacion } from "./core/archivos-sync";
+import { actualizarCopias, comprobarConexion, escribirCopia } from "./inventario-sync";
 import { calcularLibroId } from "./core/huella";
 import { rutas } from "./core/rutas";
 import type { Libro } from "./core/modelo";
 import type { LeerMetadatos } from "./biblioteca";
-import type { DatosCompartidos } from "./core/sincronizacion";
+import type { ConflictoNota, DatosCompartidos } from "./core/sincronizacion";
 
-type Transporte = Pick<Drive, "buscar" | "leerJson" | "crearJson" | "actualizarJson" | "asegurarEpub" | "cuenta">;
+type Transporte = Pick<Drive, "buscar" | "leerJson" | "crearJson" | "actualizarJson" | "asegurarEpub" | "cuenta" | "archivarDuplicado">;
 export interface Equipo { nombre: string; plataforma: string }
 
-async function actualizarCopias(drive: Transporte, inventario: ArchivoDrive[], anteriores: CopiaLocal[]) {
-  const guardadas = new Map(anteriores.map(c => [c.id, c]));
-  const vistas: Record<string, string> = {};
-  const copias = new Map<string, CopiaLocal>();
-  const porRuta = new Map<string, ArchivoDrive>();
-  for (const f of descargasPendientes(inventario, {})) {
-    if (!f.id || porRuta.has(f.name)) throw new Error("Hay archivos duplicados en Drive. Se detuvo la sincronización.");
-    porRuta.set(f.name, f);
-    const previa = guardadas.get(f.id);
-    if (previa?.ruta === f.name && previa.modifiedTime && previa.modifiedTime === f.modifiedTime) {
-      vistas[f.id] = previa.modifiedTime;
-      copias.set(f.name, previa);
-    }
-  }
-  const cambios = descargasPendientes(inventario, vistas);
-  // Una restauración puede tener cientos de libros. Limitar las solicitudes en vuelo.
-  for (let i = 0; i < cambios.length; i += 4) {
-    await Promise.all(cambios.slice(i, i + 4).map(async f => {
-      const copia = leerCopia(f.name, await drive.leerJson(f.id));
-      copias.set(f.name, { ...copia, id: f.id, modifiedTime: f.modifiedTime });
-    }));
-  }
-  // Las bajas legítimas vienen dentro del JSON. Una lista truncada no autoriza
-  // crear un archivo homónimo ni resucitar notas de otra copia más antigua.
-  if (anteriores.some(c => !porRuta.has(c.ruta))) throw new Error("Faltan archivos en Drive. Reintenta la sincronización.");
-  const tipos = new Set(cambios.map(f => copias.get(f.name)!.archivo.tipo));
-  return { copias, porRuta, descargas: cambios.length, tipos };
+function rutaPendiente(cambio: Pendiente, dispositivo: string) {
+  return cambio.tipo === "notas" ? rutas.notas(cambio.fila.libroId, dispositivo) : rutas[cambio.tipo](dispositivo);
 }
 
 function agrupar(cola: Pendiente[]): DatosCompartidos {
@@ -81,65 +57,98 @@ export async function sincronizarDrive(
   if (activar) await activarSync(cuenta, dispositivoId);
   if (await cuentaActiva() !== cuenta) throw new Error("Activa la sincronización con la cuenta de esta biblioteca.");
   const [estado, cambios, inventario] = await Promise.all([estadoSync(), cola(), drive.buscar()]);
-  const { copias, porRuta, descargas, tipos } = await actualizarCopias(drive, inventario, estado?.copias ?? []);
-  const pendientes = agrupar(cambios);
+  const remoto = await actualizarCopias(drive, inventario, estado?.copias ?? [], dispositivoId, cambios);
+  const { avisos, bloqueadas, recrear, tipos, descargas } = remoto;
   const escritoEn = ahora.toISOString();
-  const propia = copias.get(rutas.dispositivo(dispositivoId))?.archivo;
-  if (!propia || (cambios.length && propia.escritoEn.slice(0, 10) !== escritoEn.slice(0, 10))) {
-    pendientes.dispositivos.push({ dispositivoId, ...equipo, ultimaVez: escritoEn });
-  }
-  if (estado && !descargas && !cambios.length && !pendientes.dispositivos.length) {
-    return { descargas, subidas: 0, conflictos: estado.conflictos, bloqueadas: [], escritoEn };
+  const copias = remoto.ordenadas();
+  const propia = copias.find(c => c.ruta === rutas.dispositivo(dispositivoId));
+  const registrarEquipo = !propia || (cambios.length && propia.archivo.escritoEn.slice(0, 10) !== escritoEn.slice(0, 10));
+  const duplicados = [...remoto.porRuta].some(([ruta, refs]) =>
+    refs.length > 1 && ruta.endsWith("/" + dispositivoId + ".json"));
+  if (estado && !descargas && !cambios.length && !registrarEquipo && !avisos.length &&
+      !estado.avisos?.length && !duplicados && !recrear.size) {
+    return { descargas, subidas: 0, conflictos: estado.conflictos, bloqueadas: [], avisos, escritoEn };
   }
 
-  // Solo publicamos una ficha cuando su EPUB ya existe. Si otro equipo lo
-  // subió primero, su referencia basta. La huella es independiente del nombre.
   const referencias = new Map<string, string>();
-  for (const { archivo } of copias.values()) {
+  for (const { archivo } of copias) {
     if (archivo.tipo !== "biblioteca") continue;
     for (const libro of archivo.registros) {
       if (libro.driveFileId && !libro.borrado) referencias.set(libro.libroId, libro.driveFileId);
     }
   }
-  for (const libro of pendientes.biblioteca) {
-    if (libro.borrado || libro.driveFileId) continue;
-    const id = referencias.get(libro.libroId);
-    if (id) libro.driveFileId = id;
-    else {
-      const epub = await cargarArchivo(libro.libroId);
-      if (!epub) throw new Error("Falta el archivo local de un libro pendiente.");
-      libro.driveFileId = await drive.asegurarEpub(libro, epub);
+  const listos: Pendiente[] = [];
+  const epubs: Extract<Pendiente, { tipo: "biblioteca" }>[] = [];
+  for (const cambio of cambios) {
+    if (bloqueadas.has(rutaPendiente(cambio, dispositivoId))) continue;
+    if (cambio.tipo === "biblioteca" && !cambio.fila.borrado && !cambio.fila.driveFileId) {
+      const id = referencias.get(cambio.fila.libroId);
+      if (!id) {
+        epubs.push(cambio);
+        continue;
+      }
+      cambio.fila.driveFileId = id;
     }
+    listos.push(cambio);
   }
 
-  const plan = planificarSincronizacion({ dispositivoId, escritoEn, copias: [...copias.values()], pendientes });
-  for (const copia of plan.subidas) {
-    const previa = porRuta.get(copia.ruta);
-    const confirmada = previa
-      ? await drive.actualizarJson(previa.id, copia.archivo)
-      : await drive.crearJson(copia.ruta, copia.archivo);
-    if (!confirmada.id || confirmada.name !== copia.ruta || (previa && previa.id !== confirmada.id)) {
-      throw new Error("Drive no confirmó el archivo esperado.");
+  let subidas = 0;
+  let conflictos: ConflictoNota[] = [];
+  async function confirmar(lote: Pendiente[], soloBiblioteca: boolean) {
+    const pendientes = agrupar(lote);
+    if (!soloBiblioteca && registrarEquipo) {
+      pendientes.dispositivos.push({ dispositivoId, ...equipo, ultimaVez: escritoEn });
     }
-    copias.set(copia.ruta, { ...copia, id: confirmada.id, modifiedTime: confirmada.modifiedTime });
+    const plan = planificarSincronizacion({
+      dispositivoId, escritoEn, pendientes, bloqueadas, recrear,
+      copias: soloBiblioteca ? remoto.ordenadas().filter(c => c.archivo.tipo === "biblioteca") : copias,
+    });
+    for (const ruta of plan.bloqueadas) bloqueadas.add(ruta);
+    for (const copia of plan.subidas) {
+      try {
+        await escribirCopia(drive, remoto, copia);
+        subidas++;
+      } catch (error) {
+        comprobarConexion(error);
+        bloqueadas.add(copia.ruta);
+        avisos.push(copia.ruta + " · No se pudo actualizar este archivo de tu equipo. Se reintentará.");
+      }
+    }
+
+    const aceptados = lote.filter(p => !bloqueadas.has(rutaPendiente(p, dispositivoId)));
+    // Una marca más reciente en IndexedDB queda protegida incluso si se editó
+    // durante la subida. El segundo lote nunca vuelve a aplicar las notas.
+    const vista = plan.datos;
+    if (!soloBiblioteca) conflictos = vista.conflictos;
+    const aplicar = soloBiblioteca ? new Set(["biblioteca"]) : tipos;
+    for (const p of aceptados) aplicar.add(p.tipo);
+    if (!aplicar.has("biblioteca")) vista.biblioteca = [];
+    if (!aplicar.has("notas")) vista.notas = [];
+    if (!aplicar.has("paletas")) vista.paletas = [];
+    if (!aplicar.has("lecturas")) vista.lecturas = [];
+    if (!aplicar.has("progreso")) vista.progreso = [];
+    await confirmarCiclo(cuenta, { copias: remoto.ordenadas(), conflictos, ultima: escritoEn, avisos }, vista, aceptados);
   }
 
-  // Si se cortó la red antes de llegar aquí no se confirmó nada localmente.
-  // Al reintentar, el inventario permite reconocer lo que sí alcanzó a subir.
-  const aceptados = cambios.filter(p =>
-    p.tipo !== "notas" || !plan.bloqueadas.includes(rutas.notas(p.fila.libroId, dispositivoId)));
-  const conflictos = plan.datos.conflictos;
-  // Pasar página solo toca la posición y el día, sin reescribir la biblioteca,
-  // sus miniaturas ni cada nota de cada libro.
-  for (const p of cambios) tipos.add(p.tipo);
-  const vista = plan.datos;
-  if (!tipos.has("biblioteca")) vista.biblioteca = [];
-  if (!tipos.has("notas")) vista.notas = [];
-  if (!tipos.has("paletas")) vista.paletas = [];
-  if (!tipos.has("lecturas")) vista.lecturas = [];
-  if (!tipos.has("progreso")) vista.progreso = [];
-  await confirmarCiclo(cuenta, { copias: [...copias.values()], conflictos, ultima: escritoEn }, vista, aceptados);
-  return { descargas, subidas: plan.subidas.length, conflictos, bloqueadas: plan.bloqueadas, escritoEn };
+  await confirmar(listos, false);
+  if (epubs.length && !bloqueadas.has(rutas.biblioteca(dispositivoId))) {
+    const publicados: Pendiente[] = [];
+    for (const cambio of epubs) {
+      const libro = cambio.fila;
+      try {
+        const epub = await cargarArchivo(libro.libroId);
+        if (!epub) throw new Error("Falta el archivo local.");
+        libro.driveFileId = await drive.asegurarEpub(libro, epub);
+        if (!libro.driveFileId) throw new Error("Falta la confirmación del EPUB.");
+        publicados.push(cambio);
+      } catch (error) {
+        comprobarConexion(error);
+        avisos.push("No se pudo subir «" + libro.titulo + "». Se reintentará.");
+      }
+    }
+    await confirmar(publicados, true);
+  }
+  return { descargas, subidas, conflictos, bloqueadas: [...bloqueadas], avisos, escritoEn };
 }
 
 export async function abrirDesdeDrive(

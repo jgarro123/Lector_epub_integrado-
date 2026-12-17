@@ -14,6 +14,10 @@ function crearDrive() {
   let descargas = 0;
   let subidas = 0;
   let sinRed = false;
+  let errorEpub = false;
+  let consultas = 0;
+  let esperaAvance: Promise<void> | undefined;
+  const avances: string[] = [];
   async function conectar(context: BrowserContext) {
     await context.route("https://api.github.com/**", r => r.fulfill({ status: 404, body: "{}" }));
     await context.route("https://accounts.google.com/**", ruta => {
@@ -23,7 +27,7 @@ function crearDrive() {
     });
     await context.route("https://oauth2.googleapis.com/**", r =>
       r.fulfill({ json: { access_token: "A", refresh_token: "R", expires_in: 3600 } }));
-    await context.route(origen + "/**", ruta => {
+    await context.route(origen + "/**", async ruta => {
       if (sinRed) return ruta.abort("internetdisconnected");
       const req = ruta.request();
       const url = new URL(req.url());
@@ -31,6 +35,7 @@ function crearDrive() {
       const q = url.searchParams;
       if (id === "about") return ruta.fulfill({ json: { user: { permissionId: "mi-cuenta" } } });
       if (req.method() === "GET" && id === "files") {
+        if (q.get("spaces") === "appDataFolder") consultas++;
         const files = q.get("spaces") === "appDataFolder" ? [...archivos.values()].map(
           ({ id, name, modifiedTime }) => ({ id, name, modifiedTime })) : [];
         return ruta.fulfill({ json: { files } });
@@ -51,6 +56,7 @@ function crearDrive() {
         } });
       }
       if (req.method() === "PUT") {
+        if (errorEpub) return ruta.fulfill({ status: 500, body: "error simulado" });
         expect(req.postDataBuffer()?.length).toBe(readFileSync(archivo).length);
         subidas++;
         return ruta.fulfill({ json: { id: "epub" } });
@@ -60,21 +66,31 @@ function crearDrive() {
       const clave = nuevo ? "id" + archivos.size : id;
       const name = nuevo ? JSON.parse(partes[0].split("\r\n\r\n")[1]).name : archivos.get(id)!.name;
       const contenido = nuevo ? partes[1].split("\r\n\r\n")[1] : req.postData()!;
+      if (name.startsWith("progreso/")) {
+        avances.push(contenido);
+        if (esperaAvance) {
+          const espera = esperaAvance;
+          esperaAvance = undefined;
+          await espera;
+        }
+      }
       const ficha = { id: clave, name, modifiedTime: String(++reloj) };
       archivos.set(clave, { ...ficha, contenido });
       return ruta.fulfill({ json: ficha });
     });
   }
   return { conectar, archivos, carpetas, descargas: () => descargas, subidas: () => subidas,
+    avances, demorarAvance: (espera: Promise<void>) => { esperaAvance = espera; },
+    fallarEpub: (valor: boolean) => { errorEpub = valor; }, consultas: () => consultas,
     red: (disponible: boolean) => { sinRed = !disponible; } };
 }
 
-async function activar(page: Page) {
+async function activar(page: Page, conAvisos = false) {
   await page.locator("#btn-drive").click();
   await page.locator("#btn-conectar").click();
   await expect(page.locator("#btn-sincronizar")).toHaveText("Activar sincronización");
   await page.locator("#btn-sincronizar").click();
-  await expect(page.locator("#drive-estado")).toHaveText("Sincronización completada.");
+  await expect(page.locator("#drive-estado")).toHaveText(conAvisos ? "Sincronización con avisos." : "Sincronización completada.");
   await expect(page.locator("#btn-sincronizar")).toHaveText("Sincronizar ahora");
   await page.locator("#btn-cerrar-drive").click();
 }
@@ -184,4 +200,147 @@ test("agrupa cambios sin pulsar el botón y permite elegir otra versión de una 
   const resuelta = JSON.parse(propio()!.contenido).registros[0];
   expect(resuelta.contenido).toBe("Versión de la tablet");
   expect(resuelta.version).toBe(copia.registros[0].version + 1);
+
+  // Si solo cambió el color, se puede elegir sin releer dos veces el texto.
+  const aspecto = JSON.parse(propio()!.contenido);
+  aspecto.dispositivoId = "tablet";
+  aspecto.registros[0].color = "#112233";
+  drive.archivos.set("otra", {
+    ...drive.archivos.get("otra")!, modifiedTime: "color", contenido: JSON.stringify(aspecto),
+  });
+  await page.locator("#btn-sincronizar").click();
+  await conflicto.locator("summary").click();
+  await expect(conflicto).toContainText("#112233");
+  await expect(conflicto).not.toContainText("Versión de la tablet");
+});
+
+async function escribirSinActivar(page: Page) {
+  await page.goto("/");
+  await page.locator("#selector").setInputFiles(archivo);
+  await expect(page.locator("#progreso")).toContainText("%");
+  await cuaderno(page);
+  await page.locator("#btn-nueva-entrada").click();
+  await page.locator("#lista-cuaderno textarea").fill("Esta nota viaja primero");
+  await page.locator("#btn-cerrar-cuaderno").click();
+  await page.locator("#btn-biblioteca").click();
+  await expect(page.locator(".libro-abrir")).toBeVisible();
+}
+
+async function notasGuardadas(page: Page) {
+  return page.evaluate(() => new Promise<string[]>((resolver, rechazar) => {
+    const peticion = indexedDB.open("mi-lector");
+    peticion.onerror = () => rechazar(peticion.error);
+    peticion.onsuccess = () => {
+      const bd = peticion.result;
+      const consulta = bd.transaction("notas").objectStore("notas").getAll();
+      consulta.onsuccess = () => resolver(consulta.result.map(n => n.contenido));
+      consulta.onerror = () => rechazar(consulta.error);
+      bd.close();
+    };
+  }));
+}
+
+for (const falla of ["JSON dañado", "subida EPUB 500"]) {
+  test("dos perfiles intercambian notas incluso con " + falla, async ({ page, context, browser }) => {
+    test.setTimeout(65000);
+    const drive = crearDrive();
+    const corrupto = falla === "JSON dañado";
+    if (corrupto) {
+      drive.archivos.set("roto", { id: "roto", name: "notas/otro/claude.json", modifiedTime: "1", contenido: "{" });
+    } else drive.fallarEpub(true);
+    await drive.conectar(context);
+    await escribirSinActivar(page);
+    await activar(page, true);
+    await page.locator("#btn-drive").click();
+    await expect(page.locator("#drive-avisos")).toContainText(corrupto ? "notas/otro/claude.json" : "No se pudo subir «Libro de prueba»");
+    expect([...drive.archivos.values()].some(f => f.name.startsWith("notas/") && f.contenido.includes("viaja primero"))).toBe(true);
+    const segundo = await browser.newContext();
+    try {
+      await drive.conectar(segundo);
+      const otra = await segundo.newPage();
+      await otra.goto(new URL("/", page.url()).href);
+      await activar(otra, corrupto);
+      await expect.poll(() => notasGuardadas(otra)).toEqual(["Esta nota viaja primero"]);
+      if (corrupto) {
+        await otra.locator("#btn-drive").click();
+        await expect(otra.locator("#drive-avisos")).toContainText("JSON está dañado");
+        expect(drive.archivos.get("roto")?.contenido).toBe("{");
+        await otra.locator("#btn-cerrar-drive").click();
+      } else {
+        await expect(otra.locator(".libro-abrir")).toHaveCount(0);
+        expect([...drive.archivos.values()].some(f => f.name.startsWith("biblioteca/"))).toBe(false);
+        drive.fallarEpub(false);
+        await page.locator("#btn-sincronizar").click();
+        await expect(page.locator("#drive-estado")).toHaveText("Sincronización completada.");
+        await expect(page.locator("#drive-avisos")).toBeHidden();
+        await otra.locator("#btn-drive").click();
+        await otra.locator("#btn-sincronizar").click();
+        await expect(otra.locator(".libro-abrir")).toHaveCount(1);
+        await otra.locator("#btn-cerrar-drive").click();
+      }
+      await otra.locator(".libro-abrir").click();
+      await expect(otra.locator("#progreso")).toContainText("%");
+      await cuaderno(otra);
+      await expect(otra.locator("#lista-cuaderno")).toContainText("Esta nota viaja primero");
+    } finally {
+      await segundo.close();
+    }
+  });
+}
+
+test("el avance viaja al salir del libro, a los tres minutos y al pasar a segundo plano", async ({ page, context }) => {
+  test.setTimeout(55000);
+  const drive = crearDrive();
+  await drive.conectar(context);
+  await page.clock.install();
+  await page.goto("/");
+  await page.locator("#selector").setInputFiles(archivo);
+  await expect(page.locator("#progreso")).toContainText("%");
+  await page.locator("#btn-biblioteca").click();
+  await activar(page);
+  const fecha = (tipo: string) => [...drive.archivos.values()].find(f => f.name.startsWith(tipo + "/"))?.modifiedTime;
+  const abrir = async () => {
+    await page.locator(".libro-abrir").click();
+    await expect(page.locator("#progreso")).toContainText("%");
+  };
+  const avanzar = async () => {
+    const actual = await page.locator("#progreso").innerText();
+    await page.locator("#btn-siguiente").click();
+    await expect(page.locator("#progreso")).not.toHaveText(actual);
+  };
+  const inicial = fecha("progreso");
+  const dias = fecha("lecturas");
+  const consultas = drive.consultas();
+  await abrir();
+  await avanzar();
+  await page.clock.fastForward(6000);
+  expect(drive.consultas()).toBe(consultas);
+  expect(fecha("progreso")).toBe(inicial);
+  await page.locator("#btn-biblioteca").click();
+  await expect.poll(() => fecha("progreso")).not.toBe(inicial);
+  await expect.poll(() => fecha("lecturas")).not.toBe(dias);
+  await expect(page.locator("#btn-sincronizar")).toBeEnabled();
+  const alCerrar = fecha("progreso");
+  await abrir();
+  await avanzar();
+  // Dejar la escritura periódica en vuelo mientras el lector avanza y se oculta.
+  const previos = drive.avances.length;
+  let soltar!: () => void;
+  drive.demorarAvance(new Promise<void>(resolver => { soltar = resolver; }));
+  await page.clock.fastForward(180000);
+  try {
+    await expect.poll(() => drive.avances.length).toBe(previos + 1);
+    await avanzar();
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  } finally {
+    soltar();
+  }
+  await expect.poll(() => fecha("progreso")).not.toBe(alCerrar);
+  await expect.poll(() => drive.avances.length, { timeout: 9000 }).toBe(previos + 2);
+  const posicion = (i: number) => JSON.parse(drive.avances[i]).registros[0].cfi;
+  expect(posicion(previos + 1)).not.toBe(posicion(previos));
+  await expect(page.locator("#btn-sincronizar")).toBeEnabled();
 });

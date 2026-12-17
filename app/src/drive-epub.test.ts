@@ -10,6 +10,16 @@ const json = (datos: unknown) => Response.json(datos);
 const token = async () => "prueba";
 
 describe("Acceso a Drive en la fase 4", () => {
+  it("archiva un duplicado de appDataFolder de forma reversible cambiando solo el nombre", async () => {
+    const drive = new Drive(token, async (url, opciones) => {
+      expect(new URL(String(url)).pathname).toBe("/drive/v3/files/b");
+      expect(opciones?.method).toBe("PATCH");
+      const cambio = JSON.parse(String(opciones?.body));
+      expect(cambio).toEqual({ name: "respaldos/duplicados/notas_libro_pc.json.b.json" });
+      return json({ id: "b", ...cambio });
+    });
+    await drive.archivarDuplicado("b", "notas/libro/pc.json");
+  });
   it("recorre todas las páginas incluso si una intermedia llega vacía", async () => {
     const pagina = [{ id: "1", name: "biblioteca/a.json", modifiedTime: "t1" }];
     const otra = [{ id: "2", name: "notas/b/c.json", modifiedTime: "t2" }];

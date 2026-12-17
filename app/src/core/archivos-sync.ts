@@ -55,8 +55,14 @@ const tiposNota = ["subrayado", "nota_margen", "nota_capitulo", "nota_libro", "m
 const textoOpcional = (v: unknown) => v === undefined || typeof v === "string";
 const color = (v: unknown) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 
+export class VersionMasNueva extends Error {}
+
 function registroValido(archivo: ArchivoCompartido, r: unknown): boolean {
   if (!objeto(r)) return false;
+  if ((archivo.tipo === "notas" || archivo.tipo === "biblioteca") &&
+      typeof r.schemaVersion === "number" && r.schemaVersion > SCHEMA_VERSION) {
+    throw new VersionMasNueva("Registro incompatible con esta versión de MI lector.");
+  }
   const propio = r.dispositivoId === archivo.dispositivoId;
   if (archivo.tipo === "dispositivos") {
     return propio && typeof r.nombre === "string" && typeof r.plataforma === "string" && fecha(r.ultimaVez);
@@ -81,14 +87,14 @@ function registroValido(archivo: ArchivoCompartido, r: unknown): boolean {
     case "notas": {
       const a = r.ancla;
       return r.libroId === archivo.libroId && identificador(r.id) && identificador(r.dispositivoId) &&
-        (propio || Number(r.version) > 1) && (r.autor === "yo" || r.autor === "claude") &&
+        typeof r.version === "number" && (propio || r.version > 1) && (r.autor === "yo" || r.autor === "claude") &&
         typeof r.tipo === "string" && tiposNota.includes(r.tipo) && typeof r.contenido === "string" &&
         textos(r.etiquetas) && textos(r.enlaces) && textoOpcional(r.capitulo) && textoOpcional(r.respondeA) &&
         (r.color === undefined || color(r.color)) &&
         (r.estilo === undefined || r.estilo === "fondo" || r.estilo === "linea" || r.estilo === "ondulado") &&
         (r.consulta === undefined || (objeto(r.consulta) && typeof r.consulta.pregunta === "string" &&
           (r.consulta.estado === "pendiente" || r.consulta.estado === "respondida"))) &&
-        r.schemaVersion === SCHEMA_VERSION && Number.isSafeInteger(r.version) && Number(r.version) > 0 &&
+        r.schemaVersion === SCHEMA_VERSION && Number.isSafeInteger(r.version) && r.version > 0 &&
         typeof r.borrado === "boolean" && fecha(r.creadoEn) && fecha(r.actualizadoEn) &&
         (r.tipo === "nota_libro" || (objeto(a) && typeof a.cfi === "string" && fraccion(a.fraccion) &&
           typeof a.cita === "string" && typeof a.prefijo === "string" && typeof a.sufijo === "string" &&
@@ -100,6 +106,9 @@ function registroValido(archivo: ArchivoCompartido, r: unknown): boolean {
 /** Rechazar el archivo completo evita convertir una lectura incompleta en una
  * sobrescritura. Una versión de esquema incompatible queda intacta en origen. */
 export function leerCopia(ruta: string, datos: unknown): Copia {
+  if (objeto(datos) && typeof datos.schemaVersion === "number" && datos.schemaVersion > SCHEMA_VERSION) {
+    throw new VersionMasNueva("Formato de sincronización incompatible con esta versión.");
+  }
   if (!objeto(datos) || datos.schemaVersion !== SCHEMA_VERSION || typeof datos.tipo !== "string" ||
       !tipos.includes(datos.tipo) || !identificador(datos.dispositivoId) ||
       !fecha(datos.escritoEn) || !Array.isArray(datos.registros)) throw new Error("Formato de sincronización incompatible");
@@ -183,6 +192,8 @@ export interface EntradaSincronizacion {
   escritoEn: string;
   // Copias vigentes, tanto las recién descargadas como las que no cambiaron.
   copias: readonly Copia[];
+  recrear?: ReadonlySet<string>;
+  bloqueadas?: ReadonlySet<string>;
   // Solo altas, ediciones y bajas hechas aquí. No reenviar el resultado combinado.
   pendientes: Omit<Aporte, "conflictos"> & { conflictos?: never };
 }
@@ -193,35 +204,51 @@ export function planificarSincronizacion(entrada: EntradaSincronizacion) {
   const { dispositivoId, escritoEn, pendientes } = entrada;
   if (!identificador(dispositivoId)) throw new Error("Dispositivo inválido");
   instante(escritoEn);
-  const archivos = new Map<string, ArchivoCompartido>();
+  const archivos = new Map<string, ArchivoCompartido[]>();
   for (const { ruta, archivo } of entrada.copias) {
     leerCopia(ruta, archivo);
-    const previo = archivos.get(ruta);
-    if (previo && jsonEstable(previo) !== jsonEstable(archivo)) throw new Error("Dos archivos distintos en la misma ruta");
-    archivos.set(ruta, archivo);
+    if (!archivos.has(ruta)) archivos.set(ruta, []);
+    archivos.get(ruta)!.push(archivo);
+  }
+
+  const lotes = new Map(agrupar(pendientes).map(l => [rutaDe(l, dispositivoId), l]));
+  // Una desaparición o un duplicado propio requiere escritura incluso sin cambios locales.
+  for (const [ruta, grupo] of archivos) {
+    if (grupo[0].dispositivoId !== dispositivoId || lotes.has(ruta)) continue;
+    if (entrada.recrear?.has(ruta) || grupo.length > 1) {
+      lotes.set(ruta, { ...grupo[0], registros: [] });
+    }
   }
   const sinEscribir: Aporte[] = [];
   const subidas: Copia[] = [];
-  const bloqueadas: string[] = [];
-  for (const lote of agrupar(pendientes)) {
-    const ruta = rutaDe(lote, dispositivoId);
-    const anterior = archivos.get(ruta);
-    // Un cambio local en una nota nacida en la tablet va en el archivo de
-    // quien la editó, sin cambiar el dispositivo de creación de la nota.
+  const bloqueadas = new Set(entrada.bloqueadas);
+  for (const [ruta, lote] of lotes) {
+    if (bloqueadas.has(ruta)) continue;
+    const grupo = archivos.get(ruta) ?? [];
     const nuevo = leerCopia(ruta, { ...lote, dispositivoId, escritoEn, schemaVersion: SCHEMA_VERSION }).archivo;
-    const cambios = anterior ? { [lote.tipo]: completar(nuevo.registros, anterior) } : aporte(nuevo);
-    const fusion = combinarDatos(anterior ? aporte(anterior) : {}, cambios);
+    const previos = grupo.map(aporte);
+    // Los datos y las extensiones de la primera copia tienen prioridad en el
+    // sobre. La versión y la fecha de cada registro deciden su contenido.
+    const cabecera = Object.assign({}, ...[...grupo].reverse(), nuevo);
+    let cambios = aporte(nuevo);
+    if (grupo.length) {
+      const anterior = { ...cabecera, registros: combinarDatos(...previos)[lote.tipo] };
+      cambios = { [lote.tipo]: completar(nuevo.registros, anterior) };
+    }
+    const fusion = combinarDatos(...previos, cambios);
     if (fusion.conflictos.length) {
-      bloqueadas.push(ruta);
+      bloqueadas.add(ruta);
       sinEscribir.push(cambios);
       continue;
     }
     const registros = fusion[lote.tipo];
-    if (anterior && jsonEstable(anterior.registros) === jsonEstable(registros)) continue;
-    const copia = leerCopia(ruta, { ...anterior, ...nuevo, registros });
+    if (grupo.length === 1 && !entrada.recrear?.has(ruta) &&
+        jsonEstable(grupo[0].registros) === jsonEstable(registros)) continue;
+    const copia = leerCopia(ruta, { ...cabecera, registros });
     subidas.push(copia);
-    archivos.set(ruta, copia.archivo);
+    archivos.set(ruta, [copia.archivo]);
   }
-  const datos = combinarDatos(...Array.from(archivos.values(), aporte), ...sinEscribir);
-  return { datos, subidas, bloqueadas };
+  // Los duplicados ajenos se combinan en la vista sin modificar el Drive del autor.
+  const datos = combinarDatos(...Array.from(archivos.values()).flatMap(grupo => grupo.map(aporte)), ...sinEscribir);
+  return { datos, subidas, bloqueadas: [...bloqueadas] };
 }

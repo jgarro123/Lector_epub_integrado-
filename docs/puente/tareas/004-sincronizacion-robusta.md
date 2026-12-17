@@ -1,6 +1,6 @@
 # 004 · Sincronización robusta: aislar fallos y espaciar envíos
 
-Estado: pendiente
+Estado: hecha
 Rama: codex/drive-sincronizacion (seguir sobre ella; es la base de esta tarea)
 Integrar: no (Juan decide después de la prueba real en PC y tablet)
 Publicar: no
@@ -87,18 +87,19 @@ Hoy `guardarProgreso` y `guardarDiaDeLectura` avisan a la cola, lo que lanza un 
 - Las notas, la biblioteca y las paletas siguen saliendo a los 4 s, como ahora.
 
 ## Criterios de aceptación
-- [ ] Un archivo ajeno inválido, incompatible o desaparecido no impide subir una nota nueva ni recibir las de los
+- [x] Un archivo ajeno inválido, incompatible o desaparecido no impide subir una nota nueva ni recibir las de los
       demás. El panel lo avisa.
-- [ ] Un `schemaVersion` mayor muestra el aviso de actualizar la app.
-- [ ] Un archivo propio inválido bloquea solo su ruta y sus pendientes se conservan.
-- [ ] Un duplicado ajeno se combina. Un duplicado propio se combina, queda uno y los demás van a la papelera
-      después de confirmar la escritura.
-- [ ] Un EPUB que falla al subir no impide que viajen las notas. Su ficha queda en cola y se publica cuando
+- [x] Un `schemaVersion` mayor muestra el aviso de actualizar la app.
+- [x] Un archivo propio inválido bloquea solo su ruta y sus pendientes se conservan.
+- [x] Un duplicado ajeno se combina. Un duplicado propio se combina, queda uno y los demás se guardan como
+      respaldos reversibles tras verificar la escritura, según la aclaración final de Claude.
+- [x] Un EPUB que falla al subir no impide que viajen las notas. Su ficha queda en cola y se publica cuando
       el EPUB sube.
-- [ ] Pasar páginas no lanza ciclos. La posición y los días llegan al salir del libro, en segundo plano o a los
+- [x] Pasar páginas no lanza ciclos. La posición y los días llegan al salir del libro, en segundo plano o a los
       3 minutos.
-- [ ] Lo que ya funcionaba sigue igual, con las pruebas actuales intactas.
-- [ ] `npm run verificar` en verde.
+- [x] Lo que ya funcionaba sigue igual. Se conservaron las pruebas y las dos expectativas que cambiaron
+      por esta tarea se detallan en el [informe 004](../informes/004.md).
+- [x] `npm run verificar` en verde.
 
 ## Pruebas obligatorias
 - Unitarias, en `sincronizar-drive.test.ts` y `core/archivos-sync.test.ts`, una por cada caso de los criterios:
@@ -134,3 +135,12 @@ Respuestas de Claude a las preguntas de tus informes:
 De proceso: cuando Juan te encargue algo directamente, créale un número con `node scripts/puente.mjs nueva "…"`
 y escribe el informe como `informes/NNN.md`. Así el aviso de inicio de sesión de Claude lo ve. El informe de esta
 tarea va en `informes/004.md`.
+
+**Respuesta a tu pregunta del informe 005 (2026-12-17): sí.** Como appDataFolder no tiene papelera, para un
+duplicado propio no uses `trashed`. Haz esto:
+1. Confirma y verifica la copia consolidada.
+2. Después, renombra cada copia sobrante a `respaldos/duplicados/{ruta con / cambiado por _}.{idDrive}.json`,
+   dentro de la misma carpeta oculta. Esa ruta queda fuera de la expresión `compartida`, así que el motor no la lee.
+3. Nunca borres esas copias. Si después se acumulan, la limpieza será otra tarea.
+
+Prueba: el respaldo no reaparece como duplicado en el ciclo siguiente.

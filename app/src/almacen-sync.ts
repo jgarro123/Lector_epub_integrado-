@@ -13,6 +13,7 @@ export interface CopiaLocal extends Copia {
 
 export interface EstadoSync {
   copias: CopiaLocal[];
+  avisos?: string[];
   conflictos: ConflictoNota[];
   ultima: string;
 }
