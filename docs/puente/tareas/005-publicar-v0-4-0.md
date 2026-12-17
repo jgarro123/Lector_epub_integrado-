@@ -1,6 +1,6 @@
 # 005 · Publicar v0.4.0
 
-Estado: en curso
+Estado: hecha
 Rama: codex/005-publicar-v0-4-0
 Integrar: sí
 Publicar: sí, v0.4.0
@@ -17,8 +17,8 @@ Encargo directo de Juan del 17 de diciembre de 2026. Publicar las fases 3 y 4 an
 3. Dejar el resultado en el informe del puente.
 
 ## Criterios de aceptación
-- [ ] La última versión de GitHub incluye el APK de Android firmado con la misma clave que la v0.3.4.
-- [ ] `npm run verificar` en verde.
+- [x] La última versión de GitHub incluye el APK de Android firmado con la misma clave que la v0.3.4.
+- [x] `npm run verificar` en verde.
 
 ## Pruebas obligatorias
 Vitest y Playwright en Edge con Google y GitHub simulados.
