@@ -65,6 +65,35 @@ test("el mismo archivo con otro nombre no se duplica", async ({ page }) => {
   await expect(tarjetas(page)).toHaveCount(1);
 });
 
+test("volver durante la apertura permite reabrir el mismo libro antes de que termine la vista anterior", async ({ page }) => {
+  await preparar(page);
+  await page.evaluate(() => {
+    const prototipo = customElements.get("foliate-view")!.prototype;
+    const iniciar = prototipo.init;
+    prototipo.init = async function (...args: unknown[]) {
+      prototipo.init = iniciar;
+      await iniciar.apply(this, args);
+      await new Promise<void>(resolver => {
+        window.addEventListener("liberar-vista", () => resolver(), { once: true });
+        document.body.dataset.primeraVista = "esperando";
+      });
+      document.body.dataset.primeraVista = "terminada";
+    };
+  });
+  await page.locator("#selector").setInputFiles(PRUEBA);
+  await expect(page.locator("body")).toHaveAttribute("data-primera-vista", "esperando");
+  await page.locator("#btn-biblioteca").click();
+  await page.locator(".libro-abrir").click();
+  await expect(page.locator("#btn-nota-capitulo")).toBeEnabled();
+  await expect(page.locator("#progreso")).toContainText("%");
+  await page.evaluate(() => window.dispatchEvent(new Event("liberar-vista")));
+  await expect(page.locator("body")).toHaveAttribute("data-primera-vista", "terminada");
+  await expect(page.locator("foliate-view")).toHaveCount(1);
+  await page.locator("#btn-biblioteca").click();
+  await expect(page.locator("foliate-view")).toHaveCount(0);
+  await expect(tarjetas(page)).toHaveCount(1);
+});
+
 test("quitar un libro pide un segundo toque", async ({ page }) => {
   await preparar(page);
   await page.locator("#selector").setInputFiles([PRUEBA, CON_PORTADA]);

@@ -140,11 +140,20 @@ export class Lector {
     });
 
     await vista.open(archivo);
+    if (!vista.isConnected) {
+      vista.close();
+      return "";
+    }
     vista.renderer.setAttribute("flow", "paginated");
     for (const [nombre, valor] of Object.entries(this.disposicion)) vista.renderer.setAttribute(nombre, valor);
     vista.renderer.setStyles?.(this.estilos);
     await vista.init({ lastLocation: posicion, showTextStart: !posicion });
 
+    // Si se volvió a la biblioteca durante init, no reemplazar la nueva vista.
+    if (!vista.isConnected) {
+      vista.close();
+      return "";
+    }
     this.vista = vista;
     return tituloDe(vista);
   }
@@ -353,7 +362,8 @@ export class Lector {
     this.arrastre.cancelar();
     this.tramos = [];
     this.vista?.close();
-    this.vista?.remove();
+    // Durante open o init el elemento ya está montado, pero aún no es this.vista.
+    this.contenedor.replaceChildren();
     this.vista = null;
     this.docSeleccion = null;
   }

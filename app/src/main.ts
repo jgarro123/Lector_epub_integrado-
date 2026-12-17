@@ -32,7 +32,7 @@ const progreso = $("progreso");
 const botonCapitulo = $<HTMLButtonElement>("btn-nota-capitulo");
 
 let libroActual: string | null = null; // libroId del libro abierto
-let abriendo = false;
+let apertura: symbol | undefined;
 let restaurando = false;
 let posicionAlArrancar: string | undefined;
 const dispositivo = obtenerDispositivoId(); // promesa: se resuelve una vez y se reutiliza
@@ -83,6 +83,9 @@ const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
 });
 
 async function mostrarBiblioteca() {
+  // Volver cancela también una apertura que aún no terminó de paginar.
+  apertura = undefined;
+  restaurando = false;
   libroActual = null;
   posicionAlArrancar = undefined;
   await notas.cerrar(); // guarda antes la nota que se estuviera escribiendo
@@ -97,24 +100,28 @@ async function mostrarBiblioteca() {
 }
 
 async function abrirLibro(libroId: string, reabrir = false) {
-  if (abriendo) return;
-  abriendo = true;
+  if (apertura) return;
+  // Incluso al reabrir el mismo EPUB, cada apertura tiene su propio turno.
+  const turno = apertura = Symbol();
   const estado = $("estado-libro");
   estado.hidden = true;
   try {
-    await abrirEnLector(libroId, reabrir);
+    await abrirEnLector(libroId, reabrir, turno);
   } catch (error) {
+    if (apertura !== turno) return;
     await mostrarBiblioteca();
     estado.textContent = error instanceof Error && !(error instanceof TypeError) ? error.message :
       "No se pudo descargar el libro. Revisa la conexión y vuelve a tocar la portada.";
     estado.hidden = false;
   } finally {
-    abriendo = false;
-    restaurando = false;
+    if (apertura === turno) {
+      apertura = undefined;
+      restaurando = false;
+    }
   }
 }
 
-async function abrirEnLector(libroId: string, reabrir: boolean) {
+async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol) {
   const [libro, archivo, avance] = await Promise.all([
     cargarLibro(libroId),
     cargarArchivo(libroId),
@@ -139,12 +146,16 @@ async function abrirEnLector(libroId: string, reabrir: boolean) {
   notas.actualizarPagina();
   verVista("lector");
   await guardarLibroAbierto(libroId);
+  if (apertura !== turno) return;
   try {
     const marcas = await notas.cargarLibro(libroId); // una marca por pasaje, aunque haya varias notas
+    if (apertura !== turno) return;
     await lector.abrir(epub, avance?.cfi, marcas);
+    if (apertura !== turno) return;
     botonCapitulo.disabled = false;
     notas.actualizarPagina(lector.ubicacionActual());
   } catch (error) {
+    if (apertura !== turno) return;
     console.error(error);
     libroActual = null;
     zona.textContent = "No se pudo abrir el libro.";
@@ -240,6 +251,6 @@ if (!reenviarSiEsRetorno()) {
         posicionAlArrancar = undefined;
       }
     }
-  }, () => notas.hayEditor || abriendo);
+  }, () => notas.hayEditor || !!apertura);
   void arrancar().then(() => panelDrive.iniciar());
 }
