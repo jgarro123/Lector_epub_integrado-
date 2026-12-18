@@ -19,20 +19,27 @@ una vez al día, una fichita discreta asoma en LIBROS.
   - de la 009: la pestaña NOTAS y el mecanismo de hojas;
   - los nombres de los equipos, de los archivos `dispositivos`.
 - **Registrar no es mostrar** (2.4): el contexto se cuenta como relato, no como cifras.
+- **Un subrayado solo, sin comentario, es una nota completa** (Juan, 2026-12-18; §2.2.1 y 2.3 D). En muchas épocas
+  Juan subrayaba sin tiempo para comentar, y esos subrayados valen tanto como sus reflexiones. Entran en la sorpresa y
+  en el fichero **con el mismo peso**. Su cita es el contenido que se muestra.
 
 ## Qué hacer
 
 ### 1. Núcleo: `app/src/core/cajon.ts` (puro)
 - `elegirNotaAlAzar(notas, vistas, ahora, azar)` elige **con criterio**:
-  - entran solo notas con contenido: al margen, de capítulo, subrayados con nota, marcadores con nota y entradas del
-    cuaderno. No entran los subrayados sin nota, las borradas ni las de Claude (esas llegan en la fase 5);
+  - **entran los subrayados, con o sin comentario, con el mismo peso**, además de las notas al margen, las de
+    capítulo, los marcadores con nota y las entradas del cuaderno;
+  - no entran los marcadores sin nota (no tienen texto que mostrar), las borradas ni las de Claude (esas llegan en la
+    fase 5);
+  - **no favorezcas** las notas comentadas sobre los subrayados solos: el criterio es solo la antigüedad y el tiempo
+    sin verse;
   - el peso crece con la antigüedad de `creadoEn` y con el tiempo sin verse (`vistaEn`). Una nota nunca vista pesa
     como muy antigua;
   - **nunca repite la última mostrada**;
   - el azar se inyecta (`azar: () => number`) para poder probarlo.
 - `contextoDeNota(nota, libro, dispositivos, ahora)` devuelve un relato: «La escribiste hace dos años, en la tablet,
   en el capítulo 4 de *Cien años de soledad*». Las fechas son humanas: hoy, ayer, hace 3 semanas, en marzo, hace dos
-  años. **Sin porcentajes ni conteos.**
+  años. **Sin porcentajes ni conteos.** Para un subrayado solo, el relato dice «Lo subrayaste…».
 
 ### 2. `vistaEn`, local y sin sincronizar
 - Una tabla o clave local por nota, con la fecha en que se mostró por última vez en la sorpresa. **No viaja a Drive.**
@@ -40,10 +47,13 @@ una vez al día, una fichita discreta asoma en LIBROS.
 
 ### 3. La pestaña NOTAS
 - Arriba, `article#nota-te-encontro`:
-  - la cita (si tiene), el contenido, el libro con su color y el relato del contexto;
+  - la cita (si tiene), el contenido, el libro con su color y el relato del contexto. En un subrayado solo, **la cita
+    es la protagonista**: grande, como una ficha completa, no como una nota a la que le falta algo. Que no se vea
+    ningún «sin comentario» ni un hueco vacío;
   - `button#btn-otra-nota` («Otra»), que elige otra;
   - `button#btn-ir-a-nota` («Leer ahí»), que abre el libro y **salta** al pasaje con la nota abierta.
-- Debajo, el fichero de todas las notas, en `div#fichero-notas`:
+- Debajo, el fichero de todas las notas, en `div#fichero-notas`. Incluye **todo lo marcado**, también los subrayados
+  solos y los marcadores sin nota, como el cajón del libro:
   - filtros por libro (`select#filtro-libro` o fichas), por tipo (los de la 003) y una búsqueda de texto sin tildes ni
     mayúsculas;
   - orden por fecha, de la más reciente a la más antigua;
@@ -62,6 +72,9 @@ Funcional, en el bloque PROVISIONAL. La sesión de diseño viste la ficha de la 
 
 ## Criterios de aceptación
 - [ ] Con varias notas, la elegida favorece las antiguas y las no vistas, y nunca repite la anterior.
+- [ ] Un subrayado sin comentario puede salir en la sorpresa con el mismo peso que una nota comentada, y se ve
+      completo, con la cita como protagonista.
+- [ ] El fichero muestra también los subrayados solos.
 - [ ] El contexto se lee como una frase humana, sin cifras de medición.
 - [ ] «Leer ahí» abre el libro, salta al pasaje y abre la nota sin guardar la posición.
 - [ ] El fichero filtra por libro, tipo y texto en todos los libros.
@@ -72,6 +85,7 @@ Funcional, en el bloque PROVISIONAL. La sesión de diseño viste la ficha de la 
 ## Pruebas obligatorias
 - Unitarias (`core/cajon.test.ts`):
   - los pesos y el orden con un azar fijo;
+  - un subrayado sin comentario es elegible y pesa igual que una nota comentada de la misma edad;
   - que no repite;
   - la exclusión de los tipos que no entran;
   - las fechas humanas en los bordes (ayer, el cambio de año, hace mucho);

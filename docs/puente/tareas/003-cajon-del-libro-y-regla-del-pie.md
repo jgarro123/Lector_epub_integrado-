@@ -19,6 +19,8 @@ por un cajón simple, el historial del libro. La espina de pescado vendrá despu
   3. **Saltar no cuenta como leer.** Antes la tarea decía lo contrario.
 - Tipos que entran: `subrayado`, con o sin `contenido`; `nota_margen`; `nota_capitulo`; `marcador`, con o sin nota;
   y `nota_libro`, que son las entradas del cuaderno y no tienen ancla.
+- **Un subrayado solo, sin comentario, es una nota completa** (Juan, 2026-12-18): su ficha muestra la cita como
+  protagonista, sin «sin comentario» ni huecos vacíos.
 - Están tu `hojas-notas.ts` (capítulo, cuaderno, marcadores) y el menú `#menu-notas` de la barra.
 
 ## Qué hacer

@@ -44,7 +44,7 @@ La conversación con Claude ocurre en Claude (escritorio o móvil), no dentro de
 
 Vienen del trabajo de diseño (dirección visual «Ficha», ver `docs/diseno.md`). Están en prototipo y no son rígidas, pero ya fijan requisitos de datos.
 
-- **El cajón:** una sección aparte, biblioteca de todas las notas. Al entrar, *una nota te encuentra*: se muestra una al azar con su contexto («pág. 112, la escribiste hace dos años en la tablet»). Debajo hay un fichero filtrable por libro. El azar tiene criterio: prefiere notas viejas o que hace tiempo no se ven, y no repite la última.
+- **El cajón:** una sección aparte, biblioteca de todas las notas. Al entrar, *una nota te encuentra*: se muestra una al azar con su contexto («pág. 112, la escribiste hace dos años en la tablet»). Debajo hay un fichero filtrable por libro. El azar tiene criterio: prefiere notas viejas o que hace tiempo no se ven, y no repite la última. **Un subrayado solo, sin comentario, es una nota completa** (Juan, 2026-12-18): en muchas épocas subrayaba sin tiempo para comentar, y esos subrayados valen tanto como las reflexiones. Entran en la sorpresa, en el fichero, en el cajón del libro y en la espina; la cita es su contenido.
 - **Mapa de notas en espina de pescado** (sustituye a «mapa sobre la barra de progreso» de §2.4). Al tocar la barra del pie se abre una hoja con el libro como espina, los capítulos como vértebras y cada nota como una espina que termina en una fichita. **Incluye todos los subrayados, también los que no tienen nota**: el usuario subraya mucho sin anotar.
 
 - **El registro:** la historia de lectura por años, que «se va rellenando con los años». Cada año es una ficha con 12 meses; cada libro, un renglón con una franja del color de su portada desde el día en que se empezó hasta el último día leído, con rayitas para sus notas y subrayados en la fecha en que se hicieron. Lleva sellos de «Terminado», los libros dejados se ven desvaídos y los abiertos se desvanecen hacia «hoy». Totales: libros, notas, subrayados, terminados y el mes más lector. Habrá una miniatura «Tu año» en la biblioteca.
@@ -409,7 +409,7 @@ La posición nueva cuenta cuando se pasa página ahí, porque eso ya es leer. Vo
   3. Codex lo implementa fielmente.
   4. Diseño pule el resultado.
 
-*D. Fuera del libro: el cajón general.* Es el de §2.2.1: *una nota te encuentra* (azar con criterio) y debajo el
+*D. Fuera del libro: el cajón general.* Los **subrayados solos, sin comentario, cuentan como notas** con el mismo peso que las comentadas, tanto en la sorpresa como en el fichero. Es el de §2.2.1: *una nota te encuentra* (azar con criterio) y debajo el
 fichero de todas las notas, filtrable por libro, autor, tipo y texto. Tocar una nota abre su libro y da el salto. Va
 después del cajón del libro y de la espina.
 
