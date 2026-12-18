@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Espina · B · El canto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="comun.css" />
+<style>
+/* B · El canto. El libro visto de lado, como queda en la mesa después de leerlo con lápiz:
+   el canto de las hojas es la espina; los capítulos, sus cuadernillos; lo leído se ve usado.
+   - Arriba asoman las BANDERITAS de tus subrayados, del color y la forma de cada uno.
+   - Abajo, lo que no es subrayado: notas al margen (lápiz), separadores de capítulo (cartón).
+   - Los marcadores son ESQUINAS DOBLADAS en el borde (como se marcan al leer).
+   - «Estás aquí» es la cinta de lectura del libro.
+   - El cuaderno vive en la guarda, pegado a la tapa.
+   La densidad se vuelve FLECO: muchas banderitas juntas hacen un borde de colores, como un libro muy trabajado. */
+.canto-lienzo { position: absolute; inset: 0; }
+.canto-lienzo svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+/* El canto: hojas finas; lo leído, más tostado */
+.hojas { position: absolute; border-top: 1.5px solid var(--tinta); border-bottom: 1.5px solid var(--tinta); }
+.cuadernillo {
+  position: absolute; top: 0; bottom: 0; cursor: zoom-in;
+  background: repeating-linear-gradient(90deg, color-mix(in oklab, var(--tinta) 16%, transparent) 0 1px, transparent 1px 2.5px), var(--pliego);
+  border-left: 1.5px solid color-mix(in oklab, var(--tinta) 55%, transparent);
+}
+.cuadernillo.leido { --pliego: color-mix(in oklab, var(--papel) 82%, #8a6a3a); }
+.cuadernillo.porleer { --pliego: color-mix(in oklab, var(--papel) 60%, #ffffff); }
+.escena[data-modo="oscuro"] .cuadernillo.leido { --pliego: color-mix(in oklab, var(--papel) 70%, #b89a6a); }
+.escena[data-modo="oscuro"] .cuadernillo.porleer { --pliego: color-mix(in oklab, var(--papel) 88%, #ffffff); }
+.cuadernillo:hover { outline: 2px solid var(--apoyo); outline-offset: -2px; }
+.num { position: absolute; transform: translateX(-50%); font-size: 9.5px; color: var(--tenue); letter-spacing: .04em; pointer-events: none; }
+.tel .num { font-size: 8px; }
+/* Tapa y guarda con el cuaderno */
+.tapa { position: absolute; background: color-mix(in oklab, var(--papel) 55%, #6d3b2a); border-radius: 3px 0 0 3px; }
+.escena[data-modo="oscuro"] .tapa { background: #5a3a2a; }
+.guarda {
+  position: absolute; background: var(--superficie); border: 1px solid var(--borde); padding: 8px 10px 10px; cursor: pointer;
+  background-image: repeating-linear-gradient(transparent 0 19px, var(--renglon) 19px 20px); background-position: 0 30px;
+}
+.guarda small { display: block; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1.5px solid var(--acento); }
+.guarda p { margin: 0; font-family: var(--letra-pagina); font-size: 13px; line-height: 20px; }
+.guarda time { font-family: var(--letra-archivo); font-size: 9px; color: var(--apoyo); text-transform: uppercase; letter-spacing: .06em; margin-right: 4px; }
+.tel .guarda { padding: 6px 8px 8px; }
+.tel .guarda p { font-size: 11px; line-height: 17px; }
+/* Fichitas: la nota escrita sobre su banderita */
+.nota-flag {
+  position: absolute; padding: 4px 6px 5px; font-family: var(--letra-pagina); font-size: 12px; line-height: 1.22; cursor: pointer; overflow: hidden;
+  background: color-mix(in oklab, var(--c) 30%, var(--papel)); border: 1px solid color-mix(in oklab, var(--c) 60%, var(--tinta));
+  box-shadow: 1px 2px 0 color-mix(in oklab, var(--tinta) 25%, transparent);
+}
+.nota-flag:hover { border-color: var(--tinta); }
+.tel .nota-flag { font-size: 10.5px; padding: 3px 5px; }
+.nota-flag.lapiz { background: var(--superficie); border-color: var(--borde); font-style: italic; border-left: 3px solid var(--tinta); }
+.nota-flag.esquina { background: var(--superficie); border-color: var(--borde); }
+.nota-flag.carton { background: var(--hundido); border-color: var(--borde); font-style: italic; }
+.nota-flag.mas { background: var(--papel); border: 1px dashed var(--borde); font-family: var(--letra-archivo); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); display: flex; align-items: center; justify-content: center; white-space: nowrap; box-shadow: none; }
+.cinta-lectura { position: absolute; width: 10px; background: var(--acento); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%); pointer-events: none; }
+.aqui {
+  position: absolute; color: var(--acento); border: 2px solid var(--acento); background: var(--papel); transform: rotate(-4deg);
+  font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; padding: 1px 7px; white-space: nowrap; pointer-events: none;
+}
+.tel .aqui { font-size: 8.5px; padding: 0 5px; }
+.vacio-msg { position: absolute; transform: translateX(-50%); font-family: var(--letra-pagina); font-style: italic; font-size: 17px; color: var(--tenue); text-align: center; line-height: 1.35; }
+.tel .vacio-msg { font-size: 14px; }
+
+/* Cuadernillo abierto: las banderitas como notas adhesivas, con su cita escrita */
+.abierto { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--borde) transparent; }
+.abierto .lamina { position: relative; height: 100%; }
+.adhesiva {
+  position: absolute; padding: 5px 7px 6px; font-family: var(--letra-pagina); font-size: 12.5px; line-height: 1.25; cursor: pointer; overflow: hidden;
+  background: color-mix(in oklab, var(--c) var(--fuerza), var(--papel)); border-bottom: 2px solid color-mix(in oklab, var(--c) 75%, var(--tinta));
+  box-shadow: 1px 2px 0 color-mix(in oklab, var(--tinta) 22%, transparent);
+}
+.adhesiva.linea { background: var(--papel); border: 1.5px solid color-mix(in oklab, var(--c) 70%, var(--tinta)); }
+.adhesiva.ondulado { background: var(--papel); border: 1.5px dashed color-mix(in oklab, var(--c) 70%, var(--tinta)); }
+.adhesiva .q { font-style: italic; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.adhesiva .n { display: block; margin-top: 3px; padding-top: 3px; border-top: 1px solid color-mix(in oklab, var(--c) 55%, transparent); font-style: normal; }
+.tel .adhesiva { font-size: 11px; padding: 4px 6px; }
+.adhesiva:hover { outline: 1.5px solid var(--tinta); }
+.titulo-cap { position: absolute; left: 16px; font-family: var(--letra-pagina); font-size: 30px; line-height: 1; pointer-events: none; }
+.titulo-cap small { display: block; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); margin-bottom: 4px; }
+.tel .titulo-cap { font-size: 22px; }
+.mini { position: absolute; left: 12px; top: 8px; z-index: 3; background: var(--papel); border: 1px solid var(--borde); padding: 4px 6px; cursor: pointer; }
+.mini small { display: block; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); margin-bottom: 2px; }
+.pagina-n { position: absolute; transform: translateX(-50%); font-size: 9px; color: var(--tenue); pointer-events: none; }
+</style>
+</head>
+<body>
+<script src="comun.js"></script>
+<script>
+function dibujar(lienzo, libro, o) {
+  lienzo.classList.toggle("tel", o.tel);
+  if (o.abierto !== null) return dibujarCuadernillo(lienzo, libro, o);
+  const { W, H, tel, modo } = o;
+  const guardaW = tel ? 150 : 232;
+  const x0 = guardaW + (tel ? 30 : 44), x1 = W - (tel ? 18 : 30);
+  const bandaH = tel ? 40 : 70;
+  const y0 = Math.round(H * (tel ? 0.5 : 0.52) - bandaH / 2), y1 = y0 + bandaH; // bordes de arriba y abajo del canto
+  const X = (f) => x0 + f * (x1 - x0);
+  const xAqui = X(libro.aqui);
+  let svg = "", html = "";
+
+  // Tapa: el lomo de cartón a la izquierda del canto
+  html += `<div class="tapa" style="left:${x0 - (tel ? 9 : 12)}px; top:${y0 - (tel ? 4 : 6)}px; width:${tel ? 9 : 12}px; height:${bandaH + (tel ? 8 : 12)}px"></div>`;
+  // El canto: un cuadernillo por capítulo, de ancho proporcional
+  html += `<div class="hojas" style="left:${x0}px; top:${y0}px; width:${x1 - x0}px; height:${bandaH}px">${libro.capitulos.map((c, i) => {
+    const a = X(c.desde) - x0, w = X(c.hasta) - X(c.desde);
+    return `<span class="cuadernillo ${c.hasta <= libro.aqui ? "leido" : c.desde >= libro.aqui ? "porleer" : "leido"}" data-abrir="${i}" title="Abrir el capítulo ${c.romano}" style="left:${a}px; width:${w}px"></span>`;
+  }).join("")}</div>`;
+  // Lo que falta por leer del cuadernillo donde estás: más claro
+  const capAqui = libro.capitulos.find((c) => libro.aqui >= c.desde && libro.aqui < c.hasta);
+  html += `<span style="position:absolute; left:${xAqui}px; top:${y0}px; width:${X(capAqui.hasta) - xAqui}px; height:${bandaH}px; background:color-mix(in oklab, var(--papel) 55%, transparent); pointer-events:none"></span>`;
+  libro.capitulos.forEach((c, i) => {
+    const a = X(c.desde), b = X(c.hasta);
+    if (b - a > (tel ? 18 : 22) || i % 2 === 0) html += `<span class="num" style="left:${(a + b) / 2}px; top:${y1 + (tel ? 3 : 4)}px; opacity:${c.desde < libro.aqui ? 1 : 0.55}">${c.romano}</span>`;
+  });
+
+  // ---- Arriba: las banderitas de los subrayados. Juntas hacen fleco.
+  const ranura = tel ? 2.5 : 3.2, pila = new Map();
+  const fw = tel ? 2.6 : 3.4;
+  libro.marcas.filter((m) => m.tipo === "subrayado").forEach((m) => {
+    const r = Math.round(X(m.x) / ranura), k = pila.get(r) ?? 0;
+    pila.set(r, k + 1);
+    // cada una asoma un poco distinto, como banderitas pegadas a mano
+    const alto = (tel ? 9 : 16) + ((m.id * 7) % 5) * (tel ? 1.8 : 3.2) + Math.min(k, 7) * (tel ? 1.6 : 3);
+    const x = r * ranura - fw / 2, yTop = y0 - alto;
+    if (m.estilo === "fondo") svg += `<rect x="${x}" y="${yTop}" width="${fw}" height="${alto + 2}" fill="${m.color}"/>`;
+    else if (m.estilo === "linea") svg += `<rect x="${x + 0.5}" y="${yTop + 0.5}" width="${fw - 1}" height="${alto + 1}" fill="var(--papel)" stroke="${trazo(m.color, modo)}" stroke-width="1"/>`;
+    else svg += `<path d="M${x},${y0 + 1} V${yTop + 2} l${fw / 2},-2 l${fw / 2},2 V${y0 + 1} Z" fill="color-mix(in oklab, ${m.color} 50%, var(--papel))" stroke="${trazo(m.color, modo)}" stroke-width=".8"/>`;
+  });
+
+  // ---- Marcadores: esquinas dobladas en el borde de arriba
+  libro.marcas.filter((m) => m.tipo === "marcador").forEach((m) => {
+    const x = X(m.x), t = tel ? 6 : 9;
+    svg += `<path d="M${x - t},${y0} L${x},${y0} L${x},${y0 + t} Z" fill="var(--superficie)" stroke="var(--tinta)" stroke-width="1"/>`;
+  });
+
+  // ---- Abajo: notas al margen (lápiz) y separadores de capítulo (cartón)
+  libro.marcas.filter((m) => m.tipo === "margen").forEach((m) => {
+    const x = X(m.x), h = tel ? 9 : 14;
+    svg += `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y1 + h}" stroke="var(--tinta)" stroke-width="1.6"/><circle cx="${x}" cy="${y1 + h}" r="${tel ? 2 : 2.6}" fill="var(--tinta)"/>`;
+  });
+  libro.marcas.filter((m) => m.tipo === "capitulo").forEach((m) => {
+    const c = libro.capitulos[m.cap], x = X(c.desde) + 2, w = Math.min(tel ? 14 : 22, X(c.hasta) - X(c.desde) - 3), h = tel ? 12 : 18;
+    svg += `<path d="M${x},${y1} h${w} v${h - 4} q0,4 -4,4 h${-(w - 8)} q-4,0 -4,-4 Z" fill="var(--hundido)" stroke="var(--tenue)" stroke-width="1"/>`;
+  });
+
+  // ---- Fichitas: notas escritas sobre su banderita (arriba) o sobre su lápiz/cartón (abajo)
+  const cw = tel ? 94 : 136, ch = tel ? 30 : 42, sep = tel ? 4 : 6;
+  const arriba = libro.marcas.filter((m) => (m.tipo === "subrayado" && m.nota) || (m.tipo === "marcador" && m.nota));
+  const abajo = libro.marcas.filter((m) => m.tipo === "margen" || m.tipo === "capitulo");
+  const nCarriles = tel ? 1 : 2;
+  function poner(lista, lado) {
+    const fin = Array(nCarriles).fill(-1e9);
+    const sobran = new Set();
+    lista.forEach((m) => {
+      const xm = m.tipo === "capitulo" ? X(libro.capitulos[m.cap].desde) + 6 : X(m.x);
+      const x = Math.max(x0 - 4, Math.min(W - cw - 6, xm - 10));
+      const c = fin.findIndex((f) => f + sep <= x);
+      if (c < 0) { sobran.add(m.cap); return; }
+      fin[c] = x + cw;
+      const dist = (tel ? 32 : 64) + c * (ch + (tel ? 6 : 10));
+      const top = lado < 0 ? y0 - dist - ch : y1 + dist;
+      const yA = lado < 0 ? top + ch : top;
+      const color = m.tipo === "subrayado" ? m.color : m.tipo === "marcador" ? "var(--acento)" : "var(--tinta)";
+      // la banderita (o el hilo de lápiz) sube hasta su ficha
+      if (m.tipo === "subrayado") svg += `<rect x="${xm - fw / 2}" y="${Math.min(yA, y0)}" width="${fw}" height="${Math.abs(y0 - yA)}" fill="${m.color}" opacity=".9"/>`;
+      else svg += `<line x1="${xm}" y1="${lado < 0 ? y0 : y1}" x2="${xm}" y2="${yA}" stroke="${color}" stroke-width="1" stroke-dasharray="${m.tipo === "marcador" ? "0" : "2 2"}"/>`;
+      const clase = m.tipo === "margen" ? "lapiz" : m.tipo === "capitulo" ? "carton" : m.tipo === "marcador" ? "esquina" : "";
+      html += `<div class="nota-flag ${clase}" data-saltar data-cap="${m.cap}" style="left:${x}px; top:${top}px; width:${cw}px; height:${ch}px; --c:${color}">${esc(m.nota)}</div>`;
+    });
+    // las que no caben: «más notas» (sin número), en la fila más lejana, solo si hay sitio
+    let finMas = -1e9; const mw = tel ? 58 : 74;
+    [...sobran].sort((a, b) => a - b).forEach((ci) => {
+      const c = libro.capitulos[ci], x = Math.max(x0, (X(c.desde) + X(c.hasta)) / 2 - mw / 2);
+      if (x < finMas + (tel ? 20 : 40)) return;
+      finMas = x + mw;
+      const dist = (tel ? 32 : 64) + nCarriles * (ch + (tel ? 6 : 10));
+      const top = lado < 0 ? y0 - dist - (tel ? 16 : 20) : y1 + dist;
+      if (top < 2 || top + 20 > H) return;
+      html += `<div class="nota-flag mas" data-abrir="${ci}" style="left:${x}px; top:${top}px; width:${mw}px; height:${tel ? 16 : 20}px">más notas</div>`;
+    });
+  }
+  poner(arriba, -1);
+  poner(abajo, 1);
+
+  // ---- Estás aquí: la cinta de lectura del libro, que cruza el canto
+  html += `<span class="cinta-lectura" style="left:${xAqui - 5}px; top:${y0 - (tel ? 12 : 18)}px; height:${bandaH + (tel ? 40 : 66)}px"></span>`;
+  html += `<span class="aqui" style="left:${xAqui + 10}px; top:${y1 + (tel ? 12 : 22)}px">Estás aquí</span>`;
+
+  // ---- La guarda: el cuaderno pegado a la tapa
+  const entradas = libro.cuaderno.slice(-(tel ? 2 : 3)).reverse();
+  html += `<div class="guarda" data-saltar data-cap="0" style="left:${tel ? 12 : 18}px; width:${guardaW}px; top:${(y0 + y1) / 2}px; transform:translateY(-50%)">
+    <small>Cuaderno del libro</small>
+    ${entradas.length ? entradas.map((e) => `<p><time>${e.fecha}</time>${esc(e.texto)}</p>`).join("") : `<p style="font-style:italic;color:var(--tenue)">Aquí irá lo que pienses del libro entero.</p>`}
+  </div>`;
+
+  if (o.vacio) html += `<div class="vacio-msg" style="left:${(x0 + x1) / 2}px; top:${y0 - (tel ? 74 : 120)}px">Un libro sin estrenar.<br>Cada subrayado será una banderita en su canto.</div>`;
+
+  lienzo.innerHTML = `<div class="canto-lienzo">${html}<svg width="${W}" height="${H}">${svg}</svg></div>`;
+}
+
+// El cuadernillo abierto: sus hojas se separan y las banderitas se vuelven notas adhesivas con la cita escrita
+function dibujarCuadernillo(lienzo, libro, o) {
+  const { W, H, tel, modo } = o;
+  const c = libro.capitulos[o.abierto];
+  const marcas = libro.marcas.filter((m) => m.cap === o.abierto);
+  const subr = marcas.filter((m) => m.tipo === "subrayado" || (m.tipo === "marcador" && m.nota));
+  const abajo = marcas.filter((m) => m.tipo === "margen" || m.tipo === "capitulo");
+  const bandaH = tel ? 26 : 40;
+  const y0 = Math.round(H * (tel ? 0.66 : 0.7));
+  const cw = tel ? 112 : 150, ch = tel ? 50 : 64, sep = tel ? 5 : 8;
+  const filas = tel ? 2 : 6;
+  const izq = tel ? 120 : 170;
+  const ancho = Math.max(W, izq + Math.ceil(subr.length / filas) * (cw + sep) + 60);
+  const x0 = izq, x1 = ancho - 40;
+  const X = (f) => x0 + ((f - c.desde) / (c.hasta - c.desde)) * (x1 - x0);
+  let svg = "", html = "";
+  // las hojas del cuadernillo, con su número cada cinco
+  html += `<div class="hojas" style="left:${x0}px; top:${y0}px; width:${x1 - x0}px; height:${bandaH}px"><span class="cuadernillo leido" style="left:0; right:0; cursor:default"></span></div>`;
+  for (let p = 0; p <= c.paginas; p += 5) html += `<span class="pagina-n" style="left:${x0 + (p / c.paginas) * (x1 - x0)}px; top:${y0 + bandaH + 4}px">${p ? "pág. " + p : ""}</span>`;
+  // notas adhesivas en filas, lo más cerca posible de su lugar
+  const fin = Array(filas).fill(-1e9);
+  subr.forEach((m) => {
+    const xm = X(m.x);
+    let mejor = 0, mejorX = 1e9;
+    for (let f = 0; f < filas; f++) { const x = Math.max(fin[f] + sep, xm - cw / 2, 8); if (x < mejorX - 0.1) { mejor = f; mejorX = x; } }
+    fin[mejor] = mejorX + cw;
+    const top = y0 - (tel ? 14 : 22) - (mejor + 1) * ch - mejor * (tel ? 5 : 8);
+    const color = m.tipo === "marcador" ? "var(--acento)" : m.color;
+    svg += `<line x1="${xm}" y1="${y0}" x2="${mejorX + cw / 2}" y2="${top + ch}" stroke="${m.tipo === "marcador" ? color : trazo(m.color, modo)}" stroke-width="${m.estilo === "fondo" ? 2.4 : 1}" opacity=".75"/>`;
+    if (m.tipo === "marcador") html += `<div class="adhesiva" data-saltar data-cap="${m.cap}" style="left:${mejorX}px; top:${top}px; width:${cw}px; height:${ch}px; --c:var(--hundido); border-bottom-color:var(--acento)"><span style="font-family:var(--letra-archivo);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--tenue)">Esquina doblada</span><span class="q" style="font-style:normal">${esc(m.nota)}</span></div>`;
+    else html += `<div class="adhesiva ${m.estilo}" data-saltar data-cap="${m.cap}" style="left:${mejorX}px; top:${top}px; width:${cw}px; height:${ch}px; --c:${m.color}"><span class="q">${esc(m.cita)}</span>${m.nota ? `<span class="n">${esc(m.nota)}</span>` : ""}</div>`;
+  });
+  // esquinas dobladas sin nota, en el borde
+  marcas.filter((m) => m.tipo === "marcador" && !m.nota).forEach((m) => {
+    const x = X(m.x), t = tel ? 8 : 12;
+    svg += `<path d="M${x - t},${y0} L${x},${y0} L${x},${y0 + t} Z" fill="var(--superficie)" stroke="var(--tinta)" stroke-width="1"/>`;
+  });
+  // abajo: notas al margen y la de capítulo
+  let finB = -1e9;
+  abajo.forEach((m) => {
+    const xm = m.tipo === "capitulo" ? x0 : X(m.x);
+    const x = Math.max(finB + sep, xm - 10, 8); finB = x + cw;
+    const top = y0 + bandaH + (tel ? 18 : 26);
+    svg += `<line x1="${xm}" y1="${y0 + bandaH}" x2="${x + 10}" y2="${top}" stroke="var(--tinta)" stroke-width="1" stroke-dasharray="2 2"/>`;
+    html += `<div class="nota-flag ${m.tipo === "capitulo" ? "carton" : "lapiz"}" data-saltar data-cap="${m.cap}" style="left:${x}px; top:${top}px; width:${cw}px; height:${tel ? 34 : 44}px">${m.tipo === "capitulo" ? "<b style='font-family:var(--letra-archivo);font-style:normal;font-size:9px;letter-spacing:.08em;text-transform:uppercase'>Del capítulo · </b>" : ""}${esc(m.nota)}</div>`;
+  });
+  html += `<div class="titulo-cap" style="top:${y0 + bandaH + (tel ? 46 : 70)}px"><small>Capítulo</small>${c.romano}</div>`;
+  lienzo.innerHTML = `<div class="abierto"><div class="lamina" style="width:${ancho}px">${html}<svg width="${ancho}" height="${H}" style="position:absolute;inset:0;pointer-events:none">${svg}</svg></div></div>
+    <div class="mini" data-volver title="Volver a todo el libro"><small>Todo el libro</small>${miniatura(libro, o.abierto, tel ? 110 : 160)}</div>`;
+  lienzo.querySelector("[data-volver]").onclick = () => document.querySelector(".volver-libro").click();
+  // Se abre donde empiezan las marcas, no en el borde vacío del capítulo
+  const abierto = lienzo.querySelector(".abierto");
+  const primera = Math.min(...[...abierto.querySelectorAll("[data-saltar]")].map((e) => e.offsetLeft).filter((x) => x > (o.tel ? 130 : 180)));
+  if (Number.isFinite(primera)) abierto.scrollLeft = Math.max(0, primera - (o.tel ? 140 : 220));
+}
+
+function miniatura(libro, abierto, w) {
+  const r = libro.capitulos.map((c) => `<rect x="${c.desde * w}" y="${c.i === abierto ? 1 : 5}" width="${Math.max(1, (c.hasta - c.desde) * w - 1)}" height="${c.i === abierto ? 14 : 6}" fill="${c.i === abierto ? "var(--acento)" : c.desde < libro.aqui ? "color-mix(in oklab, var(--papel) 70%, #8a6a3a)" : "var(--borde)"}"/>`).join("");
+  return `<svg width="${w}" height="16">${r}</svg>`;
+}
+
+montar({
+  letra: "B",
+  nombre: "El canto",
+  lema: "El libro visto de lado, como queda en la mesa después de leerlo con lápiz. El canto de las hojas es la espina y cada capítulo es un cuadernillo; lo leído se ve tostado y lo que falta, limpio. Tus subrayados asoman como banderitas; los marcadores son esquinas dobladas; «estás aquí» es la cinta de lectura; el cuaderno vive en la guarda, junto a la tapa.",
+  gana: "Es la más tuya y la más física: no es un diagrama, es tu libro trabajado. Separa con claridad lo que subrayaste (arriba) de lo que escribiste o marcaste (abajo). La densidad se ve como un fleco de colores, que es exactamente lo que deja un libro muy leído. Encaja con la esquina doblada del encargo 002.",
+  cuesta: "Se aparta un poco de la palabra «espina», aunque mantiene su anatomía: eje, vértebras (cuadernillos) y espinas (banderitas). Las banderitas son finas: en el teléfono, distinguir el estilo de cada una (fondo, línea u ondulado) cuesta, y eso se ve mejor al abrir el cuadernillo. Es la más fácil de construir: rectángulos y una sola fila de fichas por lado.",
+  densidad: "Fleco: las banderitas juntas se apilan y asoman un poco más, como un borde de colores. Las notas van sobre su banderita, en una o dos filas; si no caben, «más notas». Tocar el canto abre el cuadernillo: sus banderitas se vuelven notas adhesivas con la cita escrita, y se desliza de lado.",
+  dibujar,
+});
+</script>
+</body>
+</html>

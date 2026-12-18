@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Espina · C · La lámina</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="comun.css" />
+<style>
+/* C · La lámina. La espina como una lámina de grabado o un diagrama de un libro antiguo de
+   ciencias: una línea fina y exacta, una espina grande por capítulo y, sobre ella, tus marcas
+   como plumillas. Sin fichas a la vista: el dibujo es el resumen; el texto aparece al abrir.
+   La cabeza es el cuaderno, al final de la espina, como el «efecto» de un diagrama de Ishikawa.
+   La densidad se vuelve PLUMAJE: 40 marcas en un capítulo son una pluma tupida, no una mancha.
+   Al abrir un capítulo, se lee como el índice de un libro: el relato de lo que marcaste. */
+.lamina-lienzo { position: absolute; inset: 0; }
+.lamina-lienzo svg { position: absolute; inset: 0; overflow: visible; }
+.punta { position: absolute; font-size: 10px; color: var(--tenue); white-space: nowrap; letter-spacing: .04em; cursor: zoom-in; }
+.punta b { font-weight: 600; color: var(--tinta); }
+.punta i { display: block; font-family: var(--letra-pagina); font-size: 12px; letter-spacing: 0; color: var(--tinta); max-width: 120px; white-space: normal; line-height: 1.15; }
+.tel .punta { font-size: 8.5px; }
+.tel .punta i { display: none; }
+.zona { position: absolute; cursor: zoom-in; }
+.zona:hover + .resalte, .zona:hover { background: color-mix(in oklab, var(--apoyo) 6%, transparent); }
+.cabeza {
+  position: absolute; background: var(--superficie); border: 1.5px solid var(--tinta); padding: 8px 10px 10px; cursor: pointer;
+  box-shadow: 3px 3px 0 var(--tinta);
+}
+.cabeza small { display: block; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1.5px solid var(--acento); }
+.cabeza p { margin: 0; font-family: var(--letra-pagina); font-size: 13px; line-height: 1.3; }
+.cabeza p + p { margin-top: 6px; }
+.cabeza time { font-family: var(--letra-archivo); font-size: 9px; color: var(--apoyo); text-transform: uppercase; letter-spacing: .06em; margin-right: 4px; }
+.tel .cabeza { padding: 6px 8px 8px; }
+.tel .cabeza p { font-size: 11px; }
+.aqui {
+  position: absolute; transform: translateX(-50%) rotate(-4deg); color: var(--acento); border: 2px solid var(--acento); background: var(--papel);
+  font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; padding: 1px 7px; white-space: nowrap; pointer-events: none;
+}
+.tel .aqui { font-size: 8.5px; padding: 0 5px; }
+.leyenda { position: absolute; right: 14px; bottom: 10px; width: 250px; flex-wrap: wrap; justify-content: flex-end; display: flex; gap: 6px 12px; font-size: 9.5px; color: var(--tenue); letter-spacing: .04em; }
+.leyenda span { display: inline-flex; align-items: center; gap: 5px; }
+.tel .leyenda { display: none; }
+.vacio-msg { position: absolute; transform: translateX(-50%); font-family: var(--letra-pagina); font-style: italic; font-size: 17px; color: var(--tenue); text-align: center; line-height: 1.35; }
+.tel .vacio-msg { font-size: 14px; }
+
+/* El capítulo abierto: un índice, el relato de lo que marcaste, en columnas que se deslizan */
+.indice { position: absolute; inset: 0; display: flex; }
+.indice .lado { flex: none; width: 190px; padding: 18px 16px; border-right: 1px solid var(--borde); position: relative; }
+.tel .indice .lado { width: 128px; padding: 10px 10px; }
+.indice h2 { margin: 0; font-family: var(--letra-pagina); font-weight: 400; font-size: 40px; line-height: 1; }
+.indice h2 small { display: block; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); margin-bottom: 6px; }
+.tel .indice h2 { font-size: 28px; }
+.indice .del-cap { margin-top: 14px; font-family: var(--letra-pagina); font-style: italic; font-size: 14px; line-height: 1.3; padding-left: 8px; border-left: 2px solid var(--tinta); }
+.tel .indice .del-cap { font-size: 12px; }
+.indice .mini { margin-top: 16px; cursor: pointer; }
+.indice .mini small { display: block; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); margin-bottom: 3px; }
+.indice .texto {
+  flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 18px 22px 14px;
+  column-width: 240px; column-gap: 34px; column-fill: auto; column-rule: 1px solid var(--borde); height: 100%;
+  scrollbar-width: thin; scrollbar-color: var(--borde) transparent;
+}
+.tel .indice .texto { column-width: 200px; column-gap: 22px; padding: 10px 14px 10px; }
+.entrada { break-inside: avoid; display: grid; grid-template-columns: 22px 1fr; column-gap: 8px; margin-bottom: 12px; cursor: pointer; font-family: var(--letra-pagina); font-size: 14px; line-height: 1.32; }
+.tel .entrada { font-size: 12px; margin-bottom: 8px; grid-template-columns: 18px 1fr; }
+.entrada:hover .cuerpo { text-decoration: underline; text-decoration-color: var(--borde); }
+.entrada .pag { grid-column: 1; font-family: var(--letra-archivo); font-size: 9px; color: var(--tenue); padding-top: 3px; text-align: right; }
+.entrada .cuerpo { grid-column: 2; }
+.entrada .q { font-style: italic; }
+.entrada .q.fondo { background: linear-gradient(transparent 12%, color-mix(in oklab, var(--c) var(--fuerza), transparent) 12% 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.entrada .q.linea { text-decoration: underline 1.5px; text-decoration-color: var(--t); text-underline-offset: 3px; }
+.entrada .q.ondulado { text-decoration: underline wavy 1.2px; text-decoration-color: var(--t); text-underline-offset: 3px; }
+.entrada .n { display: block; margin-top: 2px; padding-left: 10px; border-left: 1.5px solid var(--borde); font-style: normal; }
+.entrada.margen .cuerpo { font-style: italic; padding-left: 8px; border-left: 2px solid var(--tinta); }
+.entrada.marcador .cuerpo::before { content: ""; display: inline-block; width: 7px; height: 11px; margin-right: 6px; background: var(--acento); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); vertical-align: -1px; }
+.entrada .rotulo { font-family: var(--letra-archivo); font-style: normal; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+</style>
+</head>
+<body>
+<script src="comun.js"></script>
+<script>
+function dibujar(lienzo, libro, o) {
+  lienzo.classList.toggle("tel", o.tel);
+  if (o.abierto !== null) return dibujarIndice(lienzo, libro, o);
+  const { W, H, tel, modo } = o;
+  const cabezaW = tel ? 150 : 234;
+  const y0 = Math.round(H * 0.5);
+  const L = y0 - (tel ? 30 : 64);           // alto de cada espina de capítulo
+  const inclin = 0.42;                        // cuánto se inclina hacia la cola
+  // la primera espina se inclina hacia la izquierda: la espina dorsal empieza después de su punta
+  const x0 = L * inclin + (tel ? 18 : 34), x1 = W - cabezaW - (tel ? 34 : 52);
+  const X = (f) => x0 + f * (x1 - x0);
+  const xAqui = X(libro.aqui);
+  let svg = "", html = "";
+
+  // Espina dorsal con su flecha hacia la cabeza (el cuaderno)
+  svg += `<line x1="${x0 - L * inclin * 0.35}" y1="${y0}" x2="${xAqui}" y2="${y0}" stroke="var(--tinta)" stroke-width="${tel ? 2 : 2.6}"/>`;
+  svg += `<line x1="${xAqui}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="var(--tenue)" stroke-width="1.2" stroke-dasharray="2 4"/>`;
+  svg += `<path d="M${x1 - 10},${y0 - 6} L${x1},${y0} L${x1 - 10},${y0 + 6}" fill="none" stroke="var(--tenue)" stroke-width="1.4"/>`;
+  // Los capítulos, como tramos alternos sobre la espina (su largo es su extensión)
+  libro.capitulos.forEach((c, i) => {
+    if (i % 2) svg += `<rect x="${X(c.desde)}" y="${y0 - 2.5}" width="${X(c.hasta) - X(c.desde)}" height="5" fill="color-mix(in oklab, var(--tinta) 14%, transparent)"/>`;
+  });
+
+  // Una espina por capítulo: nace al final del capítulo y sube (o baja) hacia la cola.
+  // Sobre ella, las marcas como plumillas, en el orden en que aparecen en el capítulo.
+  libro.capitulos.forEach((c, i) => {
+    const s = i % 2 === 0 ? -1 : 1;
+    const xb = X(c.hasta), xt = xb - L * inclin, yt = y0 + s * L;
+    const leido = c.desde < libro.aqui;
+    const P = (t) => [xt + (xb - xt) * t, yt + (y0 - yt) * t]; // t: 0 = principio del capítulo (punta), 1 = final (espina)
+    svg += `<line x1="${xb}" y1="${y0}" x2="${xt}" y2="${yt}" stroke="${leido ? "var(--tinta)" : "var(--tenue)"}" stroke-width="${leido ? 1.3 : 1}" ${leido ? "" : 'stroke-dasharray="2 4"'} opacity="${leido ? 1 : 0.6}"/>`;
+    // zona para abrir: el triángulo de la espina
+    const minX = Math.min(xt, xb) - 6, top = s < 0 ? yt - 4 : y0;
+    html += `<span class="zona" data-abrir="${i}" title="Abrir el capítulo ${c.romano}" style="left:${minX}px; top:${top}px; width:${Math.abs(xb - xt) + 12}px; height:${L + 4}px"></span>`;
+    const nota = libro.marcas.find((m) => m.cap === i && m.tipo === "capitulo");
+    html += `<span class="punta" data-abrir="${i}" style="left:${xt - (tel ? 8 : 10)}px; top:${s < 0 ? yt - (tel ? 14 : nota ? 46 : 16) : yt + 4}px"><b>${c.romano}</b>${nota ? `<i>${esc(nota.nota)}</i>` : ""}</span>`;
+    if (nota) svg += `<rect x="${xt - 3}" y="${yt - 3}" width="6" height="6" fill="var(--hundido)" stroke="var(--tinta)" stroke-width="1"/>`;
+
+    // plumillas: largo según el tipo; color y trazo según la marca
+    const marcas = libro.marcas.filter((m) => m.cap === i && m.tipo !== "capitulo");
+    marcas.forEach((m) => {
+      const t = (m.x - c.desde) / (c.hasta - c.desde);
+      const [px, py] = P(t);
+      const dir = -1; // las plumillas apuntan hacia la cola, en horizontal, como en un grabado
+      const corto = tel ? 7 : 12, largo = tel ? 13 : 24;
+      if (m.tipo === "subrayado") {
+        const lg = m.nota ? largo : corto;
+        const xe = px + dir * lg;
+        if (m.estilo === "fondo") svg += `<line x1="${px}" y1="${py}" x2="${xe}" y2="${py}" stroke="${m.color}" stroke-width="${tel ? 2 : 2.8}" stroke-linecap="round"/>`;
+        else if (m.estilo === "linea") svg += `<line x1="${px}" y1="${py}" x2="${xe}" y2="${py}" stroke="${trazo(m.color, modo)}" stroke-width="1.1"/>`;
+        else svg += `<path d="${onda(px, py, xe, py, 1.3, 2.6)}" stroke="${trazo(m.color, modo)}" stroke-width="1" fill="none"/>`;
+        // con nota: una gota de tinta al final, como la plumilla que escribió
+        if (m.nota) svg += `<circle cx="${xe}" cy="${py}" r="${tel ? 1.6 : 2.2}" fill="var(--tinta)"/>`;
+      } else if (m.tipo === "margen") {
+        const xe = px + dir * largo;
+        svg += `<line x1="${px}" y1="${py}" x2="${xe}" y2="${py}" stroke="var(--tinta)" stroke-width="1" stroke-dasharray="1.5 2"/><circle cx="${xe}" cy="${py}" r="${tel ? 2 : 2.8}" fill="var(--papel)" stroke="var(--tinta)" stroke-width="1.2"/>`;
+      } else if (m.tipo === "marcador") {
+        const xe = px - dir * (tel ? 6 : 9); // los marcadores salen hacia el otro lado, en rojo
+        svg += `<line x1="${px}" y1="${py}" x2="${xe}" y2="${py}" stroke="var(--acento)" stroke-width="1.4"/><path d="M${xe},${py - 3} h4 v7 l-2,-2 l-2,2 Z" fill="var(--acento)"/>`;
+        if (m.nota) svg += `<circle cx="${xe + 6}" cy="${py - 4}" r="1.4" fill="var(--tinta)"/>`;
+      }
+    });
+  });
+
+  // Estás aquí
+  svg += `<line x1="${xAqui}" y1="${y0 - 10}" x2="${xAqui}" y2="${y0 + 10}" stroke="var(--acento)" stroke-width="2.2"/>`;
+  html += `<span class="aqui" style="left:${xAqui}px; top:${y0 + (tel ? 12 : 16)}px">Estás aquí</span>`;
+
+  // La cabeza: el cuaderno, donde desemboca la espina
+  const entradas = libro.cuaderno.slice(-(tel ? 2 : 4)).reverse();
+  html += `<div class="cabeza" data-saltar data-cap="0" style="left:${x1 + (tel ? 10 : 16)}px; width:${cabezaW}px; top:${y0}px; transform:translateY(-50%)">
+    <small>Cuaderno del libro</small>
+    ${entradas.length ? entradas.map((e) => `<p><time>${e.fecha}</time>${esc(e.texto)}</p>`).join("") : `<p style="font-style:italic;color:var(--tenue)">Aquí irá lo que pienses del libro entero.</p>`}
+  </div>`;
+
+  // Una leyenda discreta: cómo leer la lámina
+  const muestra = (d) => `<svg width="18" height="8">${d}</svg>`;
+  html += `<div class="leyenda">
+    <span>${muestra(`<line x1="2" y1="4" x2="16" y2="4" stroke="#e0b030" stroke-width="2.8"/>`)}subrayado</span>
+    <span>${muestra(`<line x1="2" y1="4" x2="14" y2="4" stroke="var(--tinta)" stroke-width="1.1"/><circle cx="15" cy="4" r="2" fill="var(--tinta)"/>`)}con nota</span>
+    <span>${muestra(`<line x1="2" y1="4" x2="12" y2="4" stroke="var(--tinta)" stroke-dasharray="1.5 2"/><circle cx="14" cy="4" r="2.4" fill="var(--papel)" stroke="var(--tinta)"/>`)}al margen</span>
+    <span>${muestra(`<line x1="2" y1="4" x2="10" y2="4" stroke="var(--acento)" stroke-width="1.4"/><path d="M10,1 h4 v7 l-2,-2 l-2,2 Z" fill="var(--acento)"/>`)}marcador</span>
+    <span>${muestra(`<rect x="6" y="1" width="6" height="6" fill="var(--hundido)" stroke="var(--tinta)"/>`)}nota del capítulo</span>
+    <span style="font-style:italic;font-family:var(--letra-pagina);font-size:12px">toca un capítulo para leer lo que marcaste</span>
+  </div>`;
+
+  if (o.vacio) html += `<div class="vacio-msg" style="left:${(xAqui + x1) / 2}px; top:${y0 - (tel ? 40 : 60)}px; background:var(--papel); padding:4px 10px">Todavía no hay plumillas.<br>Cada subrayado dibujará una.</div>`;
+
+  lienzo.innerHTML = `<div class="lamina-lienzo"><svg width="${W}" height="${H}">${svg}</svg>${html}</div>`;
+}
+
+// El capítulo abierto: el índice de lo que marcaste, en el orden del libro. Se lee como un relato.
+function dibujarIndice(lienzo, libro, o) {
+  const { tel, modo } = o;
+  const c = libro.capitulos[o.abierto];
+  const marcas = libro.marcas.filter((m) => m.cap === o.abierto && m.tipo !== "capitulo");
+  const nota = libro.marcas.find((m) => m.cap === o.abierto && m.tipo === "capitulo");
+  const pag = (m) => Math.max(1, Math.round(((m.x - c.desde) / (c.hasta - c.desde)) * c.paginas));
+  const entradas = marcas.map((m) => {
+    if (m.tipo === "marcador") return `<div class="entrada marcador" data-saltar data-cap="${m.cap}"><span class="pag">${pag(m)}</span><span class="cuerpo">${m.nota ? esc(m.nota) : `<span class="rotulo">Doblaste aquí la esquina</span>`}</span></div>`;
+    if (m.tipo === "margen") return `<div class="entrada margen" data-saltar data-cap="${m.cap}"><span class="pag">${pag(m)}</span><span class="cuerpo">${esc(m.nota)}</span></div>`;
+    return `<div class="entrada" data-saltar data-cap="${m.cap}" style="--c:${m.color}; --t:${trazo(m.color, modo)}"><span class="pag">${pag(m)}</span><span class="cuerpo"><span class="q ${m.estilo}">${esc(m.cita)}</span>${m.nota ? `<span class="n">${esc(m.nota)}</span>` : ""}</span></div>`;
+  }).join("");
+  lienzo.innerHTML = `<div class="indice">
+    <div class="lado">
+      <h2><small>Capítulo</small>${c.romano}</h2>
+      ${nota ? `<p class="del-cap">${esc(nota.nota)}</p>` : ""}
+      <div class="mini" data-volver title="Volver a todo el libro"><small>Todo el libro</small>${miniatura(libro, o.abierto, tel ? 104 : 156)}</div>
+    </div>
+    <div class="texto">${entradas || `<p style="font-family:var(--letra-pagina);font-style:italic;color:var(--tenue)">En este capítulo no marcaste nada.</p>`}</div>
+  </div>`;
+  lienzo.querySelector("[data-volver]").onclick = () => document.querySelector(".volver-libro").click();
+}
+
+function miniatura(libro, abierto, w) {
+  const h = 34, y = 17;
+  let d = `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="var(--tinta)" stroke-width="1"/>`;
+  libro.capitulos.forEach((c, i) => {
+    const xb = c.hasta * w, s = i % 2 ? 1 : -1;
+    d += `<line x1="${xb}" y1="${y}" x2="${xb - 6}" y2="${y + s * 14}" stroke="${i === abierto ? "var(--acento)" : c.desde < libro.aqui ? "var(--tinta)" : "var(--borde)"}" stroke-width="${i === abierto ? 2.4 : 1}"/>`;
+  });
+  return `<svg width="${w}" height="${h}">${d}</svg>`;
+}
+
+montar({
+  letra: "C",
+  nombre: "La lámina",
+  lema: "La espina como una lámina de grabado o un diagrama de un libro antiguo de ciencias: una línea fina y exacta, una espina grande por capítulo y, sobre ella, tus marcas como plumillas. Sin fichas a la vista: el dibujo es el resumen. Al abrir un capítulo, lo que marcaste se lee como el índice de un libro.",
+  gana: "Es la más serena y la que mejor aguanta la densidad: cada capítulo tiene su propia espina, así que 40 marcas son una pluma tupida y nunca se montan con las del vecino. Al abrir, el índice cuenta lo que marcaste en orden, como un relato, que es lo que Juan prefiere a los contadores. Es la más fácil de leer en el teléfono.",
+  cuesta: "A primera vista no muestra textos: hay que tocar para leer, y la leyenda enseña qué es cada plumilla. Es la menos «pez» de las tres: se parece más a un diagrama de Ishikawa que a un animal. Construirla es intermedio: geometría sencilla (líneas rectas) y un índice con columnas de CSS.",
+  densidad: "Plumaje: cada marca es una plumilla corta sobre la espina de su capítulo, en el orden del libro. 40 marcas hacen una pluma tupida, y lo tupido ya cuenta dónde te detuviste. Tocar una espina abre el índice del capítulo, que se desliza de lado.",
+  dibujar,
+});
+</script>
+</body>
+</html>
