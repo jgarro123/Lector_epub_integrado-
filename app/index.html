@@ -25,9 +25,8 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
       </button>
       <span id="titulo-libro"></span>
-      <button id="btn-buscar" class="accion-lector" aria-label="Buscar en el libro, pronto" disabled>
+      <button id="btn-buscar" class="accion-lector" aria-label="Buscar en el libro" title="Buscar en el libro (Ctrl+F)" aria-controls="hoja-busqueda" aria-expanded="false" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
-        Pronto
       </button>
       <button id="btn-notas" class="accion-lector" aria-label="Notas" title="Notas" aria-controls="hoja-cajon-libro" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -155,6 +154,23 @@
       <p id="cuaderno-vacio" class="tenue">Aquí puedes escribir sobre el libro completo.</p>
       <ul id="lista-cuaderno"></ul>
     </section>
+
+    <section id="hoja-busqueda" class="hoja" aria-label="Buscar en el libro" hidden>
+      <div class="campo-busqueda">
+        <input id="texto-busqueda" type="search" aria-label="Buscar en el libro" placeholder="Buscar en el libro"
+          enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <button id="btn-cerrar-busqueda" aria-label="Cerrar búsqueda">✕</button>
+      </div>
+      <p id="resumen-busqueda" role="status"></p>
+      <ol id="resultados-busqueda"></ol>
+    </section>
+    <nav id="navegar-busqueda" aria-label="Coincidencias en el libro" hidden>
+      <button id="btn-resultado-anterior" aria-label="Coincidencia anterior">‹</button>
+      <span id="posicion-busqueda" role="status"></span>
+      <button id="btn-resultado-siguiente" aria-label="Coincidencia siguiente">›</button>
+      <button id="btn-lista-busqueda">Lista</button>
+      <button id="btn-salir-busqueda" aria-label="Cerrar búsqueda">✕</button>
+    </nav>
 
     <section id="hoja-cajon-libro" class="hoja hoja-notas" aria-labelledby="titulo-cajon-libro" hidden>
       <header>

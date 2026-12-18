@@ -8,6 +8,7 @@ import { Overlayer } from "foliate-js/overlayer.js";
 import { collapse } from "foliate-js/epubcfi.js";
 import { esToqueCentral } from "./core/navegacion";
 import { ArrastreSeleccion, primeraPalabra, seleccionarRango, PULSACION_MS, TOLERANCIA } from "./arrastre-seleccion";
+import { grupoDeSeccion, masAdelante, type Coincidencia, type GrupoBusqueda } from "./core/busqueda";
 import type { CapituloLibro } from "./core/mapa";
 import type { Ancla, EstiloMarca, Nota } from "./core/notas";
 
@@ -46,6 +47,11 @@ interface VistaFoliate extends HTMLElement {
   addAnnotation(anotacion: Anotacion): Promise<unknown>;
   deleteAnnotation(anotacion: Anotacion): Promise<unknown>;
   getSectionFractions(): number[];
+  search(opciones: {
+    query: string; matchCase: boolean; matchDiacritics: boolean; matchWholeWords: boolean;
+    drawOptions: { color: string; width: number };
+  }): AsyncIterable<{ progress: number } | { label: string; subitems: Coincidencia[] } | "done">;
+  clearSearch(): void;
   book: {
     dir?: string;
     metadata?: { title?: string | Record<string, string> };
@@ -54,7 +60,11 @@ interface VistaFoliate extends HTMLElement {
     resolveHref(href: string): { index: number } | null;
   };
   renderer: HTMLElement & {
-    getContents(): { doc: Document; overlayer?: { hitTest(ev: MouseEvent): [string?] } }[];
+    getContents(): { doc: Document; index: number; overlayer?: {
+      hitTest(ev: MouseEvent): [string?];
+      add(clave: string, rango: Range, dibujar: (cajas: DOMRectList) => SVGElement): void;
+      remove(clave: string): void;
+    } }[];
     setStyles?(css: string): void;
     atEnd?: boolean;
     page?: number;
@@ -78,6 +88,7 @@ export interface EventosLector {
   alPasarPagina?(): void;
   alCambiarSalto?(activo: boolean): void;
   alPedirNotas?(): void;
+  alPedirBusqueda?(): void;
   alPulsarEscape?(): boolean;
 }
 
@@ -95,6 +106,7 @@ export class Lector {
   private pausaLectura = false;
   private fracciones: number[] = [];
   private longitud?: Promise<number>;
+  private consulta?: symbol;
   private ultimaFraccion = 0; // dónde se está leyendo: sirve de fracción aproximada al subrayar
   private docSeleccion: Document | null = null; // documento (capítulo) con la selección actual
   private fraccionInicio = 0;
@@ -344,6 +356,70 @@ export class Lector {
     return { total, paginas };
   }
 
+  async *buscar(texto: string): AsyncGenerator<GrupoBusqueda> {
+    const vista = this.vista;
+    if (!vista) return;
+    const turno = this.consulta = Symbol();
+    const capitulos = this.capitulos();
+    const actual = this.fraccionActual;
+    const pagina = this.ubicacionActual();
+    const iterador = vista.search({
+      query: texto, matchCase: false, matchDiacritics: false, matchWholeWords: false,
+      drawOptions: { color: "var(--apoyo)", width: 1.4 },
+    });
+    for await (const lote of iterador) {
+      if (vista !== this.vista) return;
+      if (this.consulta !== turno) {
+        // Se pudo terminar de leer una sección tras cerrar la hoja.
+        vista.clearSearch();
+        return;
+      }
+      if (lote === "done") return;
+      if ("progress" in lote || !lote.subitems.length) continue;
+      const { index } = vista.resolveCFI(lote.subitems[0].cfi);
+      const desde = this.fracciones[index] ?? 0, hasta = this.fracciones[index + 1] ?? 1;
+      yield {
+        ...grupoDeSeccion(capitulos, index, desde, lote.label),
+        resultados: lote.subitems.map(item => ({
+          ...item, adelante: masAdelante(desde, hasta, actual, item.cfi, pagina),
+        })),
+      };
+    }
+  }
+
+  // Foliate perfila los resultados. El fondo adicional distingue el actual
+  // cuando hay varios en una página. Nunca se escribe como subrayado.
+  private resaltarResultado(cfi?: string) {
+    const vista = this.vista;
+    if (!vista) return;
+    const destino = cfi ? vista.resolveCFI(cfi) : undefined;
+    for (const { doc, index, overlayer } of vista.renderer.getContents()) {
+      if (!overlayer) continue;
+      const clave = "foliate-search:actual";
+      overlayer.remove(clave);
+      if (destino?.index === index && destino.anchor) {
+        overlayer.add(clave, destino.anchor(doc), cajas => {
+          const grupo = Overlayer.highlight(cajas, { color: "var(--acento)" });
+          grupo.classList.add("coincidencia-actual");
+          return grupo;
+        });
+      }
+    }
+  }
+
+  async irAResultado(cfi: string) {
+    const turno = this.consulta;
+    await this.saltarAUbicacion(cfi);
+    if (turno && turno === this.consulta) this.resaltarResultado(cfi);
+  }
+
+  limpiarBusqueda() {
+    if (!this.consulta) return;
+    this.consulta = undefined;
+    this.resaltarResultado();
+    this.vista?.clearSearch();
+  }
+
   get fraccionActual() {
     return this.ultimaFraccion;
   }
@@ -550,7 +626,14 @@ export class Lector {
   }
 
   teclado(ev: KeyboardEvent) {
-    if (ev.defaultPrevented || ev.isComposing || ev.altKey || ev.metaKey || ev.ctrlKey) return;
+    if (ev.defaultPrevented || ev.isComposing || ev.altKey || ev.metaKey) return;
+    if (ev.ctrlKey) {
+      if (ev.key.toLowerCase() === "f" && !ev.shiftKey && this.vista) {
+        ev.preventDefault();
+        if (!ev.repeat) this.eventos.alPedirBusqueda?.();
+      }
+      return;
+    }
     if (ev.key === "Escape") {
       if (this.eventos.alPulsarEscape?.()) ev.preventDefault();
       else if (this.docSeleccion) this.limpiarSeleccion();
@@ -674,6 +757,7 @@ export class Lector {
     clearTimeout(this.esperaSeleccion);
     this.arrastre.cancelar();
     this.tramos = [];
+    this.limpiarBusqueda();
     this.vista?.close();
     // Durante open o init el elemento ya está montado, pero aún no es this.vista.
     this.contenedor.replaceChildren();

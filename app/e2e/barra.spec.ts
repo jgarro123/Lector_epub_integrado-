@@ -82,7 +82,7 @@ test.describe("barra táctil", () => {
     await expect(titulo).toHaveText("Libro de prueba");
     await expect(atras).toHaveText("");
     await expect(barra.locator("button:visible")).toHaveCount(4);
-    await expect(page.locator("#btn-buscar")).toBeDisabled();
+    await expect(page.locator("#btn-buscar")).toBeEnabled();
     await expect(page.locator("#hoja-cajon-libro")).toBeHidden();
     const alto = await barra.evaluate((el) => el.offsetHeight);
     await titulo.evaluate((el) => { el.textContent = "Un libro con un título largo que ocupa más de una línea en un teléfono muy estrecho"; });

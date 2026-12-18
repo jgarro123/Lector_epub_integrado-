@@ -2,6 +2,7 @@
 import { posicionHojas } from "./core/navegacion";
 
 let abierta: HTMLElement | undefined;
+let alCerrar: (() => void) | undefined;
 
 export function montarHojas() {
   const ubicar = () => {
@@ -11,16 +12,20 @@ export function montarHojas() {
   window.addEventListener("resize", ubicar);
 }
 
-export function abrirHoja(elemento: HTMLElement) {
+export function abrirHoja(elemento: HTMLElement, alCerrarHoja?: () => void) {
   if (abierta === elemento) return;
   cerrarHoja();
   abierta = elemento;
+  alCerrar = alCerrarHoja;
   elemento.hidden = false;
 }
 
 export function cerrarHoja() {
   if (abierta) abierta.hidden = true;
   abierta = undefined;
+  const avisar = alCerrar;
+  alCerrar = undefined;
+  avisar?.();
 }
 
 export function hayHojaAbierta() {

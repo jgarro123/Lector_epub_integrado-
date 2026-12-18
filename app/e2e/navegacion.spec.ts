@@ -51,8 +51,8 @@ test.describe("lectura táctil", () => {
     await page.touchscreen.tap(195, 400);
     await expect(barra).toBeVisible();
     await expect(pie).toBeVisible();
-    await expect(page.locator("#btn-buscar")).toBeDisabled();
-    await expect(page.locator("#btn-buscar")).toHaveText("Pronto");
+    await expect(page.locator("#btn-buscar")).toBeEnabled();
+    await expect(page.locator("#btn-buscar")).toHaveAccessibleName("Buscar en el libro");
     expect(await page.locator("foliate-view").boundingBox()).toEqual(caja);
     await page.touchscreen.tap(195, 400);
     await expect(barra).toBeHidden({ timeout: 1500 });

@@ -34,6 +34,7 @@ export function montarBarras() {
     el.addEventListener("keydown", esperar);
   }
   return {
+    mostrar,
     ocultar,
     alPasarPagina() {
       if (!enUso()) ocultar();

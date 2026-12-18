@@ -14,6 +14,7 @@ import {
 import { anadirLibro, completarColores, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
 import { colorDePortada, leerMetadatos } from "./metadatos";
 import { PantallaBiblioteca } from "./pantalla-biblioteca";
+import { PantallaBusqueda } from "./pantalla-busqueda";
 import { PantallaNotas } from "./pantalla-notas";
 import { abrirDescarga, buscarActualizacion } from "./actualizaciones";
 import { montarPanelDrive } from "./panel-drive";
@@ -75,19 +76,29 @@ const lector = new Lector(zona, {
   alSeleccionar: (seleccion) => void notas.alSeleccionar(seleccion),
   alTocarMarca: (cfi) => void notas.alTocarMarca(cfi),
   alTocarCentro() {
-    if (notas.cajonVisible) void notas.cerrarHojas();
+    if (busqueda.listaVisible) busqueda.cerrar();
+    else if (notas.cajonVisible) void notas.cerrarHojas();
     else barras.alternar();
   },
   alPasarPagina: barras.alPasarPagina,
-  alCambiarSalto: activo => { $("btn-volver-salto").hidden = !activo; },
+  alCambiarSalto(activo) {
+    $("btn-volver-salto").hidden = !activo;
+    if (!activo && busqueda.navegando) busqueda.cerrar();
+  },
+  alPedirBusqueda: () => void busqueda.abrir(),
   alPedirNotas: barras.notas,
   alPulsarEscape() {
+    if (busqueda.listaVisible || (busqueda.navegando && !hayHojaAbierta())) {
+      busqueda.cerrar();
+      return true;
+    }
     if (!hayHojaAbierta()) return false;
     void notas.cerrarHojas();
     return true;
   },
 });
 const notas = new PantallaNotas(lector, dispositivo);
+const busqueda = new PantallaBusqueda(lector, () => notas.cerrarHojas(), barras);
 
 // Ajustes de lectura: colores, letra, tamaño y márgenes de la página.
 // Si el dispositivo cambia entre claro y oscuro, el libro abierto se vuelve a pintar al momento.
@@ -109,6 +120,7 @@ async function mostrarBiblioteca() {
   restaurando = false;
   libroActual = null;
   posicionAlArrancar = undefined;
+  busqueda.olvidarLibro();
   await notas.cerrar(); // guarda antes la nota que se estuviera escribiendo
   // Un lector oculto puede emitir ubicaciones al volver a mostrarse y atribuir
   // su avance al libro siguiente. Cerrarlo también libera el EPUB en memoria.
@@ -164,6 +176,7 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol) {
   titulo.title = libro.titulo;
   // Foliate anuncia el primer porcentaje antes de terminar de inicializar la vista.
   // Hasta entonces el lector todavía no puede identificar el capítulo de la nota.
+  busqueda.olvidarLibro();
   botonCapitulo.disabled = true;
   notas.actualizarPagina();
   verVista("lector");
@@ -176,6 +189,7 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol) {
     if (apertura !== turno) return;
     notas.prepararCajon(libro.titulo);
     botonCapitulo.disabled = false;
+    busqueda.habilitar();
     notas.actualizarPagina(lector.ubicacionActual());
   } catch (error) {
     if (apertura !== turno) return;

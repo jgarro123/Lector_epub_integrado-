@@ -1,6 +1,6 @@
 # 007 · Lupa: buscar en el libro
 
-Estado: pendiente
+Estado: hecha
 Rama: codex/007-lupa (desde la rama de la 003, porque reutiliza su «saltar no es leer»)
 Integrar: sí
 Publicar: no
@@ -43,12 +43,12 @@ Una lupa en la barra de lectura para buscar palabras, frases y nombres dentro de
 8. **Estilo** funcional y mínimo, en el bloque PROVISIONAL. La sesión de diseño lo viste.
 
 ## Criterios de aceptación
-- [ ] «arbol» encuentra «Árbol» y «ÁRBOL». Una frase de varias palabras encuentra su pasaje.
-- [ ] Resultados agrupados por capítulo, con el total. Los que están más adelante aparecen tapados hasta tocarlos.
-- [ ] Saltar a un resultado no cambia la posición guardada ni los días. «Volver a donde ibas» funciona.
-- [ ] Las flechas recorren las coincidencias en orden.
-- [ ] Funciona en el celular horizontal y en la tablet sin tapar el libro de forma permanente.
-- [ ] `npm run verificar` en verde.
+- [x] «arbol» encuentra «Árbol» y «ÁRBOL». Una frase de varias palabras encuentra su pasaje.
+- [x] Resultados agrupados por capítulo, con el total. Los que están más adelante aparecen tapados hasta tocarlos.
+- [x] Saltar a un resultado no cambia la posición guardada ni los días. «Volver a donde ibas» funciona.
+- [x] Las flechas recorren las coincidencias en orden.
+- [x] Funciona en el celular horizontal y en la tablet sin tapar el libro de forma permanente.
+- [x] `npm run verificar` en verde.
 
 ## Pruebas obligatorias
 - Unitarias:
