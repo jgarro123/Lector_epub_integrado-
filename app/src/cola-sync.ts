@@ -14,9 +14,10 @@ export function claveCambio({ tipo, fila }: Registro): string {
 }
 
 const avisos = new EventTarget();
-export function alGuardarCambio(avisar: () => void) {
-  avisos.addEventListener("cambio", avisar);
-  return () => avisos.removeEventListener("cambio", avisar);
+export function alGuardarCambio(avisar: (registro: Registro) => void) {
+  const escuchar = (evento: Event) => avisar((evento as CustomEvent<Registro>).detail);
+  avisos.addEventListener("cambio", escuchar);
+  return () => avisos.removeEventListener("cambio", escuchar);
 }
 
 export function encolar(tx: IDBTransaction, registro: Registro, avisar = true) {
@@ -25,6 +26,6 @@ export function encolar(tx: IDBTransaction, registro: Registro, avisar = true) {
   tx.objectStore("datos").put(pendiente, clave);
   // El avance y los minutos se envían juntos al salir o con el ciclo periódico.
   if (avisar && registro.tipo !== "progreso" && registro.tipo !== "lecturas") {
-    tx.addEventListener("complete", () => avisos.dispatchEvent(new Event("cambio")));
+    tx.addEventListener("complete", () => avisos.dispatchEvent(new CustomEvent("cambio", { detail: registro })));
   }
 }

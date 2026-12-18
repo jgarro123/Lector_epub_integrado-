@@ -1,0 +1,146 @@
+// El cajón y la espina comparten estas coordenadas. No dependen del tamaño de pantalla.
+import type { EstiloMarca, Nota } from "./notas";
+
+export interface CapituloLibro {
+  etiqueta: string;
+  fraccion: number;
+  href: string;
+}
+
+interface Ficha {
+  notaId: string;
+  creadoEn: string;
+  cita?: string;
+  extracto?: string;
+  tieneNota: boolean;
+  // La búsqueda incluye también lo que quedó fuera de los recortes.
+  busqueda: string;
+}
+
+export interface MarcaMapa extends Ficha {
+  tipo: Exclude<Nota["tipo"], "consulta" | "nota_libro">;
+  fraccion: number;
+  color?: string;
+  estilo?: EstiloMarca;
+}
+
+export interface EntradaMapa extends Ficha {
+  tipo: "nota_libro";
+}
+
+export interface CapituloMapa {
+  etiqueta: string;
+  desde: number;
+  hasta: number;
+  marcas: MarcaMapa[];
+}
+
+export interface Mapa {
+  capitulos: CapituloMapa[];
+  cuaderno: EntradaMapa[];
+}
+
+export type TipoFiltro = "subrayados" | "notas" | "marcadores" | "cuaderno";
+
+export interface FiltrosMapa {
+  tipos?: readonly TipoFiltro[];
+  colores?: readonly string[];
+  texto?: string;
+}
+
+function normalizar(texto: string) {
+  return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function sinMarkdown(texto: string) {
+  return texto.replace(/^\s*(?:[-*] |#{1,6} )/gm, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/(\*\*|__|\*|_|`)(\S.*?)(?:\1)/g, "$2")
+    .replace(/\s+/g, " ").trim();
+}
+
+function recortar(texto: string, limite: number) {
+  if (!texto) return undefined;
+  if (texto.length <= limite) return texto;
+  const letras = Array.from(texto);
+  return letras.length > limite ? letras.slice(0, limite - 1).join("").trimEnd() + "…" : texto;
+}
+
+function reciente(a: Ficha, b: Ficha) {
+  return b.creadoEn.localeCompare(a.creadoEn) || a.notaId.localeCompare(b.notaId);
+}
+
+export function construirMapa(
+  notas: readonly Nota[], capitulos: readonly CapituloLibro[],
+  libroId = notas.find(n => !n.borrado)?.libroId,
+): Mapa {
+  const orden = capitulos.filter(c => Number.isFinite(c.fraccion) && c.fraccion >= 0 && c.fraccion < 1)
+    .sort((a, b) => a.fraccion - b.fraccion)
+    .filter((c, i, todos) => !i || c.fraccion !== todos[i - 1].fraccion);
+  // Portadas y prólogos sin entrada propia también pueden contener marcas.
+  if (!orden.length || orden[0].fraccion > 0) orden.unshift({ etiqueta: "", fraccion: 0, href: "" });
+  const grupos: CapituloMapa[] = orden.map(({ etiqueta, fraccion }, i) => ({
+    etiqueta, desde: fraccion, hasta: orden[i + 1]?.fraccion ?? 1, marcas: [],
+  }));
+  const cuaderno: EntradaMapa[] = [];
+  for (const nota of notas) {
+    if (nota.libroId !== libroId || nota.borrado || nota.tipo === "consulta") continue;
+    const contenido = sinMarkdown(nota.contenido);
+    const cita = nota.ancla?.cita.replace(/\s+/g, " ").trim() ?? "";
+    const ficha: Ficha = {
+      notaId: nota.id, creadoEn: nota.creadoEn, tieneNota: !!contenido,
+      extracto: recortar(contenido, 80), cita: recortar(cita, 120),
+      busqueda: normalizar(cita) + "\n" + normalizar(contenido),
+    };
+    if (nota.tipo === "nota_libro") {
+      cuaderno.push({ ...ficha, tipo: nota.tipo });
+      continue;
+    }
+    if (!nota.ancla || !Number.isFinite(nota.ancla.fraccion)) continue;
+    const f = Math.max(0, Math.min(1, nota.ancla.fraccion));
+    const grupo = grupos.find(c => f < c.hasta) ?? grupos[grupos.length - 1];
+    grupo.marcas.push({
+      ...ficha, tipo: nota.tipo, color: nota.color, estilo: nota.estilo,
+      fraccion: nota.tipo === "nota_capitulo" ? grupo.desde : f,
+    });
+  }
+  for (const c of grupos) c.marcas.sort((a, b) => a.fraccion - b.fraccion);
+  return { capitulos: grupos, cuaderno: cuaderno.sort(reciente) };
+}
+
+// Un subrayado comentado aparece tanto en Subrayados como en Notas. Un marcador
+// sigue siendo Marcador al añadirle texto. El cuaderno no tiene posición ni color.
+function coincide(tipo: TipoFiltro, m: MarcaMapa | EntradaMapa) {
+  switch (tipo) {
+    case "subrayados": return m.tipo === "subrayado";
+    case "notas": return m.tipo === "nota_margen" || m.tipo === "nota_capitulo" ||
+      (m.tipo === "subrayado" && m.tieneNota);
+    case "marcadores": return m.tipo === "marcador";
+    case "cuaderno": return m.tipo === "nota_libro";
+  }
+}
+
+export function filtrarMapa(mapa: Mapa, { tipos, colores, texto = "" }: FiltrosMapa): Mapa {
+  const buscar = normalizar(texto);
+  const paleta = new Set(colores?.map(c => c.toLowerCase()));
+  const aceptar = (m: MarcaMapa | EntradaMapa) =>
+    (!tipos?.length || tipos.some(t => coincide(t, m))) &&
+    (!paleta.size || (m.tipo !== "nota_libro" && !!m.color && paleta.has(m.color.toLowerCase()))) &&
+    (!buscar || m.busqueda.includes(buscar));
+  return {
+    capitulos: mapa.capitulos.map(c => ({ ...c, marcas: c.marcas.filter(aceptar) })),
+    cuaderno: mapa.cuaderno.filter(aceptar),
+  };
+}
+
+export function ordenarPorFecha(mapa: Mapa) {
+  return [
+    ...mapa.capitulos.flatMap(c => c.marcas.map(m => ({ ...m, capitulo: c.etiqueta }))),
+    ...mapa.cuaderno.map(m => ({ ...m, capitulo: "Cuaderno" })),
+  ].sort(reciente);
+}
+
+export function marcasDeRegla(mapa: Mapa) {
+  return mapa.capitulos.flatMap(c => c.marcas.map(({ fraccion, tipo, tieneNota, color }) =>
+    ({ fraccion, tipo, tieneNota, color })));
+}

@@ -33,7 +33,7 @@ const zona = $("zona-lectura");
 const selector = $<HTMLInputElement>("selector");
 const titulo = $("titulo-libro");
 const progreso = $("progreso");
-const botonCapitulo = $<HTMLButtonElement>("btn-nota-capitulo");
+const botonCapitulo = $<HTMLButtonElement>("btn-cajon-capitulo");
 
 let libroActual: string | null = null; // libroId del libro abierto
 let apertura: symbol | undefined;
@@ -59,7 +59,7 @@ const lector = new Lector(zona, {
     }
     // Reabrir una posición guardada al arrancar no cuenta como una lectura
     // nueva que deba pisar lo último que se leyó en otro dispositivo.
-    if (libroActual && ubicacion.cfi && !restaurando) {
+    if (libroActual && ubicacion.cfi && !restaurando && !lector.lecturaSuspendida) {
       posicionAlArrancar = undefined;
       const id = libroActual;
       const { cfi } = ubicacion;
@@ -74,13 +74,16 @@ const lector = new Lector(zona, {
   // Una selección abre la barra. El subrayado y el punto del margen abren el mismo globo.
   alSeleccionar: (seleccion) => void notas.alSeleccionar(seleccion),
   alTocarMarca: (cfi) => void notas.alTocarMarca(cfi),
-  alTocarCentro: barras.alternar,
+  alTocarCentro() {
+    if (notas.cajonVisible) void notas.cerrarHojas();
+    else barras.alternar();
+  },
   alPasarPagina: barras.alPasarPagina,
+  alCambiarSalto: activo => { $("btn-volver-salto").hidden = !activo; },
   alPedirNotas: barras.notas,
   alPulsarEscape() {
-    if (!$("menu-notas").hidden) $("btn-notas").click();
-    else if (hayHojaAbierta()) void notas.cerrarHojas();
-    else return false;
+    if (!hayHojaAbierta()) return false;
+    void notas.cerrarHojas();
     return true;
   },
 });
@@ -171,6 +174,7 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol) {
     if (apertura !== turno) return;
     await lector.abrir(epub, avance?.cfi, marcas);
     if (apertura !== turno) return;
+    notas.prepararCajon(libro.titulo);
     botonCapitulo.disabled = false;
     notas.actualizarPagina(lector.ubicacionActual());
   } catch (error) {
@@ -261,7 +265,7 @@ if (!reenviarSiEsRetorno()) {
     await notas.recibirCambios();
     // Si la lectura ya avanzó aquí, no desplazar la página bajo el dedo.
     const avance = posicionAlArrancar && await cargarProgreso(id);
-    if (avance && posicionAlArrancar && id === libroActual && avance.cfi !== posicionAlArrancar && !notas.hayEditor) {
+    if (avance && posicionAlArrancar && id === libroActual && avance.cfi !== posicionAlArrancar && !notas.hayEditor && !lector.lecturaSuspendida) {
       restaurando = true;
       try {
         await lector.irAMarcador(avance.cfi);

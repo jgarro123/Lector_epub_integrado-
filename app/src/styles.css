@@ -156,7 +156,7 @@ button[hidden] { display: none; }
 }
 /* La barra de lectura siempre ocupa una fila. El menú flota sobre el libro para
    que abrirlo no cambie la paginación ni el progreso. */
-body[data-vista="biblioteca"] #barra > :is(.accion-lector, #titulo-libro, #acciones-notas),
+body[data-vista="biblioteca"] #barra > :is(.accion-lector, #titulo-libro),
 body[data-vista="lector"] #barra > :is(.marca, #sello-drive, #btn-abrir) { display: none; }
 body[data-vista="lector"] #barra {
   position: relative;
@@ -164,7 +164,6 @@ body[data-vista="lector"] #barra {
   gap: var(--e1);
   padding: var(--e1) clamp(4px, 2vw, 20px);
 }
-body[data-vista="lector"] #barra:has(#btn-notas[aria-expanded="true"]) { z-index: 21; }
 #titulo-libro {
   flex: 1;
   min-width: 0;
@@ -188,7 +187,7 @@ body[data-vista="lector"] #barra:has(#btn-notas[aria-expanded="true"]) { z-index
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.accion-lector, #menu-notas button {
+.accion-lector {
   display: flex;
   align-items: center;
   border: 0;
@@ -206,37 +205,9 @@ body[data-vista="lector"] #barra:has(#btn-notas[aria-expanded="true"]) { z-index
   background: var(--acento-suave);
   color: var(--acento);
 }
-#acciones-notas { position: relative; }
 #btn-continuar-seleccion { color: var(--acento); background: var(--acento-suave); }
-#menu-notas {
-  position: absolute;
-  top: calc(100% + var(--e1));
-  right: 0;
-  width: max-content;
-  max-width: calc(100vw - 80px);
-  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 64px);
-  overflow-y: auto;
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-top: 2px solid var(--acento);
-  box-shadow: 0 10px 22px -12px rgb(0 0 0 / 0.45);
-}
-#menu-notas button {
-  width: 100%;
-  padding: var(--e2) var(--e4);
-  gap: var(--e3);
-  font-size: 13px;
-  letter-spacing: normal;
-  text-transform: none;
-  white-space: normal;
-  text-align: left;
-}
-#menu-notas button + button { border-top: 1px solid var(--borde); }
-#menu-notas svg { flex: none; width: 18px; height: 18px; }
-#menu-notas button:disabled { color: var(--tenue); }
-#menu-notas button:focus-visible { outline-offset: -2px; }
 @media (hover: hover) {
-  #barra :is(.accion-lector, #menu-notas button):enabled:hover { background: var(--hundido); }
+  #barra .accion-lector:enabled:hover { background: var(--hundido); }
 }
 @media (max-width: 380px) {
   body[data-vista="biblioteca"] #barra { gap: var(--e2); padding-inline: var(--e2); }
@@ -1062,36 +1033,7 @@ html[data-modo="oscuro"] foliate-view { --overlayer-highlight-opacity: 0.3; --ov
 }
 #btn-borrar-capitulo { align-self: flex-end; }
 #btn-borrar-capitulo.armado, #error-notas { color: var(--acento); }
-#lista-cuaderno, #lista-marcadores { list-style: none; margin: 0; padding: 0; overflow: auto; }
-#lista-marcadores > li {
-  display: flex;
-  align-items: center;
-  gap: var(--e2);
-  padding: var(--e2) var(--e1);
-  border-top: 1px dashed var(--borde);
-}
-#lista-marcadores button { font-size: 12px; text-transform: none; letter-spacing: normal; box-shadow: none; }
-#lista-marcadores .ir-marcador {
-  flex: 1;
-  min-width: 0;
-  white-space: normal;
-  text-align: left;
-  border: none;
-  background: transparent;
-  padding: var(--e1);
-  color: var(--acento);
-  overflow-wrap: anywhere;
-}
-.ir-marcador span:last-child {
-  margin-top: var(--e1);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font: 17px/1.25 var(--letra-pagina);
-  color: var(--tinta);
-}
-.ir-marcador p { margin: 0; }
+#lista-cuaderno { list-style: none; margin: 0; padding: 0; overflow: auto; }
 .entrada-cuaderno {
   display: flex;
   align-items: center;
@@ -1210,3 +1152,106 @@ body[data-hojas="lateral"].barras-visibles .hoja:not([hidden]) {
 #btn-abrir { min-width: var(--toque); font-size: 20px; }
 #sello-drive { letter-spacing: normal; font-size: 11px; }
 #sello-drive[data-estado="revisar"] { color: var(--acento); }
+
+/* PROVISIONAL · 003. El cajón comparte las hojas de la 009. */
+#hoja-cajon-libro { gap: var(--e2); scroll-padding-top: calc(var(--toque) + var(--e3)); }
+#hoja-cajon-libro > * { flex: none; }
+/* En horizontal la lista puede ser más alta que la hoja. El cierre queda a mano. */
+#hoja-cajon-libro > header {
+  position: sticky;
+  top: calc(-1 * var(--e3));
+  z-index: 1;
+  background: var(--superficie);
+}
+@media (max-height: 540px) and (min-width: 640px) {
+  #hoja-cajon-libro { max-height: calc(100dvh - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  #filtros-cajon { grid-template-columns: 1fr auto; align-items: center; }
+  #colores-cajon { grid-column: 1 / -1; }
+}
+#hoja-cajon-libro button {
+  padding: var(--e1) var(--e2);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+  box-shadow: none;
+}
+#hoja-cajon-libro [aria-pressed="true"] { background: var(--acento); color: var(--sobre-acento); }
+#acciones-cajon, #opciones-cajon, #hoja-cajon-libro [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e1);
+}
+#opciones-cajon { justify-content: space-between; }
+#acciones-cajon button { flex: 1; }
+#filtros-cajon { display: grid; gap: var(--e1); }
+#buscar-cajon {
+  width: 100%;
+  min-height: var(--toque);
+  background: var(--papel);
+  color: var(--tinta);
+  border: 1px solid var(--borde);
+  padding-inline: var(--e2);
+  font-size: 16px;
+}
+.filtro-color { width: var(--toque); }
+.filtro-color::before {
+  content: "";
+  display: block;
+  height: var(--e4);
+  background: var(--color);
+  border: 1px solid var(--borde);
+}
+#lista-cajon ol { list-style: none; margin: 0; padding: 0; }
+#lista-cajon h3 { font-size: 14px; margin: var(--e3) 0 var(--e1); }
+#lista-cajon .ficha-cajon {
+  display: grid;
+  gap: var(--e1);
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding-block: var(--e2);
+  font: 17px/1.25 var(--letra-pagina);
+  border: none;
+  border-left: var(--e1) solid var(--color, var(--borde));
+  margin-bottom: var(--e1);
+}
+.ficha-cajon small { font: 11px var(--letra-archivo); color: var(--tenue); }
+.ficha-cajon .ficha-extracto { font-size: 16px; }
+body[data-vista="biblioteca"] #regla-lectura { visibility: hidden; }
+#regla-lectura {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: var(--toque);
+  cursor: pointer;
+}
+#regla-lectura::before {
+  content: "";
+  position: absolute;
+  inset: 30% 0 auto;
+  border-top: 1px solid var(--borde);
+}
+#regla-lectura #progreso { position: absolute; inset: auto 0 0; }
+.regla-decena, .regla-marca, .regla-actual {
+  position: absolute;
+  left: calc(100% * var(--fraccion));
+  top: 30%;
+  width: 1px;
+  height: 6px;
+  background: var(--borde);
+  transform: translate(-50%, -50%);
+}
+.regla-marca { width: 3px; height: 10px; background: var(--color); }
+.regla-marca[data-con-nota="true"] { height: 15px; }
+.regla-actual { width: 4px; height: 18px; background: var(--tinta); }
+#btn-volver-salto {
+  position: fixed;
+  z-index: 16;
+  left: calc(env(safe-area-inset-left) + var(--e2));
+  bottom: calc(env(safe-area-inset-bottom) + var(--alto-controles) + var(--e2));
+}
+body[data-hojas="abajo"]:has(.hoja:not([hidden])) #btn-volver-salto {
+  top: calc(env(safe-area-inset-top) + 58px);
+  bottom: auto;
+}
+body:has(#barra-seleccion:not([hidden]), #hoja-cajon-libro:not([hidden])) #btn-volver-salto { visibility: hidden; }

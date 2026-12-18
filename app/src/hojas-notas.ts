@@ -39,9 +39,8 @@ export class HojasNotas {
     return !this.capitulo.hidden || !this.cuaderno.hidden;
   }
 
-  async abrirCapitulo(libroId: string, actual: Capitulo) {
-    const notas = await notasDe(libroId);
-    const existente = notas.find((n) => n.tipo === "nota_capitulo" && n.ancla?.cfi === actual.cfi);
+  async abrirCapitulo(libroId: string, actual: Capitulo, elegida?: Nota) {
+    const existente = elegida ?? (await notasDe(libroId)).find((n) => n.tipo === "nota_capitulo" && n.ancla?.cfi === actual.cfi);
     this.cfiCapitulo = actual.cfi;
     $("titulo-capitulo").textContent = actual.etiqueta;
     this.borrar.hidden = !existente;
@@ -59,14 +58,19 @@ export class HojasNotas {
     this.editorCapitulo.focus();
   }
 
-  async abrirCuaderno(libroId: string) {
+  async abrirCuaderno(libroId: string, entradaId?: string) {
     const entradas = await cuadernoDe(libroId);
     this.lista.replaceChildren();
     for (const nota of entradas) this.lista.append(this.crearFila(nota));
     $("cuaderno-vacio").hidden = entradas.length > 0;
     abrirHoja(this.cuaderno);
     this.lista.scrollTop = 0;
-    $("btn-nueva-entrada").focus();
+    const indice = entradas.findIndex(n => n.id === entradaId);
+    if (indice >= 0) {
+      const fila = this.lista.children[indice];
+      fila.scrollIntoView({ block: "nearest" });
+      fila.querySelector("button")?.focus({ preventScroll: true });
+    } else $("btn-nueva-entrada").focus();
   }
 
   async agregarEntrada(libroId: string) {

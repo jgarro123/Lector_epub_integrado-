@@ -16,10 +16,11 @@ async function activar(page: Page, conAvisos = false) {
   await page.locator("#btn-cerrar-drive").click();
 }
 
-async function cuaderno(page: Page) {
+async function cuaderno(page: Page, nueva = false) {
   await mostrarBarras(page);
   await page.locator("#btn-notas").click();
-  await page.locator("#btn-cuaderno").click();
+  if (nueva) await page.locator("#btn-cajon-cuaderno").click();
+  else await page.locator('.marca-cajon[data-tipo="nota_libro"] .ficha-cajon').first().click();
 }
 
 test("el otro perfil descarga solo el libro y puede abrirlo por primera vez sin red", async ({ page, context, browser }) => {
@@ -29,8 +30,7 @@ test("el otro perfil descarga solo el libro y puede abrirlo por primera vez sin 
   await page.goto("/");
   await page.locator("#selector").setInputFiles(archivo);
   await expect(page.locator("#progreso")).toContainText("%");
-  await cuaderno(page);
-  await page.locator("#btn-nueva-entrada").click();
+  await cuaderno(page, true);
   await page.locator("#lista-cuaderno textarea").fill("Anotado en la tablet");
   await page.locator("#btn-cerrar-cuaderno").click();
   await mostrarBarras(page);
@@ -67,8 +67,7 @@ test("el otro perfil descarga solo el libro y puede abrirlo por primera vez sin 
     await otra.locator("#btn-biblioteca").click();
     await abrir.click();
     await expect(otra.locator("#progreso")).toContainText("%");
-    await cuaderno(otra);
-    await otra.locator("#btn-nueva-entrada").click();
+    await cuaderno(otra, true);
     await otra.locator("#lista-cuaderno textarea").fill("Trabajo sin conexión");
     await otra.locator("#btn-cerrar-cuaderno").click();
     await mostrarBarras(otra);
@@ -197,8 +196,7 @@ test("agrupa cambios sin pulsar el botón y permite elegir otra versión de una 
   await activar(page);
   await page.locator("#selector").setInputFiles(archivo);
   await expect(page.locator("#progreso")).toContainText("%");
-  await cuaderno(page);
-  await page.locator("#btn-nueva-entrada").click();
+  await cuaderno(page, true);
   await page.locator("#lista-cuaderno textarea").fill("Versión del PC");
   await page.locator("#btn-cerrar-cuaderno").click();
   await mostrarBarras(page);
@@ -243,8 +241,7 @@ async function escribirSinActivar(page: Page) {
   await page.goto("/");
   await page.locator("#selector").setInputFiles(archivo);
   await expect(page.locator("#progreso")).toContainText("%");
-  await cuaderno(page);
-  await page.locator("#btn-nueva-entrada").click();
+  await cuaderno(page, true);
   await page.locator("#lista-cuaderno textarea").fill("Esta nota viaja primero");
   await page.locator("#btn-cerrar-cuaderno").click();
   await mostrarBarras(page);

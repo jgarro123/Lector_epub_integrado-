@@ -4,7 +4,6 @@ const $ = (id: string) => document.getElementById(id)!;
 
 export function montarBarras() {
   const cuerpo = document.body;
-  const menu = $("menu-notas");
   const seleccion = $("barra-seleccion");
   let temporizador: ReturnType<typeof setTimeout> | undefined;
 
@@ -13,7 +12,7 @@ export function montarBarras() {
     cuerpo.classList.remove("barras-visibles");
   }
   function enUso() {
-    return !menu.hidden || !seleccion.hidden || hayHojaAbierta();
+    return !seleccion.hidden || hayHojaAbierta();
   }
   function esperar() {
     clearTimeout(temporizador);
@@ -27,7 +26,7 @@ export function montarBarras() {
   }
   // Al cerrar la última herramienta se vuelve a disponer de cinco segundos completos.
   const cambios = new MutationObserver(esperar);
-  for (const el of [menu, seleccion, ...Array.from(document.querySelectorAll(".hoja"))]) {
+  for (const el of [seleccion, ...Array.from(document.querySelectorAll(".hoja"))]) {
     cambios.observe(el, { attributes: true, attributeFilter: ["hidden"] });
   }
   for (const el of [$("barra"), $("pie")]) {

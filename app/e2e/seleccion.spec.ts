@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://api.github.com/**", r => r.fulfill({ status: 404, body: "{}" }));
   await page.goto("/");
   await page.locator("#selector").setInputFiles(libro);
-  await expect(page.locator("#btn-nota-capitulo")).toBeEnabled();
+  await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
   await page.locator("foliate-view").evaluate(async el => {
     await (el as Vista).renderer.getContents()[0].doc.fonts.ready;
   });
@@ -155,7 +155,7 @@ test("un mismo arrastre sigue dos páginas y guarda una sola marca desde la pala
   expect(notas).toHaveLength(1);
   expect(notas[0].ancla).toMatchObject({ fraccion: inicio.fraccion, cita: final.seleccion });
   await page.reload();
-  await expect(page.locator("#btn-nota-capitulo")).toBeEnabled();
+  await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
   await tocarSubrayado(page);
   await expect(page.locator("#globo-cita")).toHaveText(final.seleccion);
 });
@@ -196,7 +196,7 @@ test("al cruzar capítulos los dos tramos abren, editan y borran la misma nota",
   await page.locator("#btn-cerrar-globo").tap();
   await expect(page.locator("#globo-nota")).toBeHidden();
   await page.reload();
-  await expect(page.locator("#btn-nota-capitulo")).toBeEnabled();
+  await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
   await tocarSubrayado(page);
   await expect(page.locator("#globo-contenido")).toHaveText("Cruce de capítulo");
   await page.locator("#globo-contenido").tap();

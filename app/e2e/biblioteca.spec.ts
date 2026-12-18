@@ -91,7 +91,7 @@ test("volver durante la apertura permite reabrir el mismo libro antes de que ter
   await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   await page.locator(".libro-abrir").click();
-  await expect(page.locator("#btn-nota-capitulo")).toBeEnabled();
+  await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
   await expect(page.locator("#progreso")).toContainText("%");
   await page.evaluate(() => window.dispatchEvent(new Event("liberar-vista")));
   await expect(page.locator("body")).toHaveAttribute("data-primera-vista", "terminada");

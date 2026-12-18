@@ -29,31 +29,12 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
         Pronto
       </button>
-      <div id="acciones-notas">
-        <button id="btn-notas" class="accion-lector" aria-label="Notas" title="Notas" aria-controls="menu-notas" aria-expanded="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 3.5h16a.5.5 0 0 1 .5.5v10L14 20.5H4a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5Z"/>
-            <path d="M14 20.5V14h6.5M7.5 8h9m-9 4h4"/>
-          </svg>
-        </button>
-        <div id="menu-notas" role="group" aria-labelledby="btn-notas" hidden>
-          <button id="btn-nota-capitulo" aria-controls="hoja-capitulo" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l4 4v14H5ZM15 3v5h5M9 12h7m-7 4h5"/></svg>
-            Nota del capítulo
-          </button>
-          <button id="btn-cuaderno" aria-controls="hoja-cuaderno">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="5" y="3" width="15" height="18" rx="1.5"/>
-              <path d="M3 7h4m-4 5h4m-4 5h4m4-9h5m-5 4h4"/>
-            </svg>
-            Cuaderno del libro
-          </button>
-          <button id="btn-marcadores" aria-controls="hoja-marcadores" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12v15l-6-4-6 4ZM8 3h12v14"/></svg>
-            Ver marcadores
-          </button>
-        </div>
-      </div>
+      <button id="btn-notas" class="accion-lector" aria-label="Notas" title="Notas" aria-controls="hoja-cajon-libro" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 3.5h16a.5.5 0 0 1 .5.5v10L14 20.5H4a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5Z"/>
+          <path d="M14 20.5V14h6.5M7.5 8h9m-9 4h4"/>
+        </svg>
+      </button>
       <button id="btn-aa" class="accion-lector" aria-label="Ajustes de lectura" title="Ajustes de lectura" aria-controls="panel-pagina">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M10.3 2h3.4l.5 2.5 1.6.7 2.2-1.4 2.2 2.2-1.4 2.2.7 1.6 2.5.5v3.4l-2.5.5-.7 1.6 1.4 2.2-2.2 2.2-2.2-1.4-1.6.7-.5 2.5h-3.4l-.5-2.5-1.6-.7L6 20.2 3.8 18l1.4-2.2-.7-1.6-2.5-.5v-3.4l2.5-.5.7-1.6L3.8 6 6 3.8l2.2 1.4 1.6-.7Z"/>
@@ -175,14 +156,41 @@
       <ul id="lista-cuaderno"></ul>
     </section>
 
-    <section id="hoja-marcadores" class="hoja hoja-notas" aria-labelledby="titulo-marcadores" hidden>
+    <section id="hoja-cajon-libro" class="hoja hoja-notas" aria-labelledby="titulo-cajon-libro" hidden>
       <header>
-        <h2 id="titulo-marcadores">Marcadores</h2>
-        <button id="btn-cerrar-marcadores" aria-label="Cerrar los marcadores">✕</button>
+        <h2 id="titulo-cajon-libro"></h2>
+        <button id="btn-cerrar-cajon-libro" aria-label="Cerrar las notas del libro">✕</button>
       </header>
-      <p id="marcadores-vacio" class="tenue">Todavía no hay marcadores. Toca la esquina superior derecha de la página para guardar tu lugar.</p>
-      <ul id="lista-marcadores"></ul>
+      <div id="acciones-cajon">
+        <button id="btn-cajon-capitulo" aria-controls="hoja-capitulo" disabled>Nota de este capítulo</button>
+        <button id="btn-cajon-cuaderno" aria-controls="hoja-cuaderno">Nueva entrada de cuaderno</button>
+      </div>
+      <div id="filtros-cajon">
+        <input id="buscar-cajon" type="search" placeholder="Buscar en citas y notas" aria-label="Buscar en citas y notas" />
+        <div role="group" aria-label="Filtrar por tipo">
+          <button class="filtro-tipo" data-tipo="subrayados" aria-pressed="false">Subrayados</button>
+          <button class="filtro-tipo" data-tipo="notas" aria-pressed="false">Notas</button>
+          <button class="filtro-tipo" data-tipo="marcadores" aria-pressed="false">Marcadores</button>
+          <button class="filtro-tipo" data-tipo="cuaderno" aria-pressed="false">Cuaderno</button>
+        </div>
+        <div id="colores-cajon" role="group" aria-label="Filtrar por color"></div>
+      </div>
+      <div id="opciones-cajon">
+        <div id="orden-cajon" role="group" aria-label="Ordenar por">
+          <button data-orden="posicion" aria-pressed="true">Posición</button>
+          <button data-orden="fecha" aria-pressed="false">Fecha</button>
+        </div>
+        <div id="vista-cajon" role="group" aria-label="Vista">
+          <button aria-pressed="true">Lista</button>
+          <button disabled>Espina · Pronto</button>
+        </div>
+      </div>
+      <p id="cajon-vacio" hidden>Aún no has marcado nada en este libro</p>
+      <p id="cajon-sin-resultados" role="status" hidden>No hay marcas con estos filtros.</p>
+      <div id="lista-cajon"></div>
     </section>
+
+    <button id="btn-volver-salto" hidden>← Volver a donde ibas</button>
 
     <!-- Panel «Aa»: la página a tu medida (letra, tamaño, márgenes, tema). Lo llena pantalla-pagina.ts -->
     <section id="panel-pagina" class="hoja" aria-label="La página" hidden></section>
@@ -190,7 +198,9 @@
     <!-- Barra inferior: pasar página, progreso y versión instalada -->
     <footer id="pie">
       <button id="btn-anterior" aria-label="Página anterior">‹</button>
-      <span id="progreso"></span>
+      <div id="regla-lectura" role="button" tabindex="0" aria-label="Ver todas tus marcas" aria-controls="hoja-cajon-libro">
+        <span id="progreso"></span>
+      </div>
       <button id="btn-siguiente" aria-label="Página siguiente">›</button>
       <span id="version"></span>
     </footer>

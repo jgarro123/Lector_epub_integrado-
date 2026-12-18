@@ -15,47 +15,49 @@ test.beforeEach(async ({ page }) => {
 async function abrirLibro(page: Page) {
   await page.locator("#selector").setInputFiles(libro);
   await expect(page.locator("#progreso")).toContainText("%");
-  await expect(page.locator("#btn-nota-capitulo")).toBeEnabled();
+  await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
   await page.evaluate(() => document.fonts.ready);
   await mostrarBarras(page);
 }
 
 test("teclado: se puede elegir una nota, salir con Escape y abrir los ajustes por separado", async ({ page }) => {
   await abrirLibro(page);
-  const notas = page.getByRole("button", { name: "Notas", exact: true });
-  const menu = page.locator("#menu-notas");
-  await notas.press("ArrowDown");
-  await expect(page.locator("#btn-nota-capitulo")).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(page.locator("#btn-cuaderno")).toBeFocused();
+  const notas = page.locator("#btn-notas");
+  const cajon = page.locator("#hoja-cajon-libro");
+  await notas.press("Enter");
+  await expect(page.locator("#btn-cerrar-cajon-libro")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#btn-cajon-capitulo")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#btn-cajon-cuaderno")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(notas).toBeFocused();
   await expect(notas).toHaveAttribute("aria-expanded", "false");
-  await expect(menu).toBeHidden();
+  await expect(cajon).toBeHidden();
 
   await notas.click();
   await expect(notas).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Ajustes de lectura" }).click();
-  await expect(menu).toBeHidden();
+  await expect(cajon).toBeHidden();
   await expect(page.locator("#panel-pagina")).toBeVisible();
   await notas.click();
-  await page.getByRole("button", { name: "Nota del capítulo" }).click();
+  await page.getByRole("button", { name: "Nota de este capítulo" }).click();
   await expect(page.locator("#panel-pagina")).toBeHidden();
   await expect(page.locator("#editor-capitulo")).toBeFocused();
 });
 
-test("cambiar de capítulo a cuaderno desde el menú guarda el texto y cierra la hoja anterior", async ({ page }) => {
+test("cambiar de capítulo a cuaderno desde el cajón guarda el texto y cierra la hoja anterior", async ({ page }) => {
   await abrirLibro(page);
   const notas = page.locator("#btn-notas");
   await notas.click();
-  await page.locator("#btn-nota-capitulo").click();
+  await page.locator("#btn-cajon-capitulo").click();
   await page.locator("#editor-capitulo").fill("Mi primera impresión");
   await notas.click();
-  await page.locator("#btn-cuaderno").click();
+  await page.locator("#btn-cajon-cuaderno").click();
   await expect(page.locator("#hoja-cuaderno")).toBeVisible();
   await expect(page.locator("#hoja-capitulo")).toBeHidden();
   await notas.click();
-  await page.locator("#btn-nota-capitulo").click();
+  await page.locator("#btn-cajon-capitulo").click();
   await expect(page.locator("#hoja-cuaderno")).toBeHidden();
   await expect(page.locator("#editor-capitulo")).toBeVisible();
   await expect(page.locator("#editor-capitulo")).toHaveValue("Mi primera impresión");
@@ -81,7 +83,7 @@ test.describe("barra táctil", () => {
     await expect(atras).toHaveText("");
     await expect(barra.locator("button:visible")).toHaveCount(4);
     await expect(page.locator("#btn-buscar")).toBeDisabled();
-    await expect(page.locator("#menu-notas")).toBeHidden();
+    await expect(page.locator("#hoja-cajon-libro")).toBeHidden();
     const alto = await barra.evaluate((el) => el.offsetHeight);
     await titulo.evaluate((el) => { el.textContent = "Un libro con un título largo que ocupa más de una línea en un teléfono muy estrecho"; });
     expect(await barra.evaluate((el) => el.offsetHeight)).toBe(alto);
@@ -96,36 +98,36 @@ test.describe("barra táctil", () => {
     const zona = page.locator("#zona-lectura");
     const caja = await zona.boundingBox();
     await notas.tap();
-    await expect(page.locator("#menu-notas")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#hoja-cajon-libro")).toBeInViewport({ ratio: 1 });
     expect(await zona.boundingBox()).toEqual(caja);
-    await page.touchscreen.tap(140, 300);
-    await expect(page.locator("#menu-notas")).toBeHidden();
+    await page.touchscreen.tap(140, 150);
+    await expect(page.locator("#hoja-cajon-libro")).toBeHidden();
     await mostrarBarras(page);
     await notas.tap();
     await atras.tap();
     await expect(page.locator("#lista-libros .libro-abrir")).toBeVisible();
     for (const el of await principal.all()) await expect(el).toBeVisible();
     await expect(notas).toBeHidden();
-    await expect(page.locator("#menu-notas")).toBeHidden();
+    await expect(page.locator("#hoja-cajon-libro")).toBeHidden();
   });
 
-  test("en horizontal se puede usar el menú desde el centro y después de girar la pantalla", async ({ page }) => {
+  test("en horizontal se puede usar el cajón desde el centro y después de girar la pantalla", async ({ page }) => {
     await abrirLibro(page);
     const notas = page.locator("#btn-notas");
-    const menu = page.locator("#menu-notas");
+    const cajon = page.locator("#hoja-cajon-libro");
     await notas.tap();
     await page.setViewportSize({ width: 740, height: 360 });
     await expect(page.locator("body")).toHaveClass(/barras-visibles/);
     await expect(notas).toBeInViewport({ ratio: 1 });
-    await expect(menu).toBeInViewport({ ratio: 1 });
+    await expect(cajon).toBeInViewport({ ratio: 1 });
     await notas.tap();
-    await expect(menu).toBeHidden();
+    await expect(cajon).toBeHidden();
     await page.locator("#btn-siguiente").tap();
     await expect(notas).not.toBeInViewport();
     await page.touchscreen.tap(370, 180);
     await notas.tap();
-    await page.locator("#btn-cuaderno").tap();
-    await expect(menu).toBeHidden();
+    await page.locator("#btn-cajon-cuaderno").tap();
+    await expect(cajon).toBeHidden();
     await expect(page.locator("#btn-nueva-entrada")).toBeInViewport({ ratio: 1 });
   });
 });

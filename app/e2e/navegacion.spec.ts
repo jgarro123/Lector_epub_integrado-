@@ -158,18 +158,18 @@ test("Aa y las notas comparten la posición al girar, y Esc guarda antes de cerr
     return r.y + r.height;
   }).toBe(844);
   await page.locator("#btn-notas").click();
-  await page.locator("#btn-nota-capitulo").click();
+  await page.locator("#btn-cajon-capitulo").click();
   await expect(panel).toBeHidden();
   const editor = page.locator("#editor-capitulo");
   await editor.pressSequentially("Una nota");
   await editor.press("PageDown");
   await editor.press("ArrowRight");
   expect(await numero(page)).toBe(1);
-  await expect(page.locator("#menu-notas")).toBeHidden();
+  await expect(page.locator("#hoja-cajon-libro")).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(editor).toBeHidden();
   await page.keyboard.press("n");
-  await page.locator("#btn-nota-capitulo").click();
+  await page.locator("#btn-cajon-capitulo").click();
   await expect(editor).toHaveValue("Una nota");
   await page.keyboard.press("Escape");
   await expect(page.locator(".hoja:visible")).toHaveCount(0);
@@ -187,9 +187,9 @@ test("con el foco en el EPUB funcionan los atajos y un enlace tiene prioridad so
   await page.keyboard.press("ArrowLeft");
   await expect.poll(() => numero(page)).toBe(1);
   await page.keyboard.press("n");
-  await expect(page.locator("#menu-notas")).toBeVisible();
+  await expect(page.locator("#hoja-cajon-libro")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("#menu-notas")).toBeHidden();
+  await expect(page.locator("#hoja-cajon-libro")).toBeHidden();
   const enlaces = await page.locator("foliate-view").evaluate(el => {
     const { doc } = (el as Vista).renderer.getContents()[0];
     const enlace = doc.createElement("a");

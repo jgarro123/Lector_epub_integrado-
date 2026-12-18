@@ -1,6 +1,6 @@
 # 003 · Cajón del libro, regla del pie y datos del mapa (rehecha el 2026-12-17)
 
-Estado: pendiente
+Estado: hecha
 Rama: codex/003-cajon-del-libro (desde la rama de la 009)
 Integrar: sí
 Publicar: no (Juan decide)
@@ -102,16 +102,16 @@ por un cajón simple, el historial del libro. La espina de pescado vendrá despu
 Funcional y mínimo, con las variables del tema, en el bloque PROVISIONAL de `styles.css`. La sesión de diseño lo viste.
 
 ## Criterios de aceptación
-- [ ] El cajón lista todos los tipos (también los subrayados y los marcadores sin nota, y el cuaderno), agrupados por
+- [x] El cajón lista todos los tipos (también los subrayados y los marcadores sin nota, y el cuaderno), agrupados por
       capítulo y ordenados por posición o por fecha.
-- [ ] Los filtros por tipo, color y texto funcionan combinados. El texto ignora tildes y mayúsculas.
-- [ ] Tocar una ficha lleva al pasaje y abre su nota. Una nota de capítulo abre su hoja en ese capítulo. El cuaderno
+- [x] Los filtros por tipo, color y texto funcionan combinados. El texto ignora tildes y mayúsculas.
+- [x] Tocar una ficha lleva al pasaje y abre su nota. Una nota de capítulo abre su hoja en ese capítulo. El cuaderno
       abre el cuaderno.
-- [ ] Después de un salto no cambian ni la posición guardada ni los días. «Volver a donde ibas» regresa. Pasar
+- [x] Después de un salto no cambian ni la posición guardada ni los días. «Volver a donde ibas» regresa. Pasar
       página convierte el salto en lectura.
-- [ ] La regla muestra las marcas y la posición, y abre el cajón.
-- [ ] Funciona en el modo compacto (celular en horizontal) sin tapar el libro de forma permanente.
-- [ ] `npm run verificar` en verde.
+- [x] La regla muestra las marcas y la posición, y abre el cajón.
+- [x] Funciona en el modo compacto (celular en horizontal) sin tapar el libro de forma permanente.
+- [x] `npm run verificar` en verde.
 
 ## Pruebas obligatorias
 - Unitarias (`core/mapa.test.ts`):

@@ -8,7 +8,8 @@ import { Overlayer } from "foliate-js/overlayer.js";
 import { collapse } from "foliate-js/epubcfi.js";
 import { zonaDeToque } from "./core/navegacion";
 import { ArrastreSeleccion, primeraPalabra, seleccionarRango, PULSACION_MS, TOLERANCIA } from "./arrastre-seleccion";
-import type { Ancla, EstiloMarca } from "./core/notas";
+import type { CapituloLibro } from "./core/mapa";
+import type { Ancla, EstiloMarca, Nota } from "./core/notas";
 
 // foliate-js está escrito en JavaScript y no trae "tipos" de TypeScript.
 // Aquí describimos solo la parte que usamos, para que TypeScript nos ayude a no equivocarnos.
@@ -22,6 +23,12 @@ export interface Ubicacion {
 
 interface Anotacion {
   value: string; // foliate llama "value" al CFI de la anotación
+}
+
+interface EntradaIndice {
+  label?: string;
+  href?: string;
+  subitems?: EntradaIndice[];
 }
 
 interface VistaFoliate extends HTMLElement {
@@ -38,7 +45,13 @@ interface VistaFoliate extends HTMLElement {
   getCFI(index: number, range?: Range): string;
   addAnnotation(anotacion: Anotacion): Promise<unknown>;
   deleteAnnotation(anotacion: Anotacion): Promise<unknown>;
-  book: { dir?: string; metadata?: { title?: string | Record<string, string> } };
+  getSectionFractions(): number[];
+  book: {
+    dir?: string;
+    metadata?: { title?: string | Record<string, string> };
+    toc?: EntradaIndice[];
+    resolveHref(href: string): { index: number } | null;
+  };
   renderer: HTMLElement & {
     getContents(): { doc: Document; overlayer?: { hitTest(ev: MouseEvent): [string?] } }[];
     setStyles?(css: string): void;
@@ -62,6 +75,7 @@ export interface EventosLector {
   alTocarMarca?(cfi: string): void;
   alTocarCentro?(): void;
   alPasarPagina?(): void;
+  alCambiarSalto?(activo: boolean): void;
   alPedirNotas?(): void;
   alPulsarEscape?(): boolean;
 }
@@ -76,6 +90,9 @@ export class Lector {
   // Márgenes, separación, ancho de columna y columnas (los da el panel «Aa», ver tipografia.ts).
   private disposicion: Record<string, string> = { margin: "40px", gap: "6%", "max-inline-size": "720px" };
   private marcas = new Map<string, Marca>(); // por cfi
+  private origenSalto?: string;
+  private pausaLectura = false;
+  private fracciones: number[] = [];
   private ultimaFraccion = 0; // dónde se está leyendo: sirve de fracción aproximada al subrayar
   private docSeleccion: Document | null = null; // documento (capítulo) con la selección actual
   private fraccionInicio = 0;
@@ -104,6 +121,7 @@ export class Lector {
 
     const vista = document.createElement("foliate-view") as VistaFoliate;
     this.contenedor.replaceChildren(vista);
+    let motivo: string | undefined;
     let paginaAnterior: number | undefined;
     let seccionAnterior: number | undefined;
     vista.addEventListener("relocate", (e) => {
@@ -120,6 +138,13 @@ export class Lector {
       const pagina = vista.renderer.page;
       const seccion = ubicacion.section?.current;
       if (this.vista === vista && (pagina !== paginaAnterior || seccion !== seccionAnterior)) {
+        // La navegación, el cambio de fuente y el giro también emiten relocate.
+        // Solo una página pedida por la persona termina la consulta.
+        if (this.pausaLectura && !this.avanzando && (motivo === "page" || motivo === "snap")) {
+          this.pausaLectura = false;
+          this.origenSalto = undefined;
+          this.eventos.alCambiarSalto?.(false);
+        }
         this.eventos.alPasarPagina?.();
       }
       paginaAnterior = pagina;
@@ -168,6 +193,11 @@ export class Lector {
       vista.close();
       return "";
     }
+    // La vista omite el motivo al retransmitir el evento del paginador.
+    // En captura lo leemos antes de que foliate avise a la aplicación.
+    vista.renderer.addEventListener("relocate", ev => {
+      motivo = (ev as CustomEvent<{ reason: string }>).detail.reason;
+    }, true);
     vista.renderer.setAttribute("flow", "paginated");
     for (const [nombre, valor] of Object.entries(this.disposicion)) vista.renderer.setAttribute(nombre, valor);
     vista.renderer.setStyles?.(this.estilos);
@@ -179,7 +209,95 @@ export class Lector {
       return "";
     }
     this.vista = vista;
+    // getSectionFractions suma un épsilon para navegar. Aquí necesitamos los límites reales.
+    this.fracciones = vista.getSectionFractions().map(f => fraccionValida(f - Number.EPSILON));
     return tituloDe(vista);
+  }
+
+  capitulos(): CapituloLibro[] {
+    const vista = this.vista;
+    const porInicio = new Map<number, CapituloLibro>();
+    if (!vista) return [];
+    const recorrer = (entradas: EntradaIndice[]) => {
+      for (const { href, label, subitems } of entradas) {
+        if (href && label?.trim()) {
+          let fraccion: number | undefined;
+          try {
+            const destino = vista.book.resolveHref(href);
+            if (destino) fraccion = this.fracciones[destino.index];
+          } catch {
+            // Hay índices con escapes de URL incompletos. Se omite solo esa entrada.
+          }
+          // El paginador mide secciones, no fragmentos dentro de un mismo XHTML.
+          if (fraccion !== undefined && fraccion < 1 && !porInicio.has(fraccion)) {
+            porInicio.set(fraccion, { etiqueta: label.trim(), fraccion, href });
+          }
+        }
+        if (subitems) recorrer(subitems);
+      }
+    };
+    recorrer(vista.book.toc ?? []);
+    return [...porInicio.values()].sort((a, b) => a.fraccion - b.fraccion);
+  }
+
+  /** Foliate da el final de la página. En el límite exacto manda la sección
+   * del CFI. La corrección es solo para la vista, no reescribe las notas. */
+  paraMapa(nota: Nota): Nota {
+    const ancla = nota.ancla;
+    if (!ancla || !this.vista || (nota.tipo !== "nota_capitulo" && !this.fracciones.includes(ancla.fraccion))) return nota;
+    try {
+      const { index } = this.vista.resolveCFI(ancla.cfi);
+      const desde = this.fracciones[index];
+      const hasta = this.fracciones[index + 1];
+      if (!(hasta > desde)) return nota;
+      const fraccion = nota.tipo === "nota_capitulo" ? desde :
+        Math.max(desde, Math.min(hasta - Number.EPSILON, ancla.fraccion));
+      return { ...nota, ancla: { ...ancla, fraccion } };
+    } catch {
+      return nota;
+    }
+  }
+
+  get fraccionActual() {
+    return this.ultimaFraccion;
+  }
+
+  get lecturaSuspendida() {
+    return this.pausaLectura;
+  }
+
+  async saltarA(nota: Nota) {
+    if (!nota.ancla || !this.vista) return;
+    const { cfi } = nota.ancla;
+    await this.saltarAUbicacion(nota.tipo === "nota_capitulo" ? this.vista.resolveCFI(cfi).index : cfi);
+  }
+
+  // También sirve para la lupa y la espina. Ningún salto sustituye el origen del primero.
+  async saltarAUbicacion(destino: string | number) {
+    const vista = this.vista;
+    await this.pasando;
+    if (!vista || vista !== this.vista) return;
+    const origen = this.origenSalto ?? this.paginaActual()?.ancla.cfi;
+    if (!origen) throw new Error("No se pudo recordar la página de partida.");
+    const pausaAnterior = this.pausaLectura;
+    this.pausaLectura = true;
+    try {
+      if (!await vista.goTo(destino)) throw new Error("No se encontró la posición de la nota.");
+      if (this.vista !== vista) return;
+      this.origenSalto = origen;
+      this.eventos.alCambiarSalto?.(true);
+    } catch (error) {
+      if (this.vista === vista) this.pausaLectura = pausaAnterior;
+      throw error;
+    }
+  }
+
+  async volverDelSalto() {
+    if (!this.origenSalto) return;
+    await this.irAMarcador(this.origenSalto);
+    this.origenSalto = undefined;
+    // Seguir sin registrar los avisos tardíos de paginación hasta el próximo paso manual.
+    this.eventos.alCambiarSalto?.(false);
   }
 
   /** El CFI sin rango identifica la sección aunque cambie la página o el tamaño de letra. */
@@ -189,7 +307,7 @@ export class Lector {
     if (!this.vista || index === undefined) return null;
     return {
       cfi: this.vista.getCFI(index),
-      fraccion: fraccionValida(ubicacion?.fraction),
+      fraccion: this.fracciones[index] ?? fraccionValida(ubicacion?.fraction),
       etiqueta: ubicacion?.tocItem?.label || `Capítulo ${index + 1}`,
     };
   }
@@ -474,6 +592,10 @@ export class Lector {
     // Durante open o init el elemento ya está montado, pero aún no es this.vista.
     this.contenedor.replaceChildren();
     this.vista = null;
+    this.fracciones = [];
+    this.pausaLectura = false;
+    this.origenSalto = undefined;
+    this.eventos.alCambiarSalto?.(false);
     this.pasando = Promise.resolve();
     this.docSeleccion = null;
   }

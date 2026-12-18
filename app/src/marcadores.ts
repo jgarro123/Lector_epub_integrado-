@@ -1,8 +1,6 @@
 // Un marcador pertenece a las notas del libro. Nunca se dibuja encima del texto.
 import { collapse, compare } from "foliate-js/epubcfi.js";
 import type { Nota } from "./core/notas";
-import { abrirHoja } from "./hojas";
-import { markdownAHtml } from "./markdown";
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -27,10 +25,9 @@ export class Marcadores {
   private pagina?: string;
   private aviso = $("btn-anotar-marcador");
   private espera?: ReturnType<typeof setTimeout>;
-  private hoja = $("hoja-marcadores");
   private actual?: Nota;
 
-  constructor(private editar: (nota: Nota) => void, private ir: (cfi: string) => void) {
+  constructor(editar: (nota: Nota) => void) {
     this.aviso.onclick = () => {
       if (this.actual) editar(this.actual);
     };
@@ -47,7 +44,6 @@ export class Marcadores {
     this.actual = cfi && this.porId.size ? marcadorEnPagina(this.porId.values(), cfi) : undefined;
     const esquina = $("esquina-pagina") as HTMLButtonElement;
     esquina.disabled = !cfi;
-    ($("btn-marcadores") as HTMLButtonElement).disabled = !cfi;
     esquina.toggleAttribute("data-doblada", !!this.actual);
     esquina.setAttribute("aria-pressed", String(!!this.actual));
     esquina.title = this.actual ? "Quitar marcador" : "Marcar página";
@@ -79,33 +75,5 @@ export class Marcadores {
 
   cerrar() {
     this.ocultarAviso();
-  }
-
-  abrirLista() {
-    const lista = $("lista-marcadores");
-    lista.replaceChildren();
-    $("marcadores-vacio").hidden = this.porId.size > 0;
-    // El porcentaje puede repetirse. El CFI permite ordenar incluso esos empates.
-    const ordenados = [...this.porId.values()].sort((a, b) => compare(a.ancla!.cfi, b.ancla!.cfi));
-    for (const nota of ordenados) {
-      const fila = document.createElement("li");
-      const destino = document.createElement("button");
-      destino.className = "ir-marcador";
-      const lugar = document.createElement("span");
-      lugar.textContent = ubicacionMarcador(nota);
-      const detalle = document.createElement("span");
-      if (nota.contenido) detalle.innerHTML = markdownAHtml(nota.contenido);
-      else detalle.textContent = nota.ancla!.cita;
-      destino.append(lugar, detalle);
-      destino.onclick = () => this.ir(nota.ancla!.cfi);
-      const editar = document.createElement("button");
-      editar.textContent = nota.contenido ? "Editar" : "Añadir nota";
-      editar.onclick = () => this.editar(nota);
-      fila.append(destino, editar);
-      lista.append(fila);
-    }
-    abrirHoja(this.hoja);
-    lista.scrollTop = 0;
-    $("btn-cerrar-marcadores").focus({ preventScroll: true });
   }
 }
