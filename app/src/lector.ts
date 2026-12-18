@@ -6,7 +6,7 @@ import "foliate-js/view.js";
 import { colorDeTrazo } from "./tema-libro";
 import { Overlayer } from "foliate-js/overlayer.js";
 import { collapse } from "foliate-js/epubcfi.js";
-import { zonaDeToque } from "./core/navegacion";
+import { esToqueCentral } from "./core/navegacion";
 import { ArrastreSeleccion, primeraPalabra, seleccionarRango, PULSACION_MS, TOLERANCIA } from "./arrastre-seleccion";
 import type { CapituloLibro } from "./core/mapa";
 import type { Ancla, EstiloMarca, Nota } from "./core/notas";
@@ -583,9 +583,8 @@ export class Lector {
     if (!vista.isConnected) return;
     const rect = this.contenedor.getBoundingClientRect();
     // El iframe puede medir muchas páginas. Solo cuenta el tercio visible en la pantalla.
-    const zona = zonaDeToque(x - rect.left, rect.width, vista.book.dir === "rtl");
-    if (zona === "centro") this.eventos.alTocarCentro?.();
-    else void this.pasar(zona === "anterior" ? "prev" : "next");
+    // Los lados quedan libres para tocar texto. Foliate se encarga del deslizamiento.
+    if (esToqueCentral(x - rect.left, rect.width)) this.eventos.alTocarCentro?.();
   }
 
   private escucharToques(doc: Document, vista: VistaFoliate) {

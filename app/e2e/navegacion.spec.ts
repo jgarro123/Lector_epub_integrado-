@@ -21,10 +21,27 @@ async function abrir(page: Page) {
 
 const numero = (page: Page) => page.locator("foliate-view").evaluate(el => (el as Vista).renderer.page);
 
+async function deslizar(page: Page, hacia: "adelante" | "atrás") {
+  const sesion = await page.context().newCDPSession(page);
+  const x = hacia === "adelante" ? 335 : 55;
+  const paso = hacia === "adelante" ? -35 : 35;
+  try {
+    await sesion.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: 400 }] });
+    for (let i = 1; i <= 8; i++) {
+      await sesion.send("Input.dispatchTouchEvent", {
+        type: "touchMove", touchPoints: [{ x: x + i * paso, y: 400 }],
+      });
+    }
+    await sesion.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await sesion.detach();
+  }
+}
+
 test.describe("lectura táctil", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
-  test("el centro alterna las barras sin mover el libro y los lados pasan página", async ({ page }) => {
+  test("tocar los lados no pasa página, deslizar sí y el centro alterna las barras", async ({ page }) => {
     await abrir(page);
     const barra = page.locator("#barra");
     const pie = page.locator("#pie");
@@ -42,10 +59,17 @@ test.describe("lectura táctil", () => {
     await page.touchscreen.tap(195, 400);
     await expect(barra).toBeVisible();
     await page.touchscreen.tap(360, 400);
+    await expect(barra).toBeVisible();
+    expect(await numero(page)).toBe(1);
+    await deslizar(page, "adelante");
     await expect.poll(() => numero(page)).toBe(2);
     await expect(barra).toBeHidden();
     await expect(pie).toBeHidden();
     await page.touchscreen.tap(35, 400);
+    await page.touchscreen.tap(360, 400);
+    expect(await numero(page)).toBe(2);
+    await expect(barra).toBeHidden();
+    await deslizar(page, "atrás");
     await expect.poll(() => numero(page)).toBe(1);
   });
 
@@ -55,10 +79,10 @@ test.describe("lectura táctil", () => {
     await expect(esquina).not.toHaveAttribute("data-doblada");
     await page.touchscreen.tap(370, 20);
     await expect(esquina).toHaveAttribute("data-doblada");
-    await page.touchscreen.tap(360, 400);
+    await deslizar(page, "adelante");
     await expect.poll(() => numero(page)).toBe(2);
     await expect(esquina).not.toHaveAttribute("data-doblada");
-    await page.touchscreen.tap(35, 400);
+    await deslizar(page, "atrás");
     await expect.poll(() => numero(page)).toBe(1);
     await expect(esquina).toHaveAttribute("data-doblada");
     await esquina.tap();
@@ -73,7 +97,7 @@ test.describe("lectura táctil", () => {
     expect(notas).toMatchObject([{ tipo: "marcador", borrado: true }]);
   });
 
-  test("tocar la derecha solo pasa página después de salir de la selección", async ({ page }) => {
+  test("un toque lateral conserva la página durante y después de la selección", async ({ page }) => {
     await abrir(page);
     await page.locator("foliate-view").evaluate(el => {
       const { doc } = (el as Vista).renderer.getContents()[0];
@@ -88,17 +112,18 @@ test.describe("lectura táctil", () => {
     expect(await numero(page)).toBe(1);
     await expect(page.locator("#barra")).toBeHidden();
     // Chromium puede mantener la selección si el toque cae dentro del pasaje.
-    // Tras cancelarla, el mismo punto debe recuperar su función de avance.
     await page.keyboard.press("Escape");
     await expect(page.locator("#barra-seleccion")).toBeHidden();
     expect(await numero(page)).toBe(1);
     await page.touchscreen.tap(350, 420);
+    expect(await numero(page)).toBe(1);
+    await deslizar(page, "adelante");
     await expect.poll(() => numero(page)).toBe(2);
   });
 
   test("en la segunda página tocar el subrayado de la izquierda abre su globo", async ({ page }) => {
     await abrir(page);
-    await page.touchscreen.tap(350, 420);
+    await deslizar(page, "adelante");
     await expect.poll(() => numero(page)).toBe(2);
     const vista = page.locator("foliate-view");
     await vista.evaluate(el => {

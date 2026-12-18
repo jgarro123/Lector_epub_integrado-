@@ -1,8 +1,6 @@
 /** La coordenada es la de la página visible, no la del capítulo entero de foliate. */
-export function zonaDeToque(x: number, ancho: number, rtl: boolean) {
-  if (x < ancho / 3) return rtl ? "siguiente" : "anterior";
-  if (x >= ancho * 2 / 3) return rtl ? "anterior" : "siguiente";
-  return "centro";
+export function esToqueCentral(x: number, ancho: number) {
+  return x >= ancho / 3 && x < ancho * 2 / 3;
 }
 
 export function posicionHojas(ancho: number, alto: number) {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { estadoSello, posicionHojas, zonaDeToque } from "./navegacion";
+import { estadoSello, posicionHojas, esToqueCentral } from "./navegacion";
 
 describe("navegación", () => {
-  it("divide en tercios e invierte solo los lados en un libro de derecha a izquierda", () => {
-    const zonas = (rtl: boolean) => [0, 99, 100, 199, 200, 299].map(x => zonaDeToque(x, 300, rtl));
-    expect(zonas(false)).toEqual(["anterior", "anterior", "centro", "centro", "siguiente", "siguiente"]);
-    expect(zonas(true)).toEqual(["siguiente", "siguiente", "centro", "centro", "anterior", "anterior"]);
+  it("solo el tercio central responde a un toque, sin importar la dirección del libro", () => {
+    const puntos = [0, 99, 100, 199, 200, 299];
+    expect(puntos.map(x => esToqueCentral(x, 300))).toEqual([false, false, true, true, false, false]);
+    expect(esToqueCentral(0, 0)).toBe(false);
   });
 
   it("reserva el lateral para pantallas horizontales de al menos 900 px", () => {
