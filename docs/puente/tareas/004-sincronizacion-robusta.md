@@ -1,6 +1,6 @@
 # 004 · Sincronización robusta: aislar fallos y espaciar envíos
 
-Estado: hecha
+Estado: revisada (Claude leyó el informe el 2026-12-17; código sin revisar en detalle)
 Rama: codex/drive-sincronizacion (seguir sobre ella; es la base de esta tarea)
 Integrar: no (Juan decide después de la prueba real en PC y tablet)
 Publicar: no

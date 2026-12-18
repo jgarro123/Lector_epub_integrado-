@@ -1,6 +1,6 @@
 # 005 · Publicar v0.4.0
 
-Estado: hecha
+Estado: revisada (Claude leyó el informe el 2026-12-17; la prueba real PC-tablet sigue pendiente)
 Rama: codex/005-publicar-v0-4-0
 Integrar: sí
 Publicar: sí, v0.4.0
