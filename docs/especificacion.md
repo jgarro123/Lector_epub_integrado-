@@ -413,6 +413,29 @@ La posición nueva cuenta cuando se pasa página ahí, porque eso ya es leer. Vo
 fichero de todas las notas, filtrable por libro, autor, tipo y texto. Tocar una nota abre su libro y da el salto. Va
 después del cajón del libro y de la espina.
 
+*D bis. El azar en el tiempo (especificado el 2026-12-18).* Juan quiere un azar de verdad: que el pasado pese más, pero
+que también pueda aparecer una nota de hace unas semanas. Así se elige la nota:
+
+1. **Se sortea primero un momento y después una nota.** No se sortea entre notas. Así, cada **época** tiene una
+   probabilidad según el tiempo que abarca, no según cuántas notas tiene: un mes en que se subrayaron 300 cosas no
+   ahoga a un año tranquilo con 10. El costo es que una nota aislada en una época sin otras sale más a menudo; el
+   descanso del punto 4 lo compensa.
+2. **El momento** se mide como «hace cuánto», entre hoy y la primera nota (`H` = hoy − primera nota). Se sortea así:
+   - con probabilidad `PROB_RECIENTE` (0,2), una edad uniforme dentro de las últimas `VENTANA_RECIENTE` (8 semanas):
+     **lo reciente siempre tiene su oportunidad**, sin importar cuántos años tenga el historial;
+   - si no, una edad `u · H`, con `u` de una distribución Beta(1, `SESGO_PASADO`) y `SESGO_PASADO` = 0,7. Se sortea sin
+     librerías: `u = 1 − (1 − r)^(1 / SESGO_PASADO)`, con `r` uniforme entre 0 y 1. Con 1 es uniforme; cuanto más
+     bajo, más pesa el pasado lejano. Con 0,7, la mitad de las veces sale de la mitad más antigua del historial, y aún
+     así cualquier momento es posible;
+   - si el historial es más corto que la ventana reciente, la edad es uniforme sobre todo el historial.
+3. **La nota** es la que tiene el `creadoEn` más cercano a ese momento. Si hay varias igual de cercanas, se elige al azar
+   entre ellas.
+4. **Descanso:** se salta la última nota mostrada y las mostradas en los últimos `DESCANSO` días (30), según `vistaEn`, y
+   se pasa a la siguiente más cercana. Si todas descansan, gana la más cercana que no sea la última mostrada.
+5. **Pesan igual** los subrayados solos y las notas comentadas (§2.2.1). Solo cuentan el tiempo y el descanso.
+6. Los cuatro parámetros (`PROB_RECIENTE`, `VENTANA_RECIENTE`, `SESGO_PASADO`, `DESCANSO`) viven juntos en una constante
+   documentada, para que Juan los ajuste con la experiencia.
+
 *E. La lupa: buscar en el libro.*
 - Un botón con lupa en la barra de lectura. Busca palabras, frases y nombres.
 - No distingue mayúsculas ni tildes («Aureliano» encuentra «aureliano» y «AURELIANO»; «arbol» encuentra «árbol»).

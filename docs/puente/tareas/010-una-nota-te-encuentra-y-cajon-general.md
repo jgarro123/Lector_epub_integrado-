@@ -33,8 +33,15 @@ una vez al día, una fichita discreta asoma en LIBROS.
     fase 5);
   - **no favorezcas** las notas comentadas sobre los subrayados solos: el criterio es solo la antigüedad y el tiempo
     sin verse;
-  - el peso crece con la antigüedad de `creadoEn` y con el tiempo sin verse (`vistaEn`). Una nota nunca vista pesa
-    como muy antigua;
+  - **el azar es en el tiempo**, tal como lo define la especificación §8.3, punto «D bis. El azar en el tiempo».
+    Síguela al pie de la letra:
+    1. sortear un momento: con probabilidad 0,2, una edad uniforme dentro de las últimas 8 semanas; si no,
+       `u · H` con `u = 1 − (1 − r)^(1 / 0,7)`;
+    2. tomar la nota con el `creadoEn` más cercano a ese momento;
+    3. el descanso: saltar la última mostrada y las vistas en los últimos 30 días;
+  - los parámetros van en una constante exportada y documentada,
+    `AZAR = { probReciente: 0.2, ventanaRecienteDias: 56, sesgoPasado: 0.7, descansoDias: 30 }`, y la función los
+    recibe opcionalmente para poder probar otros;
   - **nunca repite la última mostrada**;
   - el azar se inyecta (`azar: () => number`) para poder probarlo.
 - `contextoDeNota(nota, libro, dispositivos, ahora)` devuelve un relato: «La escribiste hace dos años, en la tablet,
@@ -84,7 +91,17 @@ Funcional, en el bloque PROVISIONAL. La sesión de diseño viste la ficha de la 
 
 ## Pruebas obligatorias
 - Unitarias (`core/cajon.test.ts`):
-  - los pesos y el orden con un azar fijo;
+  - con un azar fijo: qué `r` lleva a la rama reciente y qué edad produce la rama del pasado;
+  - **estadística**, con un azar sembrado y unas 10 000 elecciones sobre un historial simulado de 3 años con una nota
+    por día:
+    - alrededor del 20 % más ~2 % salen de las últimas 8 semanas;
+    - la mitad más antigua del historial recibe entre el 50 % y el 60 %;
+    - cada trimestre recibe al menos una elección.
+
+    Usa tolerancias holgadas para que la prueba no falle por azar;
+  - una época con 300 notas en un mes no gana a un año con 10 notas más de lo que da su duración;
+  - un historial más corto que la ventana reciente es uniforme;
+  - el descanso: una nota vista hace 10 días no sale si hay otra disponible;
   - un subrayado sin comentario es elegible y pesa igual que una nota comentada de la misma edad;
   - que no repite;
   - la exclusión de los tipos que no entran;
