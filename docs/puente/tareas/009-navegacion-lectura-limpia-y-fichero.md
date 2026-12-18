@@ -1,10 +1,10 @@
 # 009 · Navegación: lectura limpia, toques, esquina y fichero con pestañas
 
-Estado: pendiente
+Estado: en curso
 Rama: codex/009-navegacion (desde la rama de la 006)
 Integrar: sí
 Publicar: no
-Orden: 006 → **009** → 003 → 007 → 008 → 010 (actualizado el 2026-12-18)
+Orden: 006 → 009 → 003 → 011 → 007 → 008 → 010 (actualizado el 2026-12-18)
 
 ## Objetivo
 Dar a la app su esqueleto definitivo de navegación antes de añadir más pantallas: leer sin nada encima, mostrar las

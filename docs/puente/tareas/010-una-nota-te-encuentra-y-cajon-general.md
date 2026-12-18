@@ -4,7 +4,7 @@ Estado: pendiente
 Rama: codex/010-cajon-general (desde la rama de la 008)
 Integrar: sí
 Publicar: no
-Orden: 006 → 009 → 003 → 007 → 008 → **010** (actualizado el 2026-12-18)
+Orden: 006 → 009 → 003 → 011 → 007 → 008 → 010 (actualizado el 2026-12-18)
 
 ## Objetivo
 La sorpresa que Juan imaginó desde el principio: al entrar a NOTAS, **una nota suya lo encuentra**, con su contexto

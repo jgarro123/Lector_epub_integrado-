@@ -4,7 +4,7 @@ Estado: pendiente
 Rama: codex/008-biblioteca (desde la rama de la 006)
 Integrar: sí
 Publicar: no
-Orden: 006 → 009 → 003 → 007 → 008 → 010 (actualizado el 2026-12-18)
+Orden: 006 → 009 → 003 → 011 → 007 → 008 → 010 (actualizado el 2026-12-18)
 
 ## Objetivo
 Encontrar libros sin saturar la pantalla. Cada libro tiene además su **ficha**, con los datos del EPUB y la historia

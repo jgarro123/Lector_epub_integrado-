@@ -544,11 +544,12 @@ prefiere el relato («lo empezaste en febrero, en la tablet») a los contadores,
 2. **009** · la navegación: lectura limpia, toques, esquina, barras, hojas, pestañas, el sello de Drive y los atajos
    (2.4).
 3. **003** · el cajón del libro, la regla y saltar no es leer (A, B), ya sobre la navegación nueva.
-4. **007** · la lupa (E).
-5. **008** · la biblioteca y la ficha del libro (F, G).
-6. **010** · el cajón general y «una nota te encuentra» (D).
+4. **011** · la espina de pescado, *el pez* (C).
+5. **007** · la lupa (E).
+6. **008** · la biblioteca y la ficha del libro (F, G).
+7. **010** · el cajón general y «una nota te encuentra» (D).
 
-La espina (C) va cuando Juan elija un prototipo de diseño.
+**La espina elegida (2026-12-18): A, *el pez*.** El aspecto y el método de acomodo están en `docs/diseno.md` §7 ter, y el prototipo de referencia es `diseno/prototipos/espina/a-pez.html`. Del capítulo abierto, que es lo más importante: es un lienzo libre en los dos ejes; cada subrayado se ve como un tramo de su inicio a su fin; las fichas muestran el comienzo y el final del pasaje y se acomodan por perfil; tocar una ficha la despliega en su sitio, con «Ir al pasaje»; y un interruptor «Espina | Leer» pasa al relato del capítulo. Para dibujar el tramo, el ancla gana `fraccionFin`, opcional.
 
 **Decisiones**
 - Sin botón «Consultar a Claude» hasta la Fase 5. El tipo `consulta` del modelo queda listo.

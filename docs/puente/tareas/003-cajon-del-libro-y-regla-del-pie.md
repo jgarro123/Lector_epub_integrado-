@@ -4,7 +4,7 @@ Estado: pendiente
 Rama: codex/003-cajon-del-libro (desde la rama de la 009)
 Integrar: sí
 Publicar: no (Juan decide)
-Orden: 006 → 009 → **003** → 007 → 008 → 010 (actualizado el 2026-12-18)
+Orden: 006 → 009 → 003 → 011 → 007 → 008 → 010 (actualizado el 2026-12-18)
 
 ## Objetivo
 Desde dentro de un libro, ver y recorrer **todo** lo que marcaste: subrayados, notas, marcadores y cuaderno. Se entra
