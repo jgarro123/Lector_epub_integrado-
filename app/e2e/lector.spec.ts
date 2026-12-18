@@ -1,5 +1,6 @@
 // Pruebas de extremo a extremo: la app completa en un navegador real.
 // Se ejecutan con:  npm run test:e2e
+import { mostrarBarras } from "./barras";
 import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +38,7 @@ test("pasar página hace avanzar el progreso", async ({ page }) => {
   await abrirLibro(page);
   await expect(page.locator("#progreso")).toContainText("%");
   const antes = await page.locator("#progreso").textContent();
+  await mostrarBarras(page);
   await page.locator("#btn-siguiente").click();
   await expect(page.locator("#progreso")).not.toHaveText(antes ?? "");
 });
@@ -45,7 +47,9 @@ test("al recargar, reabre el último libro en la misma posición", async ({ page
   await sinVersionesPublicadas(page);
   await page.goto("/");
   await abrirLibro(page);
+  await mostrarBarras(page);
   await page.locator("#btn-siguiente").click();
+  await mostrarBarras(page);
   await page.locator("#btn-siguiente").click();
   await expect(page.locator("#progreso")).toContainText("%");
   await page.waitForTimeout(500); // deja que se guarde la posición

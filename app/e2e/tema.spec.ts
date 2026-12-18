@@ -1,4 +1,5 @@
 // Pruebas de extremo a extremo del motor de temas y del estilo «Ficha» (docs/diseno.md).
+import { mostrarBarras } from "./barras";
 import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -68,6 +69,7 @@ test("cada ficha de la biblioteca lleva su signatura, sacada de la huella del li
   await preparar(page);
   await page.locator("#selector").setInputFiles(LIBRO);
   await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
 
   const ficha = page.locator("#lista-libros .libro").first();

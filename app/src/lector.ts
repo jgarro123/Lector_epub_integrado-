@@ -6,7 +6,8 @@ import "foliate-js/view.js";
 import { colorDeTrazo } from "./tema-libro";
 import { Overlayer } from "foliate-js/overlayer.js";
 import { collapse } from "foliate-js/epubcfi.js";
-import { ArrastreSeleccion, primeraPalabra, seleccionarRango } from "./arrastre-seleccion";
+import { zonaDeToque } from "./core/navegacion";
+import { ArrastreSeleccion, primeraPalabra, seleccionarRango, PULSACION_MS, TOLERANCIA } from "./arrastre-seleccion";
 import type { Ancla, EstiloMarca } from "./core/notas";
 
 // foliate-js está escrito en JavaScript y no trae "tipos" de TypeScript.
@@ -30,14 +31,16 @@ interface VistaFoliate extends HTMLElement {
   goLeft(): Promise<void>;
   goRight(): Promise<void>;
   next(): Promise<void>;
+  prev(): Promise<void>;
   goTo(destino: string | number): Promise<unknown>;
   resolveCFI(cfi: string): { index: number };
   lastLocation?: Ubicacion;
   getCFI(index: number, range?: Range): string;
   addAnnotation(anotacion: Anotacion): Promise<unknown>;
   deleteAnnotation(anotacion: Anotacion): Promise<unknown>;
-  book: { metadata?: { title?: string | Record<string, string> } };
+  book: { dir?: string; metadata?: { title?: string | Record<string, string> } };
   renderer: HTMLElement & {
+    getContents(): { doc: Document; overlayer?: { hitTest(ev: MouseEvent): [string?] } }[];
     setStyles?(css: string): void;
     atEnd?: boolean;
     page?: number;
@@ -57,6 +60,10 @@ export interface EventosLector {
   alMoverse(ubicacion: Ubicacion): void;
   alSeleccionar?(seleccion: Seleccion | null): void; // null = ya no hay nada seleccionado
   alTocarMarca?(cfi: string): void;
+  alTocarCentro?(): void;
+  alPasarPagina?(): void;
+  alPedirNotas?(): void;
+  alPulsarEscape?(): boolean;
 }
 
 // Cuántos caracteres de contexto se guardan antes y después de la cita (prefijo y sufijo).
@@ -74,6 +81,7 @@ export class Lector {
   private fraccionInicio = 0;
   private tramos: Ancla[] = [];
   private avanzando = false;
+  private pasando: Promise<void> = Promise.resolve();
   private esperaSeleccion?: ReturnType<typeof setTimeout>;
   private arrastre = new ArrastreSeleccion(
     () => this.avanzando ? undefined : this.vista?.lastLocation?.range,
@@ -96,6 +104,8 @@ export class Lector {
 
     const vista = document.createElement("foliate-view") as VistaFoliate;
     this.contenedor.replaceChildren(vista);
+    let paginaAnterior: number | undefined;
+    let seccionAnterior: number | undefined;
     vista.addEventListener("relocate", (e) => {
       if (!vista.isConnected) return;
       const ubicacion = (e as CustomEvent<Ubicacion>).detail;
@@ -105,6 +115,15 @@ export class Lector {
         if (!Number.isFinite(ubicacion.fraction)) return;
         this.ultimaFraccion = fraccionValida(ubicacion.fraction);
       }
+      // También hay relocate al terminar de cargar una fuente o al soltar el dedo
+      // en la misma página. Esos avisos no deben cerrar las barras recién abiertas.
+      const pagina = vista.renderer.page;
+      const seccion = ubicacion.section?.current;
+      if (this.vista === vista && (pagina !== paginaAnterior || seccion !== seccionAnterior)) {
+        this.eventos.alPasarPagina?.();
+      }
+      paginaAnterior = pagina;
+      seccionAnterior = seccion;
       this.eventos.alMoverse(ubicacion);
     });
     // Cada capítulo se carga en su propio documento: le enseñamos a responder a las flechas
@@ -112,8 +131,13 @@ export class Lector {
     vista.addEventListener("load", (e) => {
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail;
       doc.addEventListener("keydown", (ev) => this.teclado(ev));
+      this.escucharToques(doc, vista);
       this.escucharSeleccion(doc, index);
       this.arrastre.escuchar(doc);
+    });
+    // Los márgenes y la separación entre columnas quedan fuera del iframe.
+    vista.addEventListener("click", ev => {
+      if (!ev.defaultPrevented && !this.docSeleccion && ev.detail) this.tocar(vista, ev.clientX);
     });
     // foliate pide las marcas de cada capítulo cuando lo dibuja: se las damos todas y él
     // pinta solo las que caen en ese capítulo.
@@ -175,13 +199,18 @@ export class Lector {
   paginaActual(): { ancla: Ancla; capitulo: string } | null {
     const posicion = this.vista?.lastLocation;
     if (!posicion?.cfi) return null;
+    // Un espacio de separación puede quedar en la columna anterior. Si el CFI
+    // apunta a ese espacio, al volver al marcador foliate retrocede una página.
+    const primera = posicion.range && primeraPalabra(posicion.range);
+    const cfi = primera && posicion.section && this.vista
+      ? this.vista.getCFI(posicion.section.current, primera) : posicion.cfi;
     const capitulo = this.capituloActual()?.etiqueta ?? "Página";
     const texto = posicion.range?.toString().replace(/\s+/g, " ").trim() ?? "";
     const inicio = texto.startsWith(capitulo) ? texto.slice(capitulo.length).trimStart() : texto;
     const cita = inicio.length > 85 ? inicio.slice(0, 85).trimEnd() + "…" : inicio;
     return {
       capitulo,
-      ancla: { cfi: collapse(posicion.cfi), fraccion: fraccionValida(posicion.fraction), cita, prefijo: "", sufijo: "" },
+      ancla: { cfi: collapse(cfi), fraccion: fraccionValida(posicion.fraction), cita, prefijo: "", sufijo: "" },
     };
   }
 
@@ -268,7 +297,7 @@ export class Lector {
     }
   }
 
-  /** En horizontal el libro llega hasta los bordes. El extremo que se mueve es el
+  /** El libro llega hasta los bordes. El extremo que se mueve es el
    * foco de la selección, incluso si se arrastra desde abajo hacia arriba. */
   seleccionEnMitadInferior(): boolean {
     const seleccion = this.docSeleccion?.getSelection();
@@ -281,36 +310,116 @@ export class Lector {
     return !!extremo && (marco?.top ?? 0) + extremo.top + extremo.height / 2 > window.innerHeight / 2;
   }
 
-  /** Cambia los estilos del libro (por ejemplo, al pasar de claro a oscuro) sin cerrarlo. */
   /** Cambia la disposición de la página (márgenes, columnas…) sin cerrar el libro. */
   ponerDisposicion(atributos: Record<string, string>) {
     this.disposicion = atributos;
-    if (this.vista) for (const [nombre, valor] of Object.entries(atributos)) this.vista.renderer.setAttribute(nombre, valor);
+    if (!this.vista) return;
+    const { renderer } = this.vista;
+    for (const [nombre, valor] of Object.entries(atributos)) {
+      if (renderer.getAttribute(nombre) !== valor) renderer.setAttribute(nombre, valor);
+    }
   }
 
+  /** Cambia los estilos del libro (por ejemplo, al pasar de claro a oscuro) sin cerrarlo. */
   ponerEstilos(css: string) {
     this.estilos = css;
     this.vista?.renderer.setStyles?.(css);
   }
 
+  // Foliate bloquea la navegación otros 100 ms después de dibujar la página.
+  // Respetamos el orden de los toques rápidos, incluso al volver enseguida.
+  private pasar(accion: "prev" | "next" | "goLeft" | "goRight") {
+    const vista = this.vista;
+    if (!vista) return;
+    this.pasando = this.pasando.then(() => {
+      if (vista === this.vista && !this.docSeleccion) return vista[accion]();
+    }).catch(error => console.error("No se pudo pasar de página", error));
+    return this.pasando;
+  }
+
   anterior() {
-    return this.vista?.goLeft();
+    return this.pasar("goLeft");
   }
 
   siguiente() {
-    return this.vista?.goRight();
+    return this.pasar("goRight");
   }
 
   teclado(ev: KeyboardEvent) {
-    if (ev.shiftKey && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) return;
-    if (ev.key === "Escape" && this.docSeleccion) this.limpiarSeleccion();
-    if (ev.key === "PageDown" && this.docSeleccion) {
-      ev.preventDefault();
-      void this.continuarSeleccion();
+    if (ev.defaultPrevented || ev.isComposing || ev.altKey || ev.metaKey || ev.ctrlKey) return;
+    if (ev.key === "Escape") {
+      if (this.eventos.alPulsarEscape?.()) ev.preventDefault();
+      else if (this.docSeleccion) this.limpiarSeleccion();
       return;
     }
-    if (ev.key === "ArrowLeft" || ev.key === "PageUp") this.anterior();
-    if (ev.key === "ArrowRight" || ev.key === "PageDown" || ev.key === " ") this.siguiente();
+    // Un campo del iframe pertenece a otra ventana y no cumple instanceof HTMLInputElement.
+    const destino = ev.target as HTMLElement | null;
+    if (destino?.isContentEditable || destino?.closest?.("textarea, input, select, [role=textbox]")) return;
+    if (ev.key.toLowerCase() === "n") {
+      if (!ev.repeat && !this.docSeleccion) this.eventos.alPedirNotas?.();
+      return;
+    }
+    if (ev.shiftKey || ev.repeat || (ev.key === " " && destino?.closest?.("button, a"))) return;
+    if (this.docSeleccion) {
+      if (ev.key === "PageDown") {
+        ev.preventDefault();
+        void this.continuarSeleccion();
+      }
+      return;
+    }
+    if (ev.key === "ArrowLeft") void this.anterior();
+    else if (ev.key === "ArrowRight") void this.siguiente();
+    else if (ev.key === "PageUp") void this.pasar("prev");
+    else if (ev.key === "PageDown" || ev.key === " ") void this.pasar("next");
+    else return;
+    ev.preventDefault();
+  }
+
+  private tocar(vista: VistaFoliate, x: number) {
+    if (!vista.isConnected) return;
+    const rect = this.contenedor.getBoundingClientRect();
+    // El iframe puede medir muchas páginas. Solo cuenta el tercio visible en la pantalla.
+    const zona = zonaDeToque(x - rect.left, rect.width, vista.book.dir === "rtl");
+    if (zona === "centro") this.eventos.alTocarCentro?.();
+    else void this.pasar(zona === "anterior" ? "prev" : "next");
+  }
+
+  private escucharToques(doc: Document, vista: VistaFoliate) {
+    let inicio: PointerEvent | undefined;
+    let ignorar = false;
+    doc.addEventListener("pointerdown", ev => {
+      inicio = ev;
+      // El navegador puede colapsar la selección antes del click que la cancela.
+      ignorar = !ev.isPrimary || !doc.getSelection()?.isCollapsed || !!this.docSeleccion;
+    });
+    doc.addEventListener("pointermove", ev => {
+      if (inicio && Math.hypot(ev.screenX - inicio.screenX, ev.screenY - inicio.screenY) >= TOLERANCIA) ignorar = true;
+    });
+    doc.addEventListener("pointercancel", () => { inicio = undefined; ignorar = true; });
+    doc.addEventListener("pointerup", ev => {
+      if (inicio && ev.timeStamp - inicio.timeStamp >= PULSACION_MS) ignorar = true;
+      inicio = undefined;
+    });
+
+    doc.addEventListener("click", ev => {
+      if (!vista.isConnected || ev.button !== 0 || ignorar) return;
+      // Foliate registra el enlace antes que el subrayado. En captura podemos dar
+      // prioridad a la marca incluso si se subrayó el texto de un enlace.
+      if (this.marcas.size) {
+        const capa = vista.renderer.getContents().find(c => c.doc === doc)?.overlayer;
+        const cfi = capa?.hitTest(ev)[0];
+        if (cfi && this.marcas.has(cfi)) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          this.eventos.alTocarMarca?.(cfi);
+          return;
+        }
+      }
+      if ((ev.target as Element).closest("a[href], button, input, textarea, select, [contenteditable]")) return;
+      if (this.docSeleccion || !doc.getSelection()?.isCollapsed || ev.defaultPrevented) return;
+      const marco = doc.defaultView?.frameElement;
+      if (marco) this.tocar(vista, ev.clientX + marco.getBoundingClientRect().left);
+    }, true);
   }
 
   // El siguiente toque ya tiene que actuar sobre el último ajuste de las manijas.
@@ -365,6 +474,7 @@ export class Lector {
     // Durante open o init el elemento ya está montado, pero aún no es this.vista.
     this.contenedor.replaceChildren();
     this.vista = null;
+    this.pasando = Promise.resolve();
     this.docSeleccion = null;
   }
 }
@@ -399,7 +509,10 @@ function dibujarMargen(rects: DOMRectList, abrir: () => void): SVGCircleElement 
   punto.setAttribute("aria-label", "Abrir nota al margen");
   punto.setAttribute("role", "button");
   punto.setAttribute("tabindex", "0");
-  punto.addEventListener("click", abrir);
+  punto.addEventListener("click", ev => {
+    ev.stopPropagation();
+    abrir();
+  });
   punto.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" || ev.key === " ") {
       ev.preventDefault();

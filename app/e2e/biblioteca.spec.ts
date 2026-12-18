@@ -1,4 +1,5 @@
 // Pruebas de extremo a extremo de la biblioteca (Fase 1).
+import { mostrarBarras } from "./barras";
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
@@ -23,8 +24,10 @@ test("añadir un libro lo abre, y al volver aparece en la biblioteca con su prog
   await page.locator("#selector").setInputFiles(PRUEBA);
   await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
   await expect(page.locator("#progreso")).toContainText("%");
+  await mostrarBarras(page);
   await page.locator("#btn-siguiente").click();
 
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   await expect(page.locator("#bienvenida")).toBeHidden();
   await expect(tarjetas(page)).toHaveCount(1);
@@ -45,6 +48,7 @@ test("muestra autor y portada del EPUB, y el último leído va primero", async (
   // Abrir «Libro de prueba» lo convierte en el último leído.
   await tarjetas(page).filter({ hasText: "Libro de prueba" }).locator(".libro-abrir").click();
   await expect(page.locator("#progreso")).toContainText("%");
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   await expect(tarjetas(page).first().locator(".libro-titulo")).toHaveText("Libro de prueba");
 });
@@ -53,6 +57,7 @@ test("el mismo archivo con otro nombre no se duplica", async ({ page }) => {
   await preparar(page);
   await page.locator("#selector").setInputFiles(PRUEBA);
   await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
 
   await page.locator("#selector").setInputFiles({
@@ -61,6 +66,7 @@ test("el mismo archivo con otro nombre no se duplica", async ({ page }) => {
     buffer: fs.readFileSync(PRUEBA),
   });
   await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   await expect(tarjetas(page)).toHaveCount(1);
 });
@@ -82,6 +88,7 @@ test("volver durante la apertura permite reabrir el mismo libro antes de que ter
   });
   await page.locator("#selector").setInputFiles(PRUEBA);
   await expect(page.locator("body")).toHaveAttribute("data-primera-vista", "esperando");
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   await page.locator(".libro-abrir").click();
   await expect(page.locator("#btn-nota-capitulo")).toBeEnabled();
@@ -89,6 +96,7 @@ test("volver durante la apertura permite reabrir el mismo libro antes de que ter
   await page.evaluate(() => window.dispatchEvent(new Event("liberar-vista")));
   await expect(page.locator("body")).toHaveAttribute("data-primera-vista", "terminada");
   await expect(page.locator("foliate-view")).toHaveCount(1);
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   await expect(page.locator("foliate-view")).toHaveCount(0);
   await expect(tarjetas(page)).toHaveCount(1);
@@ -111,6 +119,7 @@ test("si vuelves a la biblioteca, la app arranca en la biblioteca", async ({ pag
   await preparar(page);
   await page.locator("#selector").setInputFiles(PRUEBA);
   await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
 
   await page.reload();
@@ -134,6 +143,7 @@ test("el aviso de versión nueva sale aunque haya un libro abierto", async ({ pa
   await page.locator("#selector").setInputFiles(PRUEBA);
   await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
   await page.reload(); // arranca reabriendo el libro
+  await mostrarBarras(page);
   await expect(page.locator("#aviso-version")).toBeVisible();
   await expect(page.locator("#titulo-libro")).toHaveText("Libro de prueba");
 });
@@ -142,7 +152,9 @@ test("guarda el color de la portada y el día de lectura", async ({ page }) => {
   await preparar(page);
   await page.locator("#selector").setInputFiles(CON_PORTADA);
   await expect(page.locator("#progreso")).toContainText("%");
+  await mostrarBarras(page);
   await page.locator("#btn-siguiente").click();
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
 
   // La portada de prueba es morada (#7a4fb5): ese debe ser el color del libro.

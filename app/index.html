@@ -17,17 +17,17 @@
     <!-- La biblioteca y la lectura comparten la barra, con acciones propias de cada vista. -->
     <header id="barra">
       <span class="marca"><span class="mi">MI</span> lector</span>
-      <button id="btn-drive">Drive</button>
-      <button id="btn-abrir">Añadir libro</button>
+      <button id="sello-drive" data-estado="sin-conexion" aria-label="Drive, sin conexión" aria-controls="panel-drive">Sin conexión</button>
+      <button id="btn-abrir" aria-label="Añadir libro" title="Añadir libro">+</button>
       <input id="selector" type="file" accept=".epub,application/epub+zip" multiple hidden />
 
       <button id="btn-biblioteca" class="accion-lector" aria-label="Volver a la biblioteca" title="Volver a la biblioteca">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
       </button>
       <span id="titulo-libro"></span>
-      <button id="btn-continuar-seleccion" class="accion-lector" hidden
-              aria-label="Extender selección a la página siguiente" title="Extender selección a la página siguiente">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 11h8M4 16h16m-4-4 4 4-4 4"/></svg>
+      <button id="btn-buscar" class="accion-lector" aria-label="Buscar en el libro, pronto" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+        Pronto
       </button>
       <div id="acciones-notas">
         <button id="btn-notas" class="accion-lector" aria-label="Notas" title="Notas" aria-controls="menu-notas" aria-expanded="false">
@@ -47,10 +47,6 @@
               <path d="M3 7h4m-4 5h4m-4 5h4m4-9h5m-5 4h4"/>
             </svg>
             Cuaderno del libro
-          </button>
-          <button id="btn-marcar-pagina" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4ZM9 10h6m-3-3v6"/></svg>
-            <span>Marcar esta página</span>
           </button>
           <button id="btn-marcadores" aria-controls="hoja-marcadores" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12v15l-6-4-6 4ZM8 3h12v14"/></svg>
@@ -93,12 +89,18 @@
       </div>
     </section>
 
+    <nav id="pestanas" role="tablist" aria-label="Biblioteca">
+      <button id="pestana-libros" role="tab" aria-selected="true" aria-controls="biblioteca">Libros</button>
+      <button id="pestana-notas" role="tab" aria-selected="false" aria-controls="vista-notas" tabindex="-1">Notas</button>
+    </nav>
+    <main id="vista-notas" role="tabpanel" aria-labelledby="pestana-notas" hidden>Pronto</main>
+
     <!-- Biblioteca: los libros de este dispositivo, el último leído primero -->
-    <main id="biblioteca">
+    <main id="biblioteca" role="tabpanel" aria-labelledby="pestana-libros">
       <p id="estado-libro" role="status" hidden></p>
       <div id="bienvenida" hidden>
         <h1>MI lector</h1>
-        <p>Toca <strong>Añadir libro</strong> para empezar tu biblioteca.</p>
+        <p>Toca <strong>+</strong> (Añadir libro) para empezar tu biblioteca.</p>
         <p class="tenue">Cada libro recuerda dónde lo dejaste.</p>
       </div>
       <ul id="lista-libros" class="estante"></ul>
@@ -108,9 +110,15 @@
     <main id="zona-lectura"></main>
     <p id="error-notas" role="alert" hidden>No se pudo completar el cambio en las notas. Vuelve a intentarlo.</p>
 
-    <!-- Durante la selección usamos el sitio del pie. En teléfono, «Más» cambia
-         las herramientas de la misma fila sin desplegar nada encima del párrafo. -->
+    <button id="esquina-pagina" aria-label="Marcar página" aria-pressed="false" disabled></button>
+    <button id="btn-anotar-marcador" hidden>Página marcada <strong>Añadir nota</strong></button>
+
+    <!-- Al seleccionar, las herramientas se apartan de la manija activa. -->
     <section id="barra-seleccion" aria-label="Subrayar la selección" hidden>
+      <button id="btn-continuar-seleccion" hidden
+              aria-label="Extender selección a la página siguiente" title="Extender selección a la página siguiente">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 11h8M4 16h16m-4-4 4 4-4 4"/></svg>
+      </button>
       <div id="colores-seleccion" class="colores"></div>
       <div id="opciones-seleccion">
         <button id="btn-volver-colores" aria-label="Volver a los colores">
@@ -172,7 +180,7 @@
         <h2 id="titulo-marcadores">Marcadores</h2>
         <button id="btn-cerrar-marcadores" aria-label="Cerrar los marcadores">✕</button>
       </header>
-      <p id="marcadores-vacio" class="tenue">Todavía no hay marcadores. En Notas, toca «Marcar esta página» para guardar tu lugar.</p>
+      <p id="marcadores-vacio" class="tenue">Todavía no hay marcadores. Toca la esquina superior derecha de la página para guardar tu lugar.</p>
       <ul id="lista-marcadores"></ul>
     </section>
 
@@ -183,7 +191,6 @@
     <footer id="pie">
       <button id="btn-anterior" aria-label="Página anterior">‹</button>
       <span id="progreso"></span>
-      <button id="btn-anotar-marcador" hidden>Página marcada <strong>Añadir nota</strong></button>
       <button id="btn-siguiente" aria-label="Página siguiente">›</button>
       <span id="version"></span>
     </footer>

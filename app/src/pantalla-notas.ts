@@ -11,7 +11,7 @@ import { esLarga } from "./core/notas";
 import { markdownAHtml } from "./markdown";
 import { anotarMargen, cambiarNota, marcarPagina, notasDe, paletaDe, quitarNota, subrayar } from "./notas";
 import { confirmarBorrado, HojasNotas } from "./hojas-notas";
-import { ALTO_COMPACTO } from "./modo-compacto";
+import { abrirHoja, cerrarHoja } from "./hojas";
 import { Marcadores, ubicacionMarcador } from "./marcadores";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -58,11 +58,11 @@ export class PantallaNotas {
         await this.lector.irAMarcador(cfi);
       }),
     );
-    $("btn-marcar-pagina").onclick = () => void this.enOrden(() => this.marcarPagina());
+    $("esquina-pagina").onclick = () => void this.enOrden(() => this.marcarPagina());
     const continuar = $("btn-continuar-seleccion");
     continuar.onmousedown = (ev) => ev.preventDefault();
     continuar.onclick = () => void this.enOrden(() => this.lector.continuarSeleccion());
-    $("btn-marcadores").onclick = () => void this.enOrden(() => this.abrirHoja("marcadores"));
+    $("btn-marcadores").onclick = () => void this.enOrden(() => this.elegirHoja("marcadores"));
     // Al cambiar de herramientas con el dedo, el foco permanece en el EPUB
     // para que el navegador conserve la selección y sus manijas.
     this.barra.addEventListener("mousedown", (ev) => {
@@ -88,12 +88,12 @@ export class PantallaNotas {
     $("btn-nota-seleccion").onclick = () => void this.enOrden(() => this.subrayarConNota());
     $("btn-margen-seleccion").onclick = () => void this.enOrden(() => this.anotarMargen());
     $("btn-nota-siguiente").onclick = () => void this.enOrden(() => this.siguienteNota());
-    $("btn-nota-capitulo").onclick = () => void this.enOrden(() => this.abrirHoja("capitulo"));
-    $("btn-cuaderno").onclick = () => void this.enOrden(() => this.abrirHoja("cuaderno"));
+    $("btn-nota-capitulo").onclick = () => void this.enOrden(() => this.elegirHoja("capitulo"));
+    $("btn-cuaderno").onclick = () => void this.enOrden(() => this.elegirHoja("cuaderno"));
     $("btn-nueva-entrada").onclick = () => void this.enOrden(async () => {
       if (this.libroId) await this.hojas.agregarEntrada(this.libroId);
     });
-    for (const id of ["btn-cerrar-capitulo", "btn-cerrar-cuaderno", "btn-cerrar-marcadores", "btn-aa"]) {
+    for (const id of ["btn-cerrar-capitulo", "btn-cerrar-cuaderno", "btn-cerrar-marcadores"]) {
       $(id).addEventListener("click", () => void this.enOrden(() => this.cerrarEditores()));
     }
     $<HTMLInputElement>("color-amplio-seleccion").addEventListener("change", (e) =>
@@ -183,7 +183,6 @@ export class PantallaNotas {
       this.lector.limpiarSeleccion();
       this.libroId = null;
       this.actualizarPagina();
-      $("panel-pagina").hidden = true;
     });
   }
 
@@ -195,21 +194,22 @@ export class PantallaNotas {
     if (!this.libroId) return;
     const pagina = this.lector.paginaActual();
     if (!pagina) return;
-    await this.cerrarEditores();
-    $("panel-pagina").hidden = true;
-    this.lector.limpiarSeleccion();
     const existente = this.marcadores.deEstaPagina;
-    if (existente) return this.mostrarGlobo(existente, { foco: true });
+    await this.cerrarEditores();
+    if (existente) {
+      await quitarNota(existente.id);
+      this.marcadores.quitar(existente.id);
+      return;
+    }
     const nota = await marcarPagina(this.libroId, pagina.ancla, pagina.capitulo, await this.dispositivo);
     this.marcadores.recordar(nota, true);
   }
 
-  private async abrirHoja(tipo: "capitulo" | "cuaderno" | "marcadores") {
+  private async elegirHoja(tipo: "capitulo" | "cuaderno" | "marcadores") {
     if (!this.libroId) return;
     const abierta = !$(`hoja-${tipo}`).hidden;
     await this.cerrarEditores();
     if (abierta) return;
-    $("panel-pagina").hidden = true;
     this.lector.limpiarSeleccion();
     if (tipo === "marcadores") return this.marcadores.abrirLista();
     if (tipo === "cuaderno") return this.hojas.abrirCuaderno(this.libroId);
@@ -226,7 +226,7 @@ export class PantallaNotas {
 
   private ubicarBarra() {
     $("btn-continuar-seleccion").hidden = !this.lector.puedeContinuarSeleccion;
-    this.barra.classList.toggle("arriba", window.innerHeight <= ALTO_COMPACTO && this.lector.seleccionEnMitadInferior());
+    this.barra.classList.toggle("arriba", this.lector.seleccionEnMitadInferior());
   }
 
   private async mostrarSeleccion(seleccion: Seleccion | null) {
@@ -243,7 +243,6 @@ export class PantallaNotas {
     }
     await this.cerrarEditores();
     this.cerrarMenu();
-    $("panel-pagina").hidden = true;
     this.seleccion = seleccion;
     this.barra.classList.remove("mas");
     await this.pintarColores($("colores-seleccion"), (color) => this.elegirColor(color));
@@ -317,7 +316,6 @@ export class PantallaNotas {
     return this.enOrden(async () => {
       if (!this.libroId) return;
       await this.cerrarEditores();
-      $("panel-pagina").hidden = true;
       const [nota] = this.enPasaje(cfi);
       this.cfiTocado = cfi;
       if (nota) this.mostrarGlobo(nota);
@@ -357,7 +355,7 @@ export class PantallaNotas {
     }
     this.globo.toggleAttribute("data-sin-color", !nota.color);
     this.reiniciarBorrar();
-    this.globo.hidden = false;
+    abrirHoja(this.globo);
     if (opciones.editar || opciones.foco || !nota.contenido) this.abrirEditor(Boolean(opciones.foco));
     else this.mostrarTexto(nota.contenido);
   }
@@ -425,6 +423,11 @@ export class PantallaNotas {
     this.avisoGuardada = setTimeout(() => delete this.globo.dataset.estado, 1500);
   }
 
+  // Escape y el engranaje comparten la cola del editor para no perder la última tecla.
+  cerrarHojas() {
+    return this.enOrden(() => this.cerrarEditores());
+  }
+
   private async cerrarEditores() {
     await this.guardarGlobo();
     await this.hojas.cerrar();
@@ -433,7 +436,7 @@ export class PantallaNotas {
     this.barra.hidden = true;
     this.abierta = null;
     this.cfiTocado = undefined;
-    this.globo.hidden = true;
+    cerrarHoja();
     $("edicion-nota").hidden = true;
     this.reiniciarBorrar();
   }
@@ -535,6 +538,7 @@ function montarMenuNotas() {
   });
   grupo.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && !menu.hidden) {
+      ev.preventDefault();
       cerrar();
       boton.focus();
     }

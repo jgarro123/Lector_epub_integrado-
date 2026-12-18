@@ -1,6 +1,7 @@
 // Un marcador pertenece a las notas del libro. Nunca se dibuja encima del texto.
 import { collapse, compare } from "foliate-js/epubcfi.js";
 import type { Nota } from "./core/notas";
+import { abrirHoja } from "./hojas";
 import { markdownAHtml } from "./markdown";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -44,14 +45,12 @@ export class Marcadores {
     if (cfi !== this.pagina) this.ocultarAviso();
     this.pagina = cfi;
     this.actual = cfi && this.porId.size ? marcadorEnPagina(this.porId.values(), cfi) : undefined;
-    const boton = $("btn-marcar-pagina") as HTMLButtonElement;
-    boton.disabled = !cfi;
+    const esquina = $("esquina-pagina") as HTMLButtonElement;
+    esquina.disabled = !cfi;
     ($("btn-marcadores") as HTMLButtonElement).disabled = !cfi;
-    boton.querySelector("span")!.textContent = this.actual ? "Editar marcador" : "Marcar esta página";
-    const notas = $("btn-notas");
-    notas.classList.toggle("pagina-marcada", !!this.actual);
-    if (this.actual) notas.setAttribute("aria-description", "Esta página tiene un marcador");
-    else notas.removeAttribute("aria-description");
+    esquina.toggleAttribute("data-doblada", !!this.actual);
+    esquina.setAttribute("aria-pressed", String(!!this.actual));
+    esquina.title = this.actual ? "Quitar marcador" : "Marcar página";
   }
 
   get deEstaPagina() {
@@ -80,7 +79,6 @@ export class Marcadores {
 
   cerrar() {
     this.ocultarAviso();
-    this.hoja.hidden = true;
   }
 
   abrirLista() {
@@ -106,7 +104,7 @@ export class Marcadores {
       fila.append(destino, editar);
       lista.append(fila);
     }
-    this.hoja.hidden = false;
+    abrirHoja(this.hoja);
     lista.scrollTop = 0;
     $("btn-cerrar-marcadores").focus({ preventScroll: true });
   }

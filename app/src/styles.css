@@ -157,7 +157,7 @@ button[hidden] { display: none; }
 /* La barra de lectura siempre ocupa una fila. El menú flota sobre el libro para
    que abrirlo no cambie la paginación ni el progreso. */
 body[data-vista="biblioteca"] #barra > :is(.accion-lector, #titulo-libro, #acciones-notas),
-body[data-vista="lector"] #barra > :is(.marca, #btn-drive, #btn-abrir) { display: none; }
+body[data-vista="lector"] #barra > :is(.marca, #sello-drive, #btn-abrir) { display: none; }
 body[data-vista="lector"] #barra {
   position: relative;
   z-index: 15;
@@ -208,7 +208,6 @@ body[data-vista="lector"] #barra:has(#btn-notas[aria-expanded="true"]) { z-index
 }
 #acciones-notas { position: relative; }
 #btn-continuar-seleccion { color: var(--acento); background: var(--acento-suave); }
-#barra:has(~ #barra-seleccion[hidden]) #btn-continuar-seleccion { display: none; }
 #menu-notas {
   position: absolute;
   top: calc(100% + var(--e1));
@@ -236,18 +235,6 @@ body[data-vista="lector"] #barra:has(#btn-notas[aria-expanded="true"]) { z-index
 #menu-notas svg { flex: none; width: 18px; height: 18px; }
 #menu-notas button:disabled { color: var(--tenue); }
 #menu-notas button:focus-visible { outline-offset: -2px; }
-/* Un separador en la esquina identifica la página guardada sin añadir otro botón. */
-#btn-notas.pagina-marcada::after {
-  content: "";
-  position: absolute;
-  top: 5px;
-  right: 6px;
-  width: 9px;
-  height: 14px;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
-  background: var(--acento);
-}
-#btn-notas.pagina-marcada + #menu-notas #btn-marcar-pagina svg { color: var(--acento); }
 @media (hover: hover) {
   #barra :is(.accion-lector, #menu-notas button):enabled:hover { background: var(--hundido); }
 }
@@ -579,23 +566,6 @@ foliate-view {
   white-space: nowrap;
 }
 #version { color: var(--tenue); font-size: 11px; letter-spacing: 0.04em; }
-#pie:has(#btn-anotar-marcador:not([hidden])) :is(#progreso, #version) { display: none; }
-#pie #btn-anotar-marcador {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  font-size: 12px;
-  text-transform: none;
-  white-space: normal;
-  color: var(--tinta);
-  background: transparent;
-  border: none;
-  box-shadow: none;
-}
-#btn-anotar-marcador strong { color: var(--acento); text-decoration: underline; margin-inline-start: var(--e1); }
-@media (max-width: 400px) {
-  #pie #btn-anotar-marcador strong { display: block; }
-}
 /* En la biblioteca el pie solo lleva la versión: se aligera. */
 body[data-vista="biblioteca"] #pie { border-top-width: 1px; border-top-color: var(--borde); }
 
@@ -641,7 +611,7 @@ body[data-vista="biblioteca"] #pie { border-top-width: 1px; border-top-color: va
 
 /* =============================================================================================
    Notas (entrega 2.1): la barra de selección y el globo de una nota. Ver docs/diseno.md §6.
-   Las hojas aparecen al empezar a escribir. Mientras se selecciona, la paleta usa el pie.
+   Las hojas aparecen al empezar a escribir. La paleta se aparta de la selección.
    ============================================================================================= */
 :root {
   --alto-controles: calc(var(--toque) + 2 * var(--e2) + 2px);
@@ -1141,83 +1111,102 @@ html[data-modo="oscuro"] foliate-view { --overlayer-highlight-opacity: 0.3; --ov
 .pagina-pie { padding-top: var(--e3); display: flex; justify-content: flex-end; }
 #btn-restablecer-pagina { box-shadow: none; border-color: transparent; background: transparent; color: var(--tenue); }
 
-/* =============================================================================================
-   Pantallas bajas (el celular en horizontal): al leer, las barras se esconden y el libro ocupa
-   toda la pantalla. La pestaña «MI» las muestra ENCIMA del libro, sin moverlo (si el libro
-   cambiara de alto, se volvería a paginar). Lo maneja modo-compacto.ts. El 540 px de aquí
-   es ALTO_COMPACTO.
-   ============================================================================================= */
-.pestana-barras { display: none; }
+/* PROVISIONAL · 009. Las barras se superponen al libro sin cambiar su paginación. */
+body[data-vista="lector"] :is(#pestanas, #vista-notas),
+body[data-vista="biblioteca"] #esquina-pagina,
+body[data-vista="lector"]:not(.barras-visibles) :is(#barra, #pie, #aviso-version) { display: none; }
 
-@media (max-height: 540px) {
-  :root { --alto-pie: 0px; } /* las hojas (notas, panel «Aa») se apoyan en el borde de abajo */
+body[data-vista="lector"] { --alto-pie: 0px; }
+body[data-vista="lector"] :is(#barra, #pie, #aviso-version) {
+  position: fixed;
+  left: env(safe-area-inset-left);
+  right: env(safe-area-inset-right);
+  z-index: 15;
+  background: var(--papel);
+}
+body[data-vista="lector"] #barra { top: env(safe-area-inset-top); }
+body[data-vista="lector"] #pie { bottom: env(safe-area-inset-bottom); }
+body[data-vista="lector"] #aviso-version { top: calc(env(safe-area-inset-top) + 54px); }
+#btn-buscar { flex-direction: column; font-size: 9px; cursor: default; }
 
-  /* Sin pie reservado, dejamos libre el lado de la manija que se está moviendo. */
-  body[data-vista="lector"] #barra-seleccion.arriba:not([hidden]) {
-    top: env(safe-area-inset-top);
+#esquina-pagina {
+  position: fixed;
+  top: env(safe-area-inset-top);
+  right: env(safe-area-inset-right);
+  z-index: 10;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+#esquina-pagina::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto auto;
+  border: var(--e2) solid transparent;
+  border-top-color: var(--borde);
+  border-right-color: var(--borde);
+}
+#esquina-pagina[data-doblada]::after {
+  border-width: var(--e4);
+  border-top-color: var(--acento);
+  border-right-color: var(--acento);
+}
+#btn-anotar-marcador {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom) + var(--e2));
+  align-self: center;
+  z-index: 12;
+}
+#btn-anotar-marcador strong { color: var(--acento); }
+body.barras-visibles :is(#esquina-pagina, #btn-anotar-marcador),
+body[data-vista="lector"]:has(#barra-seleccion:not([hidden])) :is(#barra, #aviso-version, #esquina-pagina) { visibility: hidden; }
+
+/* También en vertical dejamos libre el extremo que se está moviendo. */
+body[data-vista="lector"] #barra-seleccion.arriba:not([hidden]) {
+  top: env(safe-area-inset-top);
+  bottom: auto;
+  border-top: 0;
+  border-bottom: 2px solid var(--tinta);
+}
+#btn-continuar-seleccion {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--borde);
+}
+@media (max-width: 820px) {
+  #btn-continuar-seleccion {
+    position: fixed;
+    right: calc(env(safe-area-inset-right) + var(--e1));
+    bottom: calc(env(safe-area-inset-bottom) + var(--alto-controles));
+  }
+  .arriba #btn-continuar-seleccion {
     bottom: auto;
-    border-top: 0;
-    border-bottom: 2px solid var(--tinta);
+    top: calc(env(safe-area-inset-top) + var(--alto-controles));
   }
-  body[data-vista="lector"]:has(#barra-seleccion:not([hidden])) :is(#barra, .pestana-barras) { visibility: hidden; }
-
-  body[data-vista="lector"] #barra,
-  body[data-vista="lector"] #pie {
-    position: fixed;
-    left: 0;
-    right: 0;
-    z-index: 15;
-    background: var(--papel);
-    transition: transform 0.2s ease-out;
-  }
-  body[data-vista="lector"] #barra {
-    top: 0;
-    padding-top: calc(env(safe-area-inset-top) + var(--e2));
-    padding-left: calc(env(safe-area-inset-left) + var(--e5));
-    padding-right: calc(env(safe-area-inset-right) + var(--e5));
-    transform: translateY(-110%);
-  }
-  body[data-vista="lector"] #pie {
-    bottom: 0;
-    padding-bottom: calc(env(safe-area-inset-bottom) + var(--e2));
-    padding-left: calc(env(safe-area-inset-left) + var(--e5));
-    padding-right: calc(env(safe-area-inset-right) + var(--e5));
-    transform: translateY(110%);
-  }
-  body[data-vista="lector"].barras-visibles #barra { transform: none; box-shadow: 0 16px 24px -20px rgb(0 0 0 / 0.5); }
-  body[data-vista="lector"].barras-visibles #pie { transform: none; box-shadow: 0 -16px 24px -20px rgb(0 0 0 / 0.5); }
-  /* El aviso de versión nueva espera a la biblioteca: leyendo, no ocupa sitio */
-  body[data-vista="lector"] #aviso-version { display: none; }
-
-  /* La pestaña: un separador de cartón que cuelga del borde de arriba */
-  body[data-vista="lector"] .pestana-barras {
-    display: block;
-    position: fixed;
-    top: env(safe-area-inset-top);
-    right: calc(env(safe-area-inset-right) + var(--e6));
-    z-index: 16;
-    min-height: 0;
-    height: 26px;
-    padding: 0 12px;
-    border: 1px solid var(--borde);
-    border-top: 0;
-    border-radius: 0 0 8px 8px;
-    background: var(--hundido);
-    box-shadow: none;
-    color: var(--tenue);
-    font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    opacity: 0.85;
-    transition: opacity 0.2s;
-  }
-  /* Con las barras a la vista, la pestaña sobra */
-  body[data-vista="lector"].barras-visibles .pestana-barras { opacity: 0; pointer-events: none; }
-
-  /* Hojas más altas: en una pantalla baja, el 58 % se queda corto */
+}
+@media (max-height: 540px) {
   #panel-pagina { max-height: 86dvh; }
   #globo-nota { max-height: 80dvh; }
 }
-@media (prefers-reduced-motion: reduce) {
-  body[data-vista="lector"] #barra, body[data-vista="lector"] #pie { transition: none; }
+
+body[data-hojas="lateral"] .hoja:not([hidden]) {
+  left: auto;
+  right: env(safe-area-inset-right);
+  top: calc(env(safe-area-inset-top) + 54px);
+  bottom: env(safe-area-inset-bottom);
+  width: min(46vw, 540px);
+  max-height: none;
+  animation: none;
 }
+body[data-hojas="lateral"].barras-visibles .hoja:not([hidden]) {
+  bottom: calc(env(safe-area-inset-bottom) + var(--alto-controles));
+}
+#pestanas { display: flex; gap: var(--e2); padding: var(--e2) var(--e3); }
+#pestanas [aria-selected="true"] { border-bottom-color: var(--acento); color: var(--acento); }
+#vista-notas { flex: 1; padding: var(--e5); }
+#btn-abrir { min-width: var(--toque); font-size: 20px; }
+#sello-drive { letter-spacing: normal; font-size: 11px; }
+#sello-drive[data-estado="revisar"] { color: var(--acento); }

@@ -1,5 +1,6 @@
 // La nota del capítulo y el cuaderno comparten el guardado de PantallaNotas.
 // Solo hay un editor activo. Cambiar de entrada también termina la edición anterior.
+import { abrirHoja, cerrarHoja } from "./hojas";
 import type { Nota } from "./core/notas";
 import type { Lector } from "./lector";
 import { markdownAHtml } from "./markdown";
@@ -54,7 +55,7 @@ export class HojasNotas {
       edicion.nota = this.dispositivo.then((id) => anotarCapitulo(libroId, ancla, actual.etiqueta, id));
       this.borrar.hidden = false;
     };
-    this.capitulo.hidden = false;
+    abrirHoja(this.capitulo);
     this.editorCapitulo.focus();
   }
 
@@ -63,7 +64,7 @@ export class HojasNotas {
     this.lista.replaceChildren();
     for (const nota of entradas) this.lista.append(this.crearFila(nota));
     $("cuaderno-vacio").hidden = entradas.length > 0;
-    this.cuaderno.hidden = false;
+    abrirHoja(this.cuaderno);
     this.lista.scrollTop = 0;
     $("btn-nueva-entrada").focus();
   }
@@ -152,8 +153,7 @@ export class HojasNotas {
     this.edicion = undefined;
     this.cfiCapitulo = undefined;
     this.editorCapitulo.oninput = null;
-    this.capitulo.hidden = true;
-    this.cuaderno.hidden = true;
+    if (this.visible) cerrarHoja();
   }
 }
 

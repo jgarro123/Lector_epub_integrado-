@@ -1,101 +1,13 @@
 // Dos perfiles de Edge, cada uno con sus propias llaves, IndexedDB y lector.
 // Solo comparten este Drive simulado. Nunca se abre una cuenta real.
-import { test, expect, type BrowserContext, type Page } from "@playwright/test";
+import { mostrarBarras } from "./barras";
+import { test, expect, type Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
+import { crearDrive } from "./drive-simulado";
 
 const archivo = fileURLToPath(new URL("./fixtures/prueba.epub", import.meta.url));
-const origen = "https://www.googleapis.com";
-
-function crearDrive() {
-  const archivos = new Map<string, { id: string; name: string; modifiedTime: string; contenido: string }>();
-  const carpetas: string[] = [];
-  let reloj = 0;
-  let descargas = 0;
-  let subidas = 0;
-  let sinRed = false;
-  let errorEpub = false;
-  let fallarDescarga = false;
-  let esperaDescarga: Promise<void> | undefined;
-  let consultas = 0;
-  let esperaAvance: Promise<void> | undefined;
-  const avances: string[] = [];
-  async function conectar(context: BrowserContext) {
-    await context.route("https://api.github.com/**", r => r.fulfill({ status: 404, body: "{}" }));
-    await context.route("https://accounts.google.com/**", ruta => {
-      const q = new URL(ruta.request().url()).searchParams;
-      const location = q.get("redirect_uri") + "?state=" + q.get("state") + "&code=simulado";
-      return ruta.fulfill({ status: 302, headers: { location } });
-    });
-    await context.route("https://oauth2.googleapis.com/**", r =>
-      r.fulfill({ json: { access_token: "A", refresh_token: "R", expires_in: 3600 } }));
-    await context.route(origen + "/**", async ruta => {
-      if (sinRed) return ruta.abort("internetdisconnected");
-      const req = ruta.request();
-      const url = new URL(req.url());
-      const id = url.pathname.split("/").pop()!;
-      const q = url.searchParams;
-      if (id === "about") return ruta.fulfill({ json: { user: { permissionId: "mi-cuenta" } } });
-      if (req.method() === "GET" && id === "files") {
-        if (q.get("spaces") === "appDataFolder") consultas++;
-        const files = q.get("spaces") === "appDataFolder" ? [...archivos.values()].map(
-          ({ id, name, modifiedTime }) => ({ id, name, modifiedTime })) : [];
-        return ruta.fulfill({ json: { files } });
-      }
-      if (req.method() === "GET" && id === "epub") {
-        descargas++;
-        if (fallarDescarga) {
-          fallarDescarga = false;
-          return ruta.fulfill({ status: 500, body: "error simulado" });
-        }
-        if (esperaDescarga) await esperaDescarga;
-        return ruta.fulfill({ path: archivo, contentType: "application/epub+zip" });
-      }
-      if (req.method() === "GET") return ruta.fulfill({ body: archivos.get(id)!.contenido });
-      if (req.method() === "POST" && url.pathname === "/drive/v3/files") {
-        carpetas.push(req.postDataJSON().name);
-        return ruta.fulfill({ json: { id: "carpeta" + carpetas.length } });
-      }
-      if (q.get("uploadType") === "resumable") {
-        expect(req.postDataJSON().appProperties.libroId).toMatch(/^[a-f0-9]{64}$/);
-        return ruta.fulfill({ headers: {
-          location: origen + "/upload/drive/v3/files?sesion=1", "access-control-expose-headers": "Location",
-        } });
-      }
-      if (req.method() === "PUT") {
-        if (errorEpub) return ruta.fulfill({ status: 500, body: "error simulado" });
-        expect(req.postDataBuffer()?.length).toBe(readFileSync(archivo).length);
-        subidas++;
-        return ruta.fulfill({ json: { id: "epub" } });
-      }
-      const nuevo = req.method() === "POST";
-      const partes = req.postData()!.split(/\r\n--[^\r]+/);
-      const clave = nuevo ? "id" + archivos.size : id;
-      const name = nuevo ? JSON.parse(partes[0].split("\r\n\r\n")[1]).name : archivos.get(id)!.name;
-      const contenido = nuevo ? partes[1].split("\r\n\r\n")[1] : req.postData()!;
-      if (name.startsWith("progreso/")) {
-        avances.push(contenido);
-        if (esperaAvance) {
-          const espera = esperaAvance;
-          esperaAvance = undefined;
-          await espera;
-        }
-      }
-      const ficha = { id: clave, name, modifiedTime: String(++reloj) };
-      archivos.set(clave, { ...ficha, contenido });
-      return ruta.fulfill({ json: ficha });
-    });
-  }
-  return { conectar, archivos, carpetas, descargas: () => descargas, subidas: () => subidas,
-    fallarDescargaUnaVez: () => { fallarDescarga = true; },
-    demorarDescarga: (espera: Promise<void>) => { esperaDescarga = espera; },
-    avances, demorarAvance: (espera: Promise<void>) => { esperaAvance = espera; },
-    fallarEpub: (valor: boolean) => { errorEpub = valor; }, consultas: () => consultas,
-    red: (disponible: boolean) => { sinRed = !disponible; } };
-}
-
 async function activar(page: Page, conAvisos = false) {
-  await page.locator("#btn-drive").click();
+  await page.locator("#sello-drive").click();
   await page.locator("#btn-conectar").click();
   await expect(page.locator("#btn-sincronizar")).toHaveText("Activar sincronización");
   await page.locator("#btn-sincronizar").click();
@@ -105,6 +17,7 @@ async function activar(page: Page, conAvisos = false) {
 }
 
 async function cuaderno(page: Page) {
+  await mostrarBarras(page);
   await page.locator("#btn-notas").click();
   await page.locator("#btn-cuaderno").click();
 }
@@ -120,6 +33,7 @@ test("el otro perfil descarga solo el libro y puede abrirlo por primera vez sin 
   await page.locator("#btn-nueva-entrada").click();
   await page.locator("#lista-cuaderno textarea").fill("Anotado en la tablet");
   await page.locator("#btn-cerrar-cuaderno").click();
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   await expect(page.locator("foliate-view")).toHaveCount(0);
   await activar(page);
@@ -149,6 +63,7 @@ test("el otro perfil descarga solo el libro y puede abrirlo por primera vez sin 
     await cuaderno(otra);
     await expect(otra.locator("#lista-cuaderno")).toContainText("Anotado en la tablet");
     await otra.locator("#btn-cerrar-cuaderno").click();
+    await mostrarBarras(otra);
     await otra.locator("#btn-biblioteca").click();
     await abrir.click();
     await expect(otra.locator("#progreso")).toContainText("%");
@@ -156,11 +71,13 @@ test("el otro perfil descarga solo el libro y puede abrirlo por primera vez sin 
     await otra.locator("#btn-nueva-entrada").click();
     await otra.locator("#lista-cuaderno textarea").fill("Trabajo sin conexión");
     await otra.locator("#btn-cerrar-cuaderno").click();
+    await mostrarBarras(otra);
     await otra.locator("#btn-biblioteca").click();
     expect(drive.descargas()).toBe(1);
-    await otra.locator("#btn-drive").click();
+    await otra.locator("#sello-drive").click();
     await otra.locator("#btn-sincronizar").click();
     await expect(otra.locator("#drive-estado")).toContainText("Sin conexión");
+    await expect(otra.locator("#sello-drive")).toHaveAttribute("data-estado", "sin-conexion");
     await expect(otra.locator("#drive-detalle")).toContainText("pendientes");
     drive.red(true);
     await pc.setOffline(false);
@@ -169,7 +86,7 @@ test("el otro perfil descarga solo el libro y puede abrirlo por primera vez sin 
     expect(drive.subidas()).toBe(1);
     await page.bringToFront();
     await page.reload();
-    await page.locator("#btn-drive").click();
+    await page.locator("#sello-drive").click();
     await expect(page.locator("#drive-estado")).toHaveText("Sincronización completada.");
     await page.locator("#btn-cerrar-drive").click();
     await page.locator(".libro-abrir").click();
@@ -202,7 +119,7 @@ for (const intento of ["reintento", "prioridad"]) {
       await expect.poll(() => notasGuardadas(otra)).toEqual(["Esta nota viaja primero"]);
       if (intento === "reintento") {
         await expect(tarjeta).toHaveAttribute("data-descarga", "error");
-        await otra.locator("#btn-drive").click();
+        await otra.locator("#sello-drive").click();
         await expect(otra.locator("#drive-avisos")).toContainText("No se pudo descargar");
         expect(drive.descargas()).toBe(1);
         await otra.locator("#btn-sincronizar").click();
@@ -213,7 +130,7 @@ for (const intento of ["reintento", "prioridad"]) {
         await tarjeta.locator(".libro-quitar").click();
         await tarjeta.locator(".libro-quitar").click();
         await expect(tarjeta).toHaveCount(0);
-        await otra.locator("#btn-drive").click();
+        await otra.locator("#sello-drive").click();
         const consultas = drive.consultas();
         await otra.locator("#btn-sincronizar").click();
         await expect.poll(() => drive.consultas()).toBeGreaterThan(consultas);
@@ -284,6 +201,7 @@ test("agrupa cambios sin pulsar el botón y permite elegir otra versión de una 
   await page.locator("#btn-nueva-entrada").click();
   await page.locator("#lista-cuaderno textarea").fill("Versión del PC");
   await page.locator("#btn-cerrar-cuaderno").click();
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   const propio = () => [...drive.archivos.values()].find(f => f.name.startsWith("notas/") && f.id !== "otra");
   await expect.poll(() => propio()?.contenido, { timeout: 20000 }).toContain("Versión del PC");
@@ -294,7 +212,7 @@ test("agrupa cambios sin pulsar el botón y permite elegir otra versión de una 
     id: "otra", name: "notas/" + copia.libroId + "/tablet.json", modifiedTime: "nueva",
     contenido: JSON.stringify(copia),
   });
-  await page.locator("#btn-drive").click();
+  await page.locator("#sello-drive").click();
   await page.locator("#btn-sincronizar").click();
   const conflicto = page.locator("#drive-conflictos");
   await conflicto.locator("summary").click();
@@ -329,6 +247,7 @@ async function escribirSinActivar(page: Page) {
   await page.locator("#btn-nueva-entrada").click();
   await page.locator("#lista-cuaderno textarea").fill("Esta nota viaja primero");
   await page.locator("#btn-cerrar-cuaderno").click();
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   await expect(page.locator(".libro-abrir")).toBeVisible();
 }
@@ -358,7 +277,8 @@ for (const falla of ["JSON dañado", "subida EPUB 500"]) {
     await drive.conectar(context);
     await escribirSinActivar(page);
     await activar(page, true);
-    await page.locator("#btn-drive").click();
+    await expect(page.locator("#sello-drive")).toHaveAttribute("data-estado", "revisar");
+    await page.locator("#sello-drive").click();
     await expect(page.locator("#drive-avisos")).toContainText(corrupto ? "notas/otro/claude.json" : "No se pudo subir «Libro de prueba»");
     expect([...drive.archivos.values()].some(f => f.name.startsWith("notas/") && f.contenido.includes("viaja primero"))).toBe(true);
     const segundo = await browser.newContext();
@@ -369,7 +289,7 @@ for (const falla of ["JSON dañado", "subida EPUB 500"]) {
       await activar(otra, corrupto);
       await expect.poll(() => notasGuardadas(otra)).toEqual(["Esta nota viaja primero"]);
       if (corrupto) {
-        await otra.locator("#btn-drive").click();
+        await otra.locator("#sello-drive").click();
         await expect(otra.locator("#drive-avisos")).toContainText("JSON está dañado");
         expect(drive.archivos.get("roto")?.contenido).toBe("{");
         await otra.locator("#btn-cerrar-drive").click();
@@ -380,7 +300,7 @@ for (const falla of ["JSON dañado", "subida EPUB 500"]) {
         await page.locator("#btn-sincronizar").click();
         await expect(page.locator("#drive-estado")).toHaveText("Sincronización completada.");
         await expect(page.locator("#drive-avisos")).toBeHidden();
-        await otra.locator("#btn-drive").click();
+        await otra.locator("#sello-drive").click();
         await otra.locator("#btn-sincronizar").click();
         await expect(otra.locator(".libro-abrir")).toHaveCount(1);
         await otra.locator("#btn-cerrar-drive").click();
@@ -403,6 +323,7 @@ test("el avance viaja al salir del libro, a los tres minutos y al pasar a segund
   await page.goto("/");
   await page.locator("#selector").setInputFiles(archivo);
   await expect(page.locator("#progreso")).toContainText("%");
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   await activar(page);
   const fecha = (tipo: string) => [...drive.archivos.values()].find(f => f.name.startsWith(tipo + "/"))?.modifiedTime;
@@ -412,6 +333,7 @@ test("el avance viaja al salir del libro, a los tres minutos y al pasar a segund
   };
   const avanzar = async () => {
     const actual = await page.locator("#progreso").innerText();
+    await mostrarBarras(page);
     await page.locator("#btn-siguiente").click();
     await expect(page.locator("#progreso")).not.toHaveText(actual);
   };
@@ -423,6 +345,7 @@ test("el avance viaja al salir del libro, a los tres minutos y al pasar a segund
   await page.clock.fastForward(6000);
   expect(drive.consultas()).toBe(consultas);
   expect(fecha("progreso")).toBe(inicial);
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   await expect.poll(() => fecha("progreso")).not.toBe(inicial);
   await expect.poll(() => fecha("lecturas")).not.toBe(dias);

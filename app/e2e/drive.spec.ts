@@ -52,7 +52,7 @@ test("conectar con Google, probar Drive, recordar la sesión y desconectar", asy
   await page.goto("/");
 
   // 1. Abrir el panel: al principio no hay sesión.
-  await page.locator("#btn-drive").click();
+  await page.locator("#sello-drive").click();
   await expect(page.locator("#drive-estado")).toHaveText("No conectado.");
 
   // 2. Conectar: se abre la ventana de Google, vuelve sola y queda la sesión.
@@ -70,7 +70,7 @@ test("conectar con Google, probar Drive, recordar la sesión y desconectar", asy
 
   // 4. Al recargar, la sesión sigue (está guardada en el dispositivo).
   await page.reload();
-  await page.locator("#btn-drive").click();
+  await page.locator("#sello-drive").click();
   await expect(page.locator("#drive-estado")).toHaveText("Conectado a Google Drive.");
 
   // 5. Desconectar: anula el permiso en Google y vuelve a "No conectado".

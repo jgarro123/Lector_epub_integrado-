@@ -20,11 +20,15 @@ import { montarPanelDrive } from "./panel-drive";
 import { reenviarSiEsRetorno } from "./retorno-oauth";
 import "./fuentes";
 import { montarPagina } from "./pantalla-pagina";
-import { montarModoCompacto } from "./modo-compacto";
+import { montarBarras, montarPestanas } from "./navegacion";
+import { hayHojaAbierta, montarHojas } from "./hojas";
 
 // Atajo para buscar elementos de la página por su id.
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+montarHojas();
+montarPestanas();
+const barras = montarBarras();
 const zona = $("zona-lectura");
 const selector = $<HTMLInputElement>("selector");
 const titulo = $("titulo-libro");
@@ -40,6 +44,7 @@ const dispositivo = obtenerDispositivoId(); // promesa: se resuelve una vez y se
 
 // Cambia entre la biblioteca y el lector (el CSS muestra u oculta según data-vista).
 function verVista(vista: "biblioteca" | "lector") {
+  barras.ocultar();
   document.body.dataset.vista = vista;
 }
 
@@ -69,14 +74,21 @@ const lector = new Lector(zona, {
   // Una selección abre la barra. El subrayado y el punto del margen abren el mismo globo.
   alSeleccionar: (seleccion) => void notas.alSeleccionar(seleccion),
   alTocarMarca: (cfi) => void notas.alTocarMarca(cfi),
+  alTocarCentro: barras.alternar,
+  alPasarPagina: barras.alPasarPagina,
+  alPedirNotas: barras.notas,
+  alPulsarEscape() {
+    if (!$("menu-notas").hidden) $("btn-notas").click();
+    else if (hayHojaAbierta()) void notas.cerrarHojas();
+    else return false;
+    return true;
+  },
 });
 const notas = new PantallaNotas(lector, dispositivo);
 
 // Ajustes de lectura: colores, letra, tamaño y márgenes de la página.
 // Si el dispositivo cambia entre claro y oscuro, el libro abierto se vuelve a pintar al momento.
-montarPagina(lector);
-// En pantallas bajas (el celular en horizontal), las barras se esconden al leer.
-montarModoCompacto();
+montarPagina(lector, () => notas.cerrarHojas());
 
 const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
   abrir: (libroId) => abrirLibro(libroId),
@@ -164,8 +176,10 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol) {
   } catch (error) {
     if (apertura !== turno) return;
     console.error(error);
-    libroActual = null;
-    zona.textContent = "No se pudo abrir el libro.";
+    // Sin un documento que reciba el toque central tampoco habría cómo volver.
+    // El mismo aviso de la biblioteca sirve para un EPUB que no se puede abrir.
+    await olvidarLibroAbierto();
+    throw new Error("No se pudo abrir el libro.");
   }
 }
 
@@ -199,10 +213,7 @@ $("btn-biblioteca").addEventListener("click", async () => {
 $("btn-anterior").addEventListener("click", () => lector.anterior());
 $("btn-siguiente").addEventListener("click", () => lector.siguiente());
 document.addEventListener("keydown", (ev) => {
-  // Mientras se escribe una nota, las flechas y el espacio son para el texto, no para pasar página.
-  const escribiendo = ev.target instanceof HTMLTextAreaElement || ev.target instanceof HTMLInputElement;
-  const pulsandoBoton = ev.key === " " && ev.target instanceof HTMLButtonElement;
-  if (libroActual && !escribiendo && !pulsandoBoton) lector.teclado(ev);
+  if (libroActual) lector.teclado(ev);
 });
 
 // Pregunta a GitHub si hay una versión nueva. Va por su cuenta: no espera a que cargue ningún libro.

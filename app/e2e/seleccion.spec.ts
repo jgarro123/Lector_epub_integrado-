@@ -1,5 +1,6 @@
 // Usamos toques reales del emulador de Chromium. Un simple addRange no reproduce
 // el retroceso que provocaba el movimiento horizontal al levantar el dedo.
+import { mostrarBarras } from "./barras";
 import { expect, test, type Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 
@@ -45,27 +46,46 @@ async function dedo(page: Page) {
   };
 }
 
+async function paginaVisible(page: Page) {
+  return page.locator("foliate-view").evaluate(el => {
+    const rango = (el as Vista).lastLocation.range.cloneRange();
+    const marco = rango.startContainer.ownerDocument!.defaultView!.frameElement!.getBoundingClientRect();
+    const texto = rango.toString().trim();
+    const palabra = texto.match(/[\p{L}\p{M}\p{N}]+/u)![0];
+    const inicio = rango.startOffset + rango.toString().indexOf(palabra);
+    rango.setEnd(rango.startContainer, inicio + palabra.length);
+    rango.setStart(rango.startContainer, inicio);
+    const rect = rango.getClientRects()[0];
+    return {
+      palabra, texto, x: marco.left + rect.left + rect.width / 2,
+      y: marco.top + rect.top + rect.height / 2, borde: marco.bottom - 3,
+    };
+  });
+}
+
 async function iniciarEnSegunda(page: Page) {
+  await mostrarBarras(page);
   await page.locator("#btn-siguiente").tap();
   await expect.poll(async () => (await estado(page)).pagina).toBe(2);
   const inicio = await estado(page);
   const toque = await dedo(page);
-  // «miraba» es la primera palabra de la segunda página con la fuente y el ancho de la prueba.
-  await toque.apoyar(46, 106);
-  await expect.poll(async () => (await estado(page)).seleccion).toBe("miraba");
+  // La altura de la página y el corte del párrafo dependen de la fuente y de los márgenes.
+  const primera = await paginaVisible(page);
+  await toque.apoyar(primera.x, primera.y);
+  await expect.poll(async () => (await estado(page)).seleccion).toBe(primera.palabra);
   await expect(page.locator("#barra-seleccion")).toBeVisible();
-  return { toque, inicio };
+  return { toque, inicio, primera };
 }
 
 test("seleccionar la primera palabra y arrastrar hacia la derecha no vuelve a la página anterior", async ({ page }) => {
-  const { toque, inicio } = await iniciarEnSegunda(page);
-  for (let i = 1; i <= 8; i++) await toque.mover(46 + 21 * i, 106 + 12 * i);
+  const { toque, inicio, primera } = await iniciarEnSegunda(page);
+  for (let i = 1; i <= 8; i++) await toque.mover(primera.x + 21 * i, primera.y + 12 * i);
   await toque.soltar();
   await page.waitForTimeout(800); // incluye el retroceso diferido de Foliate a los 700 ms
   const fin = await estado(page);
   expect(fin.pagina).toBe(2);
   expect(fin.desplazamiento).toBe(inicio.desplazamiento);
-  expect(fin.seleccion).toMatch(/^miraba el horizonte/);
+  expect(fin.seleccion.startsWith(primera.texto.slice(0, 25))).toBe(true);
   await page.keyboard.press("Escape");
   await expect(page.locator("#barra-seleccion")).toBeHidden();
   // El gesto normal para hojear sigue funcionando después de cancelar.
@@ -77,12 +97,12 @@ test("seleccionar la primera palabra y arrastrar hacia la derecha no vuelve a la
 });
 
 test("salir del borde o soltar cancela el avance pendiente", async ({ page }) => {
-  const { toque } = await iniciarEnSegunda(page);
-  await toque.mover(200, 650);
+  const { toque, primera } = await iniciarEnSegunda(page);
+  await toque.mover(200, primera.borde);
   await toque.mover(170, 330);
   await page.waitForTimeout(550);
   expect((await estado(page)).pagina).toBe(2);
-  await toque.mover(180, 650);
+  await toque.mover(180, primera.borde);
   await toque.soltar();
   await page.waitForTimeout(550);
   expect((await estado(page)).pagina).toBe(2);
@@ -90,33 +110,39 @@ test("salir del borde o soltar cancela el avance pendiente", async ({ page }) =>
 });
 
 test("las manijas nativas también pueden extender la selección sin recibir eventos táctiles del sistema", async ({ page }) => {
-  const { toque } = await iniciarEnSegunda(page);
+  const { toque, primera } = await iniciarEnSegunda(page);
   await toque.soltar();
   await page.locator("foliate-view").evaluate(el => {
     const pagina = (el as Vista).lastLocation.range;
     const s = pagina.startContainer.ownerDocument!.getSelection()!;
-    s.extend(pagina.endContainer, pagina.endOffset - 1);
+    s.extend(pagina.endContainer, pagina.endOffset);
   });
   await expect.poll(async () => (await estado(page)).pagina).toBe(3);
-  await expect.poll(async () => (await estado(page)).seleccion).toMatch(/^miraba[\s\S]+Párrafo$/);
+  const tercera = await paginaVisible(page);
+  await expect.poll(async () => (await estado(page)).seleccion).toMatch(
+    new RegExp("^" + primera.palabra + "[\\s\\S]+" + tercera.palabra + "$"),
+  );
 });
 
 test("un mismo arrastre sigue dos páginas y guarda una sola marca desde la palabra original", async ({ page }) => {
-  const { toque, inicio } = await iniciarEnSegunda(page);
-  await toque.mover(160, 650);
+  const { toque, inicio, primera } = await iniciarEnSegunda(page);
+  await toque.mover(160, primera.borde);
   await expect.poll(async () => (await estado(page)).pagina).toBe(3);
   await page.waitForTimeout(750); // quedarse abajo no debe saltarse otra página
   expect((await estado(page)).pagina).toBe(3);
-  expect((await estado(page)).seleccion).toMatch(/^miraba el horizonte[\s\S]+Párrafo$/);
+  const tercera = await paginaVisible(page);
+  const cruce = (await estado(page)).seleccion;
+  expect(cruce.replace(/\s+/g, " ")).toContain(primera.texto);
+  expect(cruce.endsWith(tercera.palabra)).toBe(true);
   await toque.mover(215, 210);
-  await toque.mover(195, 650);
+  await toque.mover(195, primera.borde);
   await expect.poll(async () => (await estado(page)).pagina).toBe(4);
   await expect.poll(async () => (await estado(page)).seleccion.length).toBeGreaterThan(1000);
   await toque.mover(165, 205);
   await toque.soltar();
   const final = await estado(page);
-  expect(final.seleccion).toMatch(/^miraba el horizonte/);
-  expect(final.seleccion).toMatch(/Párrafo 4[\s\S]+horizonte[\s\S]+$/);
+  expect(final.seleccion.replace(/\s+/g, " ").startsWith(primera.texto)).toBe(true);
+  expect(final.seleccion).toContain((await paginaVisible(page)).texto.slice(0, 25));
   await page.locator("#colores-seleccion button").first().tap();
   await expect(page.locator("#barra-seleccion")).toBeHidden();
   const notas = await page.evaluate(() => new Promise<{ ancla: { fraccion: number; cita: string } }[]>(resolve => {
@@ -176,6 +202,7 @@ test("al cruzar capítulos los dos tramos abren, editan y borran la misma nota",
   await page.locator("#globo-contenido").tap();
   await page.locator("#editor-nota").fill("Ambos lados");
   await page.locator("#btn-cerrar-globo").tap();
+  await mostrarBarras(page);
   await page.locator("#btn-anterior").tap();
   await expect(page.locator("#progreso")).toContainText("Capítulo 1");
   await tocarSubrayado(page);
@@ -183,6 +210,7 @@ test("al cruzar capítulos los dos tramos abren, editan y borran la misma nota",
   await page.locator("#btn-borrar-nota").tap();
   await page.locator("#btn-borrar-nota").tap();
   await expect(page.locator("#globo-nota")).toBeHidden();
+  await mostrarBarras(page);
   await page.locator("#btn-siguiente").tap();
   await expect(page.locator("#progreso")).toContainText("Capítulo 2");
   expect(await page.locator("foliate-view").evaluate(el =>

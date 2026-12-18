@@ -1,6 +1,6 @@
 # 009 · Navegación: lectura limpia, toques, esquina y fichero con pestañas
 
-Estado: en curso
+Estado: hecha
 Rama: codex/009-navegacion (desde la rama de la 006)
 Integrar: sí
 Publicar: no
@@ -75,14 +75,14 @@ Funcional, en el bloque PROVISIONAL. El dibujo de la esquina doblada, las pesta�
 sesión de diseño. Deja el marcado limpio y documentado en el informe.
 
 ## Criterios de aceptación
-- [ ] Se lee sin barras en la tablet, el PC y el teléfono. El toque en el centro las muestra y se ocultan solas.
-- [ ] Los toques en los bordes pasan página. Tocar un subrayado abre su globo y no pasa página.
-- [ ] Tocar la esquina crea y quita el marcador, y la esquina doblada se ve al volver a esa página.
-- [ ] Las hojas salen a la derecha con la pantalla horizontal y ancha, y desde abajo en vertical. Solo una a la vez.
-- [ ] La biblioteca muestra las pestañas LIBROS y NOTAS, y el sello de Drive refleja el estado y abre el panel.
-- [ ] Los atajos de teclado funcionan en el PC y no interfieren al escribir una nota.
-- [ ] Las pruebas que usaban la pestaña «MI» o «Marcar esta página» se actualizan sin perder lo que comprobaban.
-- [ ] `npm run verificar` en verde.
+- [x] Se lee sin barras en la tablet, el PC y el teléfono. El toque en el centro las muestra y se ocultan solas.
+- [x] Los toques en los bordes pasan página. Tocar un subrayado abre su globo y no pasa página.
+- [x] Tocar la esquina crea y quita el marcador, y la esquina doblada se ve al volver a esa página.
+- [x] Las hojas salen a la derecha con la pantalla horizontal y ancha, y desde abajo en vertical. Solo una a la vez.
+- [x] La biblioteca muestra las pestañas LIBROS y NOTAS, y el sello de Drive refleja el estado y abre el panel.
+- [x] Los atajos de teclado funcionan en el PC y no interfieren al escribir una nota.
+- [x] Las pruebas que usaban la pestaña «MI» o «Marcar esta página» se actualizan sin perder lo que comprobaban.
+- [x] `npm run verificar` en verde.
 
 ## Pruebas obligatorias
 - Unitarias: la zona según la posición del toque y la dirección del libro; la elección entre panel lateral y hoja de

@@ -1,4 +1,5 @@
 // Pruebas de extremo a extremo del panel «Aa»: la página a tu medida, mientras lees.
+import { mostrarBarras } from "./barras";
 import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +26,7 @@ const parrafo = (page: Page) =>
 
 test("el engranaje abre los ajustes de letra, tamaño y márgenes del libro", async ({ page }) => {
   await abrirLibro(page);
+  await mostrarBarras(page);
   await expect(page.locator("#btn-aa")).toBeVisible();
   await page.locator("#btn-aa").click();
   const panel = page.locator("#panel-pagina");
@@ -46,6 +48,7 @@ test("el engranaje abre los ajustes de letra, tamaño y márgenes del libro", as
 
 test("lo elegido vale para todos los libros y se recuerda al volver a abrir la app", async ({ page }) => {
   await abrirLibro(page);
+  await mostrarBarras(page);
   await page.locator("#btn-aa").click();
   await page.locator('#panel-pagina [data-fuente="eb-garamond"]').click();
   await expect.poll(async () => (await parrafo(page)).letra).toContain("EB Garamond");
@@ -58,6 +61,7 @@ test("lo elegido vale para todos los libros y se recuerda al volver a abrir la a
 test("desde el panel se cambia el tema y el modo", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await abrirLibro(page);
+  await mostrarBarras(page);
   await page.locator("#btn-aa").click();
   await page.locator('#panel-pagina [data-modo="oscuro"]').click();
   await expect(page.locator("html")).toHaveAttribute("data-modo", "oscuro");
@@ -70,11 +74,12 @@ test("desde el panel se cambia el tema y el modo", async ({ page }) => {
 
 test("el acceso a ajustes de lectura no aparece en la biblioteca", async ({ page }) => {
   await abrirLibro(page);
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   await expect(page.locator("#btn-aa")).toBeHidden();
 });
 
-test("en pantallas bajas (celular en horizontal) las barras se esconden y la pestaña las muestra", async ({ page }) => {
+test("en pantallas bajas (celular en horizontal) las barras se esconden y el centro las muestra", async ({ page }) => {
   await page.setViewportSize({ width: 860, height: 400 });
   await abrirLibro(page);
   const barra = page.locator("#barra");
@@ -83,9 +88,9 @@ test("en pantallas bajas (celular en horizontal) las barras se esconden y la pes
     return caja !== null && caja.y + caja.height > 1;
   };
   await expect.poll(enPantalla).toBe(false); // escondida arriba: el libro ocupa toda la pantalla
-  await expect(page.locator("#btn-barras")).toBeVisible();
+  await expect(page.locator("#btn-barras")).toHaveCount(0);
 
-  await page.locator("#btn-barras").click();
+  await page.mouse.click(430, 200);
   await expect.poll(enPantalla).toBe(true);
   await expect(page.locator("#btn-aa")).toBeInViewport();
 
@@ -94,8 +99,10 @@ test("en pantallas bajas (celular en horizontal) las barras se esconden y la pes
   await expect.poll(enPantalla).toBe(false);
 });
 
-test("en pantallas normales no hay pestaña y las barras siempre están", async ({ page }) => {
+test("en pantallas normales tampoco hay pestaña y las barras se piden al tocar el centro", async ({ page }) => {
   await abrirLibro(page);
   await expect(page.locator("#btn-barras")).toBeHidden();
+  await expect(page.locator("#barra")).toBeHidden();
+  await mostrarBarras(page);
   await expect(page.locator("#barra")).toBeInViewport();
 });

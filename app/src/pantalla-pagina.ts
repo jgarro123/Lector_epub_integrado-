@@ -6,7 +6,7 @@
 import { buscarFuente, CATALOGO, cssFuentes, pilaCss } from "./catalogo-fuentes";
 import { elegirTema, escucharTema, iniciarTema, leerPreferencia, TEMAS, temaActual, type PreferenciaModo } from "./tema";
 import { estilosLibro } from "./tema-libro";
-import { ALTO_COMPACTO } from "./modo-compacto";
+import { abrirHoja, cerrarHoja } from "./hojas";
 import {
   ANCHOS,
   atributosPaginador,
@@ -32,7 +32,7 @@ const $ = (id: string) => document.getElementById(id) as HTMLElement;
  * Arranca el tema y la página, los aplica al libro y monta el panel «Aa».
  * Si el dispositivo pasa de claro a oscuro, el libro se vuelve a pintar solo.
  */
-export function montarPagina(lector: LectorPintable): void {
+export function montarPagina(lector: LectorPintable, guardarYCerrar: () => Promise<void>): void {
   const tipo = tipoDeDispositivo(matchMedia("(pointer: coarse)").matches);
   let pagina = leerPagina(tipo);
 
@@ -50,7 +50,7 @@ export function montarPagina(lector: LectorPintable): void {
     lector.ponerDisposicion(atributosPaginador(pagina, compacta.matches));
   };
   // Pantalla baja (el celular en horizontal): menos margen arriba y abajo. Si se gira, se recalcula.
-  const compacta = matchMedia(`(max-height: ${ALTO_COMPACTO}px)`);
+  const compacta = matchMedia("(max-height: 540px)");
   compacta.addEventListener("change", pintarLibro);
 
   const panel = $("panel-pagina");
@@ -92,7 +92,7 @@ export function montarPagina(lector: LectorPintable): void {
     const b = (e.target as HTMLElement).closest<HTMLElement>("button, .regla");
     if (!b) return;
     const d = b.dataset;
-    if (b.id === "btn-cerrar-pagina") return void (panel.hidden = true);
+    if (b.id === "btn-cerrar-pagina") return cerrarHoja();
     if (b.id === "btn-restablecer-pagina") return cambiar(predeterminada(tipo));
     if (b.classList.contains("regla")) {
       const caja = b.getBoundingClientRect();
@@ -117,9 +117,11 @@ export function montarPagina(lector: LectorPintable): void {
   });
 
   // El engranaje conserva el acceso directo a los ajustes de lectura.
-  $("btn-aa").addEventListener("click", () => {
-    panel.hidden = !panel.hidden;
-    if (!panel.hidden) reflejar();
+  $("btn-aa").addEventListener("click", async () => {
+    if (!panel.hidden) return cerrarHoja();
+    await guardarYCerrar();
+    abrirHoja(panel);
+    reflejar();
   });
 
   escucharTema(pintarLibro);

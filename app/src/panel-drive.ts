@@ -1,5 +1,6 @@
 // La primera sincronización se pide explícitamente. En las versiones anteriores
 // conectar Google solo daba permiso para escribir un archivo de prueba.
+import { estadoSello } from "./core/navegacion";
 import { isTauri } from "@tauri-apps/api/core";
 import { ConexionGoogle } from "./conexion";
 import { Drive } from "./drive";
@@ -21,6 +22,7 @@ export function montarPanelDrive(
   alRecibir: () => Promise<void>, editando: () => boolean, terminarGuardado: () => Promise<void>,
   alDescargar: (id: string, estado: EstadoDescarga | "local") => void,
 ) {
+  const sello = $("sello-drive");
   const panel = $("panel-drive");
   const estado = $("drive-estado");
   const resultado = $("drive-resultado");
@@ -45,6 +47,10 @@ export function montarPanelDrive(
   let espera: ReturnType<typeof setTimeout>;
   let aviso = "";
   let ultima = "";
+  let sincronizacionActiva = false;
+  let conflictos = false;
+  let fallo: "red" | "otro" | undefined;
+  const bajando = new Set<string>();
   let avisosSync: string[] = [];
   let avisosVisibles: string[] = [];
   const descargas = new ColaDescargas(async (libro, signal) => {
@@ -58,10 +64,27 @@ export function montarPanelDrive(
     };
     return navigator.locks ? navigator.locks.request("mi-lector-descargas", { signal }, bajar) : bajar();
   }, (id, estado) => {
+    if (estado === "descargando") bajando.add(id);
+    else bajando.delete(id);
     alDescargar(id, estado);
     if (estado === "error" || (estado === "pendiente" && avisosVisibles.length)) pintarAvisos();
+    pintarSello();
   });
   descargas.pausar(document.hidden);
+
+  function pintarSello() {
+    const valor = estadoSello({
+      activa: sincronizacionActiva,
+      enCurso: ocupada || bajando.size > 0,
+      sinConexion: !navigator.onLine || fallo === "red",
+      revisar: fallo === "otro" || conflictos || avisosVisibles.length > 0,
+    });
+    if (sello.dataset.estado === valor) return;
+    const texto = { "sin-conexion": "Sin conexión", "al-dia": "Al día", sincronizando: "Sincronizando", revisar: "Revisar" }[valor];
+    sello.dataset.estado = valor;
+    sello.textContent = texto;
+    sello.setAttribute("aria-label", "Drive, " + texto.toLowerCase());
+  }
 
   function pintarAvisos() {
     const avisos = $("drive-avisos");
@@ -100,24 +123,31 @@ export function montarPanelDrive(
       ? (cuando ? "Última sincronización el " + new Date(cuando).toLocaleString("es") + ". " : "") +
         (pendientes ? `Cambios pendientes de envío (${pendientes}).` : "Sincronización automática activa.")
       : "Al activar la sincronización se guardarán tus EPUB, notas y avances en esta cuenta de Drive.";
+    sincronizacionActiva = activa;
+    conflictos = !!previo?.conflictos.length;
     mostrarConflictos(previo?.conflictos ?? []);
+    pintarSello();
   }
 
   // Ejecuta una acción mostrando "trabajando…" y convirtiendo los errores en un mensaje visible.
   async function ocupado(texto: string, accion: () => Promise<string | void>) {
     if (ocupada) return;
     ocupada = true;
+    fallo = undefined;
+    pintarSello();
     const botones = [btnConectar, btnProbar, btnDesconectar, btnSync];
     botones.forEach((b) => (b.disabled = true));
     estado.textContent = texto;
     try {
       await pintar((await accion()) ?? undefined);
     } catch (error) {
+      fallo = error instanceof TypeError ? "red" : "otro";
       aviso = error instanceof TypeError ? "Sin conexión. Tus cambios siguen guardados en este dispositivo." :
         error instanceof Error ? error.message : "No se pudo completar la operación.";
       await pintar(aviso);
     } finally {
       ocupada = false;
+      pintarSello();
       botones.forEach((b) => (b.disabled = false));
       // Si se ocultó la app durante una subida, el temporizador normal ya no
       // podrá enviar el último avance. Comprobar la cola al terminar esa subida.
@@ -162,7 +192,7 @@ export function montarPanelDrive(
     }),
   );
 
-  $("btn-drive").addEventListener("click", () => {
+  sello.addEventListener("click", () => {
     panel.hidden = false;
     if (!ocupada) void pintar();
   });
@@ -247,6 +277,7 @@ export function montarPanelDrive(
       descargas.pausar(document.hidden);
       alGuardarCambio(programar);
       const volver = () => void sincronizar(false);
+      window.addEventListener("offline", pintarSello);
       window.addEventListener("online", volver);
       document.addEventListener("visibilitychange", () => {
         descargas.pausar(document.hidden);

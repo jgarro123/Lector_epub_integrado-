@@ -1,0 +1,268 @@
+import { expect, test, type Page } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+import { crearDrive } from "./drive-simulado";
+import { mostrarBarras } from "./barras";
+
+const libro = fileURLToPath(new URL("./fixtures/prueba.epub", import.meta.url));
+type Vista = HTMLElement & {
+  lastLocation: { cfi: string; range: Range };
+  renderer: { page: number; getContents(): { doc: Document; overlayer: { element: SVGElement } }[] };
+};
+
+async function abrir(page: Page) {
+  await page.route("https://api.github.com/**", r => r.fulfill({ status: 404, body: "{}" }));
+  await page.goto("/");
+  await page.locator("#selector").setInputFiles(libro);
+  await expect(page.locator("#esquina-pagina")).toBeEnabled();
+  await page.locator("foliate-view").evaluate(async el => {
+    await (el as Vista).renderer.getContents()[0].doc.fonts.ready;
+  });
+}
+
+const numero = (page: Page) => page.locator("foliate-view").evaluate(el => (el as Vista).renderer.page);
+
+test.describe("lectura táctil", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("el centro alterna las barras sin mover el libro y los lados pasan página", async ({ page }) => {
+    await abrir(page);
+    const barra = page.locator("#barra");
+    const pie = page.locator("#pie");
+    const caja = await page.locator("foliate-view").boundingBox();
+    await expect(barra).toBeHidden();
+    await expect(pie).toBeHidden();
+    await page.touchscreen.tap(195, 400);
+    await expect(barra).toBeVisible();
+    await expect(pie).toBeVisible();
+    await expect(page.locator("#btn-buscar")).toBeDisabled();
+    await expect(page.locator("#btn-buscar")).toHaveText("Pronto");
+    expect(await page.locator("foliate-view").boundingBox()).toEqual(caja);
+    await page.touchscreen.tap(195, 400);
+    await expect(barra).toBeHidden({ timeout: 1500 });
+    await page.touchscreen.tap(195, 400);
+    await expect(barra).toBeVisible();
+    await page.touchscreen.tap(360, 400);
+    await expect.poll(() => numero(page)).toBe(2);
+    await expect(barra).toBeHidden();
+    await expect(pie).toBeHidden();
+    await page.touchscreen.tap(35, 400);
+    await expect.poll(() => numero(page)).toBe(1);
+  });
+
+  test("la esquina recuerda su página y el segundo toque borra el marcador de forma lógica", async ({ page }) => {
+    await abrir(page);
+    const esquina = page.locator("#esquina-pagina");
+    await expect(esquina).not.toHaveAttribute("data-doblada");
+    await page.touchscreen.tap(370, 20);
+    await expect(esquina).toHaveAttribute("data-doblada");
+    await page.touchscreen.tap(360, 400);
+    await expect.poll(() => numero(page)).toBe(2);
+    await expect(esquina).not.toHaveAttribute("data-doblada");
+    await page.touchscreen.tap(35, 400);
+    await expect.poll(() => numero(page)).toBe(1);
+    await expect(esquina).toHaveAttribute("data-doblada");
+    await esquina.tap();
+    await expect(esquina).not.toHaveAttribute("data-doblada");
+    const notas = await page.evaluate(() => new Promise(resolve => {
+      const db = indexedDB.open("mi-lector");
+      db.onsuccess = () => {
+        const q = db.result.transaction("notas").objectStore("notas").getAll();
+        q.onsuccess = () => { db.result.close(); resolve(q.result); };
+      };
+    }));
+    expect(notas).toMatchObject([{ tipo: "marcador", borrado: true }]);
+  });
+
+  test("tocar la derecha solo pasa página después de salir de la selección", async ({ page }) => {
+    await abrir(page);
+    await page.locator("foliate-view").evaluate(el => {
+      const { doc } = (el as Vista).renderer.getContents()[0];
+      const rango = doc.createRange();
+      rango.selectNodeContents(doc.querySelector("p")!);
+      const seleccion = doc.getSelection()!;
+      seleccion.removeAllRanges();
+      seleccion.addRange(rango);
+    });
+    await expect(page.locator("#barra-seleccion")).toBeVisible();
+    await page.touchscreen.tap(350, 420);
+    expect(await numero(page)).toBe(1);
+    await expect(page.locator("#barra")).toBeHidden();
+    // Chromium puede mantener la selección si el toque cae dentro del pasaje.
+    // Tras cancelarla, el mismo punto debe recuperar su función de avance.
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#barra-seleccion")).toBeHidden();
+    expect(await numero(page)).toBe(1);
+    await page.touchscreen.tap(350, 420);
+    await expect.poll(() => numero(page)).toBe(2);
+  });
+
+  test("en la segunda página tocar el subrayado de la izquierda abre su globo", async ({ page }) => {
+    await abrir(page);
+    await page.touchscreen.tap(350, 420);
+    await expect.poll(() => numero(page)).toBe(2);
+    const vista = page.locator("foliate-view");
+    await vista.evaluate(el => {
+      const r = (el as Vista).lastLocation.range.cloneRange();
+      r.setEnd(r.startContainer, r.startOffset + 16);
+      const seleccion = r.startContainer.ownerDocument!.getSelection()!;
+      seleccion.removeAllRanges();
+      seleccion.addRange(r);
+    });
+    await page.locator("#colores-seleccion button").first().tap();
+    await expect(page.locator("#barra-seleccion")).toBeHidden();
+    const punto = await vista.evaluate(el => {
+      const { overlayer } = (el as Vista).renderer.getContents()[0];
+      const rect = Array.from(overlayer.element.querySelectorAll("rect"), e => e.getBoundingClientRect())
+        .find(r => r.width > 5 && r.left > 0 && r.left < innerWidth / 3)!;
+      return { x: rect.left + 3, y: rect.top + rect.height / 2 };
+    });
+    await page.touchscreen.tap(punto.x, punto.y);
+    await expect(page.locator("#globo-nota")).toBeVisible();
+    expect(await numero(page)).toBe(2);
+  });
+});
+
+test("en tablet se ocultan a los cinco segundos, salvo mientras se usa una hoja", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.clock.install();
+  await abrir(page);
+  await expect(page.locator("#barra")).toBeHidden();
+  await mostrarBarras(page);
+  await page.clock.fastForward(4000);
+  await page.locator("#btn-aa").click();
+  await page.clock.fastForward(6000);
+  await expect(page.locator("#barra")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#panel-pagina")).toBeHidden();
+  await page.clock.fastForward(4000);
+  await expect(page.locator("#barra")).toBeVisible();
+  await page.clock.fastForward(1100);
+  await expect(page.locator("#barra")).toBeHidden();
+});
+
+test("Aa y las notas comparten la posición al girar, y Esc guarda antes de cerrar", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await abrir(page);
+  await mostrarBarras(page);
+  await page.locator("#btn-aa").click();
+  const panel = page.locator("#panel-pagina");
+  await expect(page.locator("body")).toHaveAttribute("data-hojas", "lateral");
+  await expect(panel).toBeVisible();
+  const caja = (await panel.boundingBox())!;
+  expect(caja.x).toBeGreaterThan(640);
+  expect(caja.x + caja.width).toBe(1280);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("body")).toHaveAttribute("data-hojas", "abajo");
+  await expect.poll(async () => {
+    const r = (await panel.boundingBox())!;
+    return r.y + r.height;
+  }).toBe(844);
+  await page.locator("#btn-notas").click();
+  await page.locator("#btn-nota-capitulo").click();
+  await expect(panel).toBeHidden();
+  const editor = page.locator("#editor-capitulo");
+  await editor.pressSequentially("Una nota");
+  await editor.press("PageDown");
+  await editor.press("ArrowRight");
+  expect(await numero(page)).toBe(1);
+  await expect(page.locator("#menu-notas")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+  await page.keyboard.press("n");
+  await page.locator("#btn-nota-capitulo").click();
+  await expect(editor).toHaveValue("Una nota");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".hoja:visible")).toHaveCount(0);
+});
+
+test("con el foco en el EPUB funcionan los atajos y un enlace tiene prioridad sobre la zona", async ({ page }) => {
+  await abrir(page);
+  await page.mouse.click(480, 320);
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => numero(page)).toBe(2);
+  await page.keyboard.press("PageUp");
+  await expect.poll(() => numero(page)).toBe(1);
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => numero(page)).toBe(2);
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => numero(page)).toBe(1);
+  await page.keyboard.press("n");
+  await expect(page.locator("#menu-notas")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#menu-notas")).toBeHidden();
+  const enlaces = await page.locator("foliate-view").evaluate(el => {
+    const { doc } = (el as Vista).renderer.getContents()[0];
+    const enlace = doc.createElement("a");
+    enlace.href = "#destino";
+    doc.body.append(enlace);
+    let recibidos = 0;
+    el.addEventListener("link", ev => { ev.preventDefault(); recibidos++; }, { once: true });
+    enlace.dispatchEvent(new MouseEvent("click", { clientX: 900, bubbles: true, cancelable: true }));
+    return recibidos;
+  });
+  expect(enlaces).toBe(1);
+  expect(await numero(page)).toBe(1);
+});
+
+test("si falla la apertura no se queda atrapado en el lector sin barras", async ({ page }) => {
+  await page.route("https://api.github.com/**", r => r.fulfill({ status: 404, body: "{}" }));
+  await page.goto("/");
+  await page.evaluate(() => {
+    customElements.get("foliate-view")!.prototype.open = async () => { throw new Error("EPUB de prueba dañado"); };
+  });
+  await page.locator("#selector").setInputFiles(libro);
+  await expect(page.locator("#estado-libro")).toHaveText("No se pudo abrir el libro.");
+  await expect(page.locator("#btn-abrir")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".libro-abrir")).toBeVisible();
+});
+
+test("el fichero conserva la pestaña al reabrir y al volver del libro", async ({ page }) => {
+  await page.route("https://api.github.com/**", r => r.fulfill({ status: 404, body: "{}" }));
+  await page.goto("/");
+  const tabs = page.getByRole("tab");
+  await expect(tabs).toHaveText(["Libros", "Notas"]);
+  await expect(page.getByRole("button", { name: "Añadir libro" })).toHaveText("+");
+  await tabs.last().click();
+  await expect(page.locator("#vista-notas")).toHaveText("Pronto");
+  await expect(page.locator("#biblioteca")).toBeHidden();
+  await page.reload();
+  await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
+  await page.locator("#selector").setInputFiles(libro);
+  await mostrarBarras(page);
+  await page.locator("#btn-biblioteca").click();
+  await expect(page.locator("#vista-notas")).toBeVisible();
+  await tabs.last().press("ArrowLeft");
+  await expect(tabs.first()).toBeFocused();
+  await expect(page.locator(".libro-abrir")).toBeVisible();
+});
+
+test("el sello abre Drive y refleja la activación, los avisos y la pérdida de red", async ({ page, context }) => {
+  const drive = crearDrive();
+  await drive.conectar(context);
+  await page.goto("/");
+  const sello = page.locator("#sello-drive");
+  await expect(sello).toHaveAttribute("data-estado", "sin-conexion");
+  await sello.click();
+  await page.locator("#btn-conectar").click();
+  await expect(page.locator("#btn-sincronizar")).toHaveText("Activar sincronización");
+  let soltar!: () => void;
+  const espera = new Promise<void>(resolver => { soltar = resolver; });
+  await page.route("**/drive/v3/about?*", async ruta => {
+    await espera;
+    await ruta.fallback();
+  });
+  await page.locator("#btn-sincronizar").click();
+  try {
+    await expect(sello).toHaveAttribute("data-estado", "sincronizando");
+  } finally {
+    soltar();
+  }
+  await expect(sello).toHaveAttribute("data-estado", "al-dia");
+  drive.archivos.set("roto", { id: "roto", name: "notas/otro/claude.json", modifiedTime: "1", contenido: "{" });
+  await page.locator("#btn-sincronizar").click();
+  await expect(sello).toHaveAttribute("data-estado", "revisar");
+  await expect(page.locator("#drive-avisos")).toContainText("JSON");
+  await context.setOffline(true);
+  await expect(sello).toHaveAttribute("data-estado", "sin-conexion");
+});

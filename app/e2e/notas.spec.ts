@@ -1,4 +1,5 @@
 // Pruebas de extremo a extremo de las notas, entrega 2.1: subrayar, ver, escribir, cambiar y borrar.
+import { mostrarBarras } from "./barras";
 import { expect, test, type Frame, type Page } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -133,6 +134,7 @@ test("vaciar la nota la deja como subrayado sin nota, y volver a la biblioteca g
   await seleccionar(frame);
   await page.locator("#btn-nota-seleccion").click();
   await page.locator("#editor-nota").fill("Algo que luego borro");
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click(); // salir del libro con la nota a medio escribir
   await page.locator("#lista-libros .libro-abrir").first().click();
   await expect(page.locator("#progreso")).toContainText("%");
@@ -301,6 +303,7 @@ test("dos notas en el mismo pasaje conservan su autor, el subrayado tiene priori
 });
 
 async function abrirDesdeNotas(page: Page, opcion: "capitulo" | "cuaderno") {
+  await mostrarBarras(page);
   await page.locator("#btn-notas").click();
   await page.locator(opcion === "capitulo" ? "#btn-nota-capitulo" : "#btn-cuaderno").click();
   await expect(page.locator("#menu-notas")).toBeHidden();
@@ -325,6 +328,7 @@ test("capítulo solo crea al escribir, conserva una única nota y pide confirmar
   await editor.fill("Después de una pausa");
   await expect.poll(async () => (await leerNotas(page))[0]?.contenido).toBe("Después de una pausa");
   await editor.fill("Un viaje inesperado");
+  await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   for (const id of ["btn-nota-capitulo", "btn-cuaderno", "hoja-capitulo", "hoja-cuaderno"]) {
     await expect(page.locator("#" + id)).toBeHidden();
@@ -344,13 +348,14 @@ test("capítulo solo crea al escribir, conserva una única nota y pide confirmar
   await page.locator(".libro-abrir").first().click();
   await expect(page.locator("#progreso")).toContainText("%");
   await expect(page.locator("body")).toHaveAttribute("data-esperando-vista", "sí");
+  await mostrarBarras(page);
   await page.locator("#btn-notas").click();
   await expect(abrir).toBeDisabled();
-  await expect(page.locator("#btn-marcar-pagina")).toBeDisabled();
+  await expect(page.locator("#esquina-pagina")).toBeDisabled();
   await expect(page.locator("#btn-marcadores")).toBeDisabled();
   await page.evaluate(() => window.dispatchEvent(new Event("terminar-reapertura")));
   await expect(abrir).toBeEnabled();
-  await expect(page.locator("#btn-marcar-pagina")).toBeEnabled();
+  await expect(page.locator("#esquina-pagina")).toBeEnabled();
   await expect(page.locator("#btn-marcadores")).toBeEnabled();
   await abrir.click();
   await expect(editor).toBeVisible();
@@ -450,19 +455,20 @@ async function seleccionarFinal(page: Page, longitud: number) {
 test.describe("selección táctil sin tapar el final de la página", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 740 } });
 
-  test("las dos filas de herramientas se alternan dentro del pie y conservan la selección ajustada", async ({ page }) => {
+  test("las dos filas de herramientas se alternan encima del texto seleccionado y conservan la selección ajustada", async ({ page }) => {
     await abrirLibro(page);
     const frame = await capitulo(page);
     await frame.evaluate(() => document.fonts.ready);
     const zona = page.locator("#zona-lectura");
     const antes = await zona.boundingBox();
     const pie = page.locator("#pie");
+    await mostrarBarras(page);
     const espacio = await pie.boundingBox();
     const barra = page.locator("#barra-seleccion");
     const comprobarFila = async () => {
       await expect(barra).toBeVisible();
       expect(await zona.boundingBox()).toEqual(antes);
-      expect(await barra.boundingBox()).toEqual(espacio);
+      expect(await barra.boundingBox()).toEqual({ ...espacio, y: 0 });
       expect(await barra.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       for (const control of await barra.locator("button:visible, label:visible").all()) {
         await expect(control).toBeInViewport({ ratio: 1 });
@@ -514,7 +520,8 @@ test.describe("selección táctil sin tapar el final de la página", () => {
     expect(await zona.boundingBox()).toEqual(antes);
     await frame.evaluate(() => document.getSelection()!.removeAllRanges());
     await expect(barra).toBeHidden();
-    await expect(page.locator("#btn-barras")).toBeInViewport();
+    await mostrarBarras(page);
+    await expect(page.locator("#barra")).toBeInViewport();
     expect(await leerNotas(page)).toEqual([]);
   });
 });
@@ -522,6 +529,7 @@ test.describe("selección táctil sin tapar el final de la página", () => {
 test.describe("marcadores del libro", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 740 } });
   const opcion = async (page: Page, id: string) => {
+    await mostrarBarras(page);
     await page.locator("#btn-notas").tap();
     await page.locator("#" + id).tap();
   };
@@ -533,26 +541,29 @@ test.describe("marcadores del libro", () => {
     await page.locator("#btn-cerrar-marcadores").tap();
     const progreso = page.locator("#progreso");
     const inicio = await progreso.textContent();
+    await mostrarBarras(page);
     await page.locator("#btn-siguiente").tap();
     await expect(progreso).not.toHaveText(inicio!);
     const segunda = await progreso.textContent();
-    await opcion(page, "btn-marcar-pagina");
+    await page.locator("#esquina-pagina").tap();
     await expect(page.locator("#btn-anotar-marcador")).toBeVisible();
     await expect(page.locator("#globo-nota")).toBeHidden();
     expect(await leerNotas(page)).toMatchObject([{ tipo: "marcador", contenido: "", capitulo: "Capítulo 1" }]);
+    await mostrarBarras(page);
     await page.locator("#btn-anterior").tap();
     await expect(progreso).toHaveText(inicio!);
-    await expect(page.locator("#btn-notas")).not.toHaveClass(/pagina-marcada/);
-    await opcion(page, "btn-marcar-pagina");
+    await expect(page.locator("#esquina-pagina")).toHaveAttribute("aria-pressed", "false");
+    await page.locator("#esquina-pagina").tap();
     await page.locator("#btn-anotar-marcador").tap();
     const editor = page.locator("#editor-nota");
     await expect(editor).toBeFocused();
     await expect(page.locator("#colores-globo")).toBeHidden();
     await editor.fill("Volver al **mapa**");
+    await mostrarBarras(page);
     await page.locator("#btn-biblioteca").tap();
     await page.locator(".libro-abrir").first().tap();
-    await expect(page.locator("#btn-notas")).toHaveClass(/pagina-marcada/);
-    await expect(page.locator("#btn-notas")).toHaveAttribute("aria-description", "Esta página tiene un marcador");
+    await expect(page.locator("#esquina-pagina")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#esquina-pagina")).toHaveAttribute("title", "Quitar marcador");
     expect(await puntoMargen(page)).toBeNull();
     await opcion(page, "btn-marcadores");
     const filas = page.locator("#lista-marcadores li");
@@ -561,8 +572,9 @@ test.describe("marcadores del libro", () => {
     await filas.last().locator(".ir-marcador").tap();
     await expect(progreso).toHaveText(segunda!);
     await expect(page.locator("#hoja-marcadores")).toBeHidden();
-    await expect(page.locator("#btn-marcar-pagina")).toHaveText("Editar marcador");
-    await opcion(page, "btn-marcar-pagina");
+    await expect(page.locator("#esquina-pagina")).toHaveAttribute("aria-pressed", "true");
+    await opcion(page, "btn-marcadores");
+    await filas.last().getByText("Añadir nota").tap();
     await editor.fill("Segunda página");
     await page.locator("#btn-cerrar-globo").tap();
     await expect(editor).toBeHidden();
@@ -581,7 +593,7 @@ test.describe("marcadores del libro", () => {
     await page.locator("#btn-borrar-nota").tap();
     await expect(page.locator("#btn-borrar-nota")).toContainText("otra vez");
     await page.locator("#btn-borrar-nota").tap();
-    await expect(page.locator("#btn-notas")).not.toHaveClass(/pagina-marcada/);
+    await expect(page.locator("#esquina-pagina")).toHaveAttribute("aria-pressed", "false");
     expect(await contarNotas(page)).toEqual({ vivas: 1, total: 2 });
     await opcion(page, "btn-marcadores");
     await expect(filas).toHaveCount(1);
@@ -593,35 +605,39 @@ test.describe("marcadores del libro", () => {
     await abrirLibro(page);
     const progreso = page.locator("#progreso");
     const inicio = await progreso.textContent();
+    await mostrarBarras(page);
     await page.locator("#btn-siguiente").tap();
     await expect(progreso).not.toHaveText(inicio!);
     await seleccionarFinal(page, 15);
     await page.locator("#colores-seleccion .color-paleta").first().tap();
     await expect(page.locator("#barra-seleccion")).toBeHidden();
-    await opcion(page, "btn-marcar-pagina");
+    await page.locator("#esquina-pagina").tap();
     await expect(page.locator("#btn-anotar-marcador")).toBeVisible();
     const marcador = (await leerNotas(page)).find((n) => n.tipo === "marcador")!;
     const cfi = () => page.locator("foliate-view").evaluate(
       (el) => (el as HTMLElement & { lastLocation: { cfi: string } }).lastLocation.cfi,
     );
     const antes = await cfi();
+    await mostrarBarras(page);
     await page.locator("#btn-aa").tap();
     await page.getByRole("button", { name: "Letra más grande" }).tap();
     await expect.poll(cfi).not.toBe(antes);
+    await mostrarBarras(page);
     await page.locator("#btn-aa").tap();
     await page.locator("foliate-view").evaluate(async (el) => { await (el as VistaPrueba).goTo(1); });
     await expect(progreso).toContainText("Capítulo 2");
-    await expect(page.locator("#btn-notas")).not.toHaveClass(/pagina-marcada/);
+    await expect(page.locator("#esquina-pagina")).toHaveAttribute("aria-pressed", "false");
     await opcion(page, "btn-marcadores");
     await page.locator(".ir-marcador").tap();
     await expect(progreso).toContainText("Capítulo 1");
-    await expect(page.locator("#btn-notas")).toHaveClass(/pagina-marcada/);
+    await expect(page.locator("#esquina-pagina")).toHaveAttribute("aria-pressed", "true");
     expect(await cfi()).not.toBe(antes);
     const textoVisible = await page.locator("foliate-view").evaluate(
       (el) => (el as HTMLElement & { lastLocation: { range: Range } }).lastLocation.range.toString(),
     );
     expect(textoVisible).toContain(marcador.ancla!.cita.slice(0, 20));
-    await opcion(page, "btn-marcar-pagina");
+    await opcion(page, "btn-marcadores");
+    await page.locator("#lista-marcadores").getByText("Añadir nota").tap();
     await page.locator("#btn-borrar-nota").tap();
     await page.locator("#btn-borrar-nota").tap();
     await expect(page.locator("#globo-nota")).toBeHidden();

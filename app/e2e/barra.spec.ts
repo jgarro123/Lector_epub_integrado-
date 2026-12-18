@@ -1,4 +1,5 @@
 // La barra debe dejar el mismo espacio para el libro al abrir y cerrar las opciones.
+import { mostrarBarras } from "./barras";
 import { test, expect, type Page } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +17,7 @@ async function abrirLibro(page: Page) {
   await expect(page.locator("#progreso")).toContainText("%");
   await expect(page.locator("#btn-nota-capitulo")).toBeEnabled();
   await page.evaluate(() => document.fonts.ready);
+  await mostrarBarras(page);
 }
 
 test("teclado: se puede elegir una nota, salir con Escape y abrir los ajustes por separado", async ({ page }) => {
@@ -67,7 +69,7 @@ test.describe("barra táctil", () => {
     const atras = page.getByRole("button", { name: "Volver a la biblioteca" });
     const titulo = page.locator("#titulo-libro");
     const notas = page.locator("#btn-notas");
-    const principal = barra.locator("#btn-drive, #btn-abrir, .marca");
+    const principal = barra.locator("#sello-drive, #btn-abrir, .marca");
     await expect(principal).toHaveCount(3);
     for (const el of await principal.all()) await expect(el).toBeInViewport({ ratio: 1 });
     await expect(notas).toBeHidden();
@@ -77,13 +79,14 @@ test.describe("barra táctil", () => {
     for (const el of await principal.all()) await expect(el).toBeHidden();
     await expect(titulo).toHaveText("Libro de prueba");
     await expect(atras).toHaveText("");
-    await expect(barra.locator("button:visible")).toHaveCount(3);
+    await expect(barra.locator("button:visible")).toHaveCount(4);
+    await expect(page.locator("#btn-buscar")).toBeDisabled();
     await expect(page.locator("#menu-notas")).toBeHidden();
     const alto = await barra.evaluate((el) => el.offsetHeight);
     await titulo.evaluate((el) => { el.textContent = "Un libro con un título largo que ocupa más de una línea en un teléfono muy estrecho"; });
     expect(await barra.evaluate((el) => el.offsetHeight)).toBe(alto);
-    expect(await titulo.evaluate((el) => el.clientWidth)).toBeGreaterThan(150);
-    for (const el of [atras, notas, page.locator("#btn-aa")]) {
+    expect(await titulo.evaluate((el) => el.clientWidth)).toBeGreaterThan(110);
+    for (const el of [atras, page.locator("#btn-buscar"), notas, page.locator("#btn-aa")]) {
       await expect(el).toBeInViewport({ ratio: 1 });
       const caja = await el.boundingBox();
       expect(caja!.width).toBeGreaterThanOrEqual(44);
@@ -97,6 +100,7 @@ test.describe("barra táctil", () => {
     expect(await zona.boundingBox()).toEqual(caja);
     await page.touchscreen.tap(140, 300);
     await expect(page.locator("#menu-notas")).toBeHidden();
+    await mostrarBarras(page);
     await notas.tap();
     await atras.tap();
     await expect(page.locator("#lista-libros .libro-abrir")).toBeVisible();
@@ -105,7 +109,7 @@ test.describe("barra táctil", () => {
     await expect(page.locator("#menu-notas")).toBeHidden();
   });
 
-  test("en horizontal se puede usar el menú desde la pestaña MI y después de girar la pantalla", async ({ page }) => {
+  test("en horizontal se puede usar el menú desde el centro y después de girar la pantalla", async ({ page }) => {
     await abrirLibro(page);
     const notas = page.locator("#btn-notas");
     const menu = page.locator("#menu-notas");
@@ -118,7 +122,7 @@ test.describe("barra táctil", () => {
     await expect(menu).toBeHidden();
     await page.locator("#btn-siguiente").tap();
     await expect(notas).not.toBeInViewport();
-    await page.locator("#btn-barras").tap();
+    await page.touchscreen.tap(370, 180);
     await notas.tap();
     await page.locator("#btn-cuaderno").tap();
     await expect(menu).toBeHidden();

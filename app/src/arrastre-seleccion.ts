@@ -1,8 +1,8 @@
 // Foliate convierte cualquier desplazamiento horizontal en un cambio de página.
 // Durante una selección el gesto pertenece al texto, incluido el último touchend.
-const PULSACION_MS = 380;
+export const PULSACION_MS = 380;
 const BORDE_MS = 420;
-const TOLERANCIA = 10;
+export const TOLERANCIA = 10;
 const UMBRAL_BORDE = 14;
 
 interface Punto { x: number; y: number }
