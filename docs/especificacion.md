@@ -359,13 +359,109 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 
 **Orden decidido (camino B, 2026-12-14):**
 1. **2.2a — escalas de nota:** nota al margen, nota de capítulo y cuaderno del libro. Completan el modelo de la v1.
-2. **La regla del pie y la espina de pescado:** ver y recorrer los subrayados.
+2. **La regla del pie y la espina de pescado:** ver y recorrer los subrayados. *Desde el 2026-12-17 se entra primero por el cajón del libro (ver «2.3 Encontrar y recuperar»).*
 3. **El cajón:** cuando ya haya notas de sobra para que «una nota te encuentre». Reparto: la sesión de diseño hace la experiencia y la pantalla; la de backend, la mecánica (el azar con criterio, `vistas`, filtros, búsqueda e ir a la nota en su libro), con una API probada.
 4. **Etiquetas libres y enlaces entre notas: fuera por ahora**, para más adelante (posiblemente junto con Claude, que etiqueta sus notas en la Fase 5). El modelo ya tiene los campos.
 
 **Hojear** (idea del 2026-12-14): pellizcar para alejar abre una vista de corrido (letra reducida, `flow=scrolled`, deslizar con impulso, capítulos y marcas visibles); acercar o tocar un punto vuelve a leer ahí. En el PC, Ctrl + rueda o un botón. **Hojear no cuenta como leer:** mientras se hojea no se guardan la posición ni los días de lectura; solo la posición final si se elige leer ahí (§3.3, §5). Primero un prototipo de la sesión de diseño; la parte técnica (capturar el pellizco sin el zoom del sistema) se prueba en la tablet.
 
-**2.3 Ver tus notas (v0.3.x):** el cajón (una nota al azar con criterio y el fichero filtrable por libro, autor, etiqueta y texto), la regla del pie y la espina de pescado (§2.2.1).
+**2.3 Encontrar y recuperar (especificada el 2026-12-17).** Reemplaza el antiguo «2.3 Ver tus notas». Juan la pidió así:
+recuperar las notas depende de **dónde estás**: dentro de un libro no es lo mismo que en la biblioteca. Primero se entra
+a un cajón simple y desde ahí se pasa a la espina de pescado. La espina es uno de los mayores aportes de la app, así
+que su belleza es un requisito, no un adorno.
+
+*A. Regla transversal: saltar no es leer.* Ir a otra parte del libro desde el cajón, la espina, la lupa o los
+marcadores es un **salto**. Un salto no guarda la posición ni los días de lectura, igual que hojear (§3.3, §5): así no
+hay spoilers sincronizados ni un avance falso en el otro dispositivo. Mientras tanto se ve «← Volver a donde ibas».
+La posición nueva cuenta cuando se pasa página ahí, porque eso ya es leer. Volver o cerrar devuelve al punto de partida.
+
+*B. Dentro del libro: el cajón del libro* (historial simple).
+- Se abre con «Todas las notas», arriba del menú de notas de la barra, y al tocar la regla del pie.
+- Lista **todo** lo marcado en el libro:
+  - subrayados, con o sin nota;
+  - notas al margen y notas de capítulo;
+  - marcadores, con o sin nota;
+  - entradas del cuaderno, que no tienen posición y van en su propio grupo.
+- Orden por posición, agrupado por capítulo (por defecto), o por fecha, de la más reciente a la más antigua.
+- Filtros mínimos:
+  - por tipo: Subrayados · Notas · Marcadores · Cuaderno;
+  - por color;
+  - una caja para buscar en el texto de las notas y en las citas.
+- Tocar una ficha da el salto al pasaje con su nota abierta. Una entrada del cuaderno abre el cuaderno.
+- Un botón **«Ver como espina»** cambia a la espina de pescado.
+
+*C. La espina de pescado.*
+- **Siempre horizontal**, en cualquier dispositivo: usa el lado largo de la pantalla. En el teléfono vertical obliga a
+  girarlo: se bloquea la orientación si Android lo permite y, si no, la espina se dibuja girada 90°.
+- Anatomía:
+  - el libro es la espina dorsal;
+  - los capítulos son las vértebras, con un largo proporcional a su extensión;
+  - cada marca es una espina que termina en una fichita.
+- Los tipos se distinguen a simple vista: subrayado sin nota, subrayado con nota, al margen, de capítulo, marcador sin
+  nota y marcador con nota. El cuaderno, que es del libro entero, tiene un lugar propio (por ejemplo, la cabeza del pez).
+- Marca «estás aquí» con la posición actual.
+- Resuelve la **densidad**: un capítulo con 40 subrayados no puede volverse una mancha. Puede agrupar, ampliar con el
+  pellizco o desplegar la vértebra; la sesión de diseño propone cómo.
+- Tocar una fichita da el salto, igual que en el cajón.
+- Proceso:
+  1. La sesión de diseño hace **prototipos** con datos densos y realistas.
+  2. Juan elige uno.
+  3. Codex lo implementa fielmente.
+  4. Diseño pule el resultado.
+
+*D. Fuera del libro: el cajón general.* Es el de §2.2.1: *una nota te encuentra* (azar con criterio) y debajo el
+fichero de todas las notas, filtrable por libro, autor, tipo y texto. Tocar una nota abre su libro y da el salto. Va
+después del cajón del libro y de la espina.
+
+*E. La lupa: buscar en el libro.*
+- Un botón con lupa en la barra de lectura. Busca palabras, frases y nombres.
+- No distingue mayúsculas ni tildes («Aureliano» encuentra «aureliano» y «AURELIANO»; «arbol» encuentra «árbol»).
+  Encuentra partes de palabras. Tolerar errores de escritura queda fuera: es caro y llena la lista de ruido.
+- Resultados agrupados por capítulo, con un extracto del pasaje y el total de coincidencias.
+- Tocar un resultado da el salto y resalta la coincidencia. Unas flechas pasan a la anterior y a la siguiente sin volver
+  a la lista.
+- **Antispoiler:** los resultados más allá de tu posición muestran el capítulo, pero el extracto se ve tapado hasta
+  tocarlo.
+- La hace foliate (`view.search`, con opciones de tildes y mayúsculas). No hace falta un índice propio.
+
+*F. La biblioteca: encontrar libros sin saturar.*
+- Una sola caja de búsqueda, que busca en el título y el autor.
+- Ordenar por Última lectura (por defecto), Título, Autor o Añadido.
+- Cuatro filtros rápidos: Todos · Leyendo · Sin empezar · Terminados.
+- Filtrar por autor: tocar el autor en la ficha del libro muestra sus libros. No hay lista desplegable de autores.
+
+*G. La ficha del libro.* Un botón de información en cada tarjeta de la biblioteca.
+- **Del EPUB:**
+  - título, autores, editorial, año de publicación, idioma, sinopsis, temas, identificador (ISBN) y tamaño;
+  - número de capítulos;
+  - páginas: las reales si el EPUB trae lista de páginas impresas; si no, «≈ N páginas» estimadas por la cantidad
+    de texto, siempre marcadas como estimación.
+- **Tu experiencia con el libro:**
+  - progreso, cuándo lo empezaste, el último día leído, los días leídos y el tiempo total;
+  - en qué dispositivos lo leíste;
+  - cuántos subrayados, notas y marcadores tiene;
+  - su estado: leyendo, terminado o dejado.
+- **Acciones:** abrir, ver sus notas (abre el cajón del libro), «Marcar como terminado» (la confirmación del usuario de
+  §2.2.1, punto 5) y quitar del dispositivo.
+- Los datos nuevos del EPUB se guardan en la ficha como **campos opcionales, sin subir `schemaVersion`**, para que un
+  dispositivo con la v0.4 no deje de sincronizar. Los libros ya añadidos se completan en segundo plano, como los colores.
+
+*H. Axioma: todo libro está en todos los dispositivos* (decidido por Juan el 2026-12-17).
+- Cuando aparece un libro nuevo en la biblioteca compartida, cada dispositivo lo descarga solo, apenas pueda, sin
+  tocar nada y con cualquier conexión.
+- La única excepción es un libro que se quitó en ese dispositivo.
+- Descarga de uno en uno. Comprueba la huella. Si falla, reintenta en el ciclo siguiente.
+- Si no hay espacio, avisa.
+- Tocar un libro que aún no llegó lo pone primero en la cola.
+
+**Orden de trabajo de Codex (2026-12-17):**
+1. **006** · el axioma de los libros (H).
+2. **003, rehecha** · el cajón del libro, la regla del pie, los datos del mapa y saltar no es leer (A, B y la base de C).
+3. **007** · la lupa (E).
+4. **008** · la biblioteca y la ficha del libro (F, G).
+
+En paralelo, la sesión de diseño hace los prototipos de la espina (C). Cuando Juan elija, va la tarea de dibujarla, y
+después el cajón general (D).
 
 **Decisiones**
 - Sin botón «Consultar a Claude» hasta la Fase 5. El tipo `consulta` del modelo queda listo.
