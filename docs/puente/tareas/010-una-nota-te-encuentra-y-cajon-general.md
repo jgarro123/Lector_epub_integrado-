@@ -92,10 +92,10 @@ Funcional, en el bloque PROVISIONAL. La sesión de diseño viste la ficha de la 
 ## Pruebas obligatorias
 - Unitarias (`core/cajon.test.ts`):
   - con un azar fijo: qué `r` lleva a la rama reciente y qué edad produce la rama del pasado;
-  - **estadística**, con un azar sembrado y unas 10 000 elecciones sobre un historial simulado de 3 años con una nota
-    por día:
-    - alrededor del 20 % más ~2 % salen de las últimas 8 semanas;
-    - la mitad más antigua del historial recibe entre el 50 % y el 60 %;
+  - **estadística**, con un azar sembrado, `descansoDias: 0` (para medir la distribución pura) y unas 10 000 elecciones
+    sobre un historial simulado de 3 años con una nota por día:
+    - de las últimas 8 semanas sale alrededor del 23 % (entre el 19 % y el 27 %);
+    - la mitad más antigua del historial recibe alrededor del 49 % (entre el 45 % y el 53 %);
     - cada trimestre recibe al menos una elección.
 
     Usa tolerancias holgadas para que la prueba no falle por azar;

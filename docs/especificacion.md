@@ -425,8 +425,8 @@ que también pueda aparecer una nota de hace unas semanas. Así se elige la nota
      **lo reciente siempre tiene su oportunidad**, sin importar cuántos años tenga el historial;
    - si no, una edad `u · H`, con `u` de una distribución Beta(1, `SESGO_PASADO`) y `SESGO_PASADO` = 0,7. Se sortea sin
      librerías: `u = 1 − (1 − r)^(1 / SESGO_PASADO)`, con `r` uniforme entre 0 y 1. Con 1 es uniforme; cuanto más
-     bajo, más pesa el pasado lejano. Con 0,7, la mitad de las veces sale de la mitad más antigua del historial, y aún
-     así cualquier momento es posible;
+     bajo, más pesa el pasado lejano. Con estos valores, en un historial de 3 años, cerca de la mitad de las
+     sorpresas salen de la mitad más antigua, cerca de una de cada cuatro de las últimas 8 semanas, y cualquier momento es posible;
    - si el historial es más corto que la ventana reciente, la edad es uniforme sobre todo el historial.
 3. **La nota** es la que tiene el `creadoEn` más cercano a ese momento. Si hay varias igual de cercanas, se elige al azar
    entre ellas.
