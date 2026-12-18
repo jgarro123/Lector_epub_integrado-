@@ -62,6 +62,11 @@ export class PantallaNotas {
         if (!abierto && this.libroId) this.cajon.abrir(origen);
       }),
       id => void this.enOrden(() => this.abrirFicha(id)),
+      lector,
+      () => void this.enOrden(async () => {
+        await this.cerrarEditores();
+        if (this.libroId) await this.hojas.abrirCuaderno(this.libroId);
+      }),
     );
     // La misma confirmación de IndexedDB cubre los cambios de todas las hojas.
     alGuardarCambio(cambio => {
@@ -225,6 +230,7 @@ export class PantallaNotas {
     const marcadores = document.querySelector<HTMLButtonElement>('.filtro-tipo[data-tipo="marcadores"]')!;
     marcadores.disabled = !cfi;
     $("lista-cajon").inert = !cfi;
+    $<HTMLButtonElement>("btn-espina").disabled = !cfi;
   }
 
   private async marcarPagina() {

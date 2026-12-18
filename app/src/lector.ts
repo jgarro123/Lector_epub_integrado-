@@ -40,7 +40,7 @@ interface VistaFoliate extends HTMLElement {
   next(): Promise<void>;
   prev(): Promise<void>;
   goTo(destino: string | number): Promise<unknown>;
-  resolveCFI(cfi: string): { index: number };
+  resolveCFI(cfi: string): { index: number; anchor?: (doc: Document) => Range };
   lastLocation?: Ubicacion;
   getCFI(index: number, range?: Range): string;
   addAnnotation(anotacion: Anotacion): Promise<unknown>;
@@ -50,6 +50,7 @@ interface VistaFoliate extends HTMLElement {
     dir?: string;
     metadata?: { title?: string | Record<string, string> };
     toc?: EntradaIndice[];
+    sections: { createDocument?(): Promise<Document>; linear?: string }[];
     resolveHref(href: string): { index: number } | null;
   };
   renderer: HTMLElement & {
@@ -93,6 +94,7 @@ export class Lector {
   private origenSalto?: string;
   private pausaLectura = false;
   private fracciones: number[] = [];
+  private longitud?: Promise<number>;
   private ultimaFraccion = 0; // dónde se está leyendo: sirve de fracción aproximada al subrayar
   private docSeleccion: Document | null = null; // documento (capítulo) con la selección actual
   private fraccionInicio = 0;
@@ -256,6 +258,90 @@ export class Lector {
     } catch {
       return nota;
     }
+  }
+
+  // Solo se recorre el EPUB al pedir la espina. Se lee una sección a la vez
+  // para no retener sus documentos ni retrasar la apertura del libro.
+  caracteresDelLibro() {
+    const vista = this.vista;
+    if (!vista) return Promise.resolve(0);
+    return this.longitud ??= (async () => {
+      let total = 0;
+      for (const seccion of vista.book.sections) {
+        if (this.vista !== vista) break;
+        if (seccion.linear === "no") continue;
+        try {
+          const doc = await seccion.createDocument?.();
+          total += doc?.body?.textContent?.length ?? 0;
+        } catch {
+          // Un recurso ilegible no debe impedir consultar el resto de las notas.
+        }
+      }
+      return total;
+    })();
+  }
+
+  // El número de página cambia con la letra y el ancho. Para capítulos que no
+  // están en pantalla paginamos solo ese capítulo, sin mover el lector ni emitir
+  // sus eventos de lectura. Los dos extremos del paginador son páginas de paso.
+  async paginasDeCapitulo(desde: number, hasta: number, notas: Nota[], cancelar: AbortSignal) {
+    const vista = this.vista;
+    const paginas = new Map<string, number>();
+    let total = 0;
+    if (!vista || vista.renderer.localName !== "foliate-paginator") return { total, paginas };
+    const medidor = document.createElement("foliate-paginator") as typeof vista.renderer & {
+      open(libro: Pick<VistaFoliate["book"], "dir" | "sections">): void;
+      goTo(destino: { index: number }): Promise<void>;
+      destroy(): void;
+      size: number;
+    };
+    const { clientWidth, clientHeight } = vista.renderer;
+    medidor.style.cssText = `position:fixed;inset:0;visibility:hidden;pointer-events:none;width:${clientWidth}px;height:${clientHeight}px`;
+    medidor.setAttribute("flow", "paginated");
+    for (const [nombre, valor] of Object.entries(this.disposicion)) medidor.setAttribute(nombre, valor);
+    // El lector ya registró las transformaciones de estilos en el EPUB.
+    // Pasar solo las secciones evita registrar otra por cada visita.
+    medidor.open({ dir: vista.book.dir, sections: vista.book.sections });
+    medidor.setStyles?.(this.estilos);
+    document.body.append(medidor);
+    const fracciones = this.fracciones;
+    try {
+      for (let index = 0; index < fracciones.length - 1; index++) {
+        const inicio = fracciones[index], fin = fracciones[index + 1];
+        if (inicio < desde || inicio >= hasta || fin <= inicio) continue;
+        if (cancelar.aborted || this.vista !== vista) break;
+        await medidor.goTo({ index });
+        const doc = medidor.getContents()[0]?.doc;
+        if (!doc) continue;
+        // Foliate aplica el fondo en el siguiente fotograma. Esperar también
+        // evita que intente consultar el documento después de destruirlo.
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        await doc.fonts.ready;
+        const cantidad = Math.max(1, (medidor.pages || 3) - 2);
+        for (const nota of notas) {
+          if (!nota.ancla || nota.ancla.fraccion < inicio || nota.ancla.fraccion >= fin) continue;
+          try {
+            const destino = vista.resolveCFI(nota.ancla.cfi);
+            const rect = destino.anchor?.(doc)?.getClientRects()[0];
+            if (rect && medidor.size && destino.index === index && doc.dir !== "rtl") {
+              const pagina = Math.floor(rect.left / medidor.size) + 1;
+              paginas.set(nota.id, total + Math.max(1, Math.min(cantidad, pagina)));
+            }
+          } catch {
+            // La posición relativa sirve también para anclas antiguas de otra edición.
+          }
+        }
+        total += cantidad;
+      }
+    } catch {
+      // Si la sección no se puede paginar, la ficha y su salto siguen disponibles.
+      total = 0;
+      paginas.clear();
+    } finally {
+      try { if (medidor.getContents().length) medidor.destroy(); }
+      finally { medidor.remove(); }
+    }
+    return { total, paginas };
   }
 
   get fraccionActual() {
@@ -580,6 +666,7 @@ export class Lector {
         continuaciones: [...tramos.slice(1), ultimo].map((t) => t.cfi),
         cita: [...tramos, ultimo].map((t) => t.cita).join("\n\n"),
         sufijo: ultimo.sufijo,
+        fraccionFin: ultimo.fraccionFin,
       };
     });
   }
@@ -593,6 +680,7 @@ export class Lector {
     this.contenedor.replaceChildren();
     this.vista = null;
     this.fracciones = [];
+    this.longitud = undefined;
     this.pausaLectura = false;
     this.origenSalto = undefined;
     this.eventos.alCambiarSalto?.(false);
@@ -609,6 +697,7 @@ function anclar(vista: VistaFoliate, index: number, rango: Range, fraccion: numb
   return {
     cfi: vista.getCFI(index, rango),
     fraccion,
+    fraccionFin: fraccionValida(vista.lastLocation?.fraction ?? fraccion),
     cita,
     ...contexto(rango, rango.startContainer.ownerDocument!),
   };

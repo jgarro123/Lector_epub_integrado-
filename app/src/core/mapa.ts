@@ -1,5 +1,5 @@
 // El cajón y la espina comparten estas coordenadas. No dependen del tamaño de pantalla.
-import type { EstiloMarca, Nota } from "./notas";
+import type { Ancla, EstiloMarca, Nota } from "./notas";
 
 export interface CapituloLibro {
   etiqueta: string;
@@ -52,7 +52,7 @@ function normalizar(texto: string) {
   return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-function sinMarkdown(texto: string) {
+export function sinMarkdown(texto: string) {
   return texto.replace(/^\s*(?:[-*] |#{1,6} )/gm, "")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/(\*\*|__|\*|_|`)(\S.*?)(?:\1)/g, "$2")
@@ -143,4 +143,11 @@ export function ordenarPorFecha(mapa: Mapa) {
 export function marcasDeRegla(mapa: Mapa) {
   return mapa.capitulos.flatMap(c => c.marcas.map(({ fraccion, tipo, tieneNota, color }) =>
     ({ fraccion, tipo, tieneNota, color })));
+}
+
+// Las versiones anteriores solo guardaban el inicio. También en una única página
+// la longitud de la cita permite distinguir una palabra de un pasaje largo.
+export function finDeTramo(ancla: Pick<Ancla, "fraccion" | "fraccionFin" | "cita">, caracteresDelLibro: number) {
+  const longitud = caracteresDelLibro > 0 ? ancla.cita.length / caracteresDelLibro : 0;
+  return Math.min(1, Math.max(ancla.fraccionFin ?? ancla.fraccion, ancla.fraccion + longitud));
 }

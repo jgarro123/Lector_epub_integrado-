@@ -153,7 +153,7 @@ test("un mismo arrastre sigue dos páginas y guarda una sola marca desde la pala
     };
   }));
   expect(notas).toHaveLength(1);
-  expect(notas[0].ancla).toMatchObject({ fraccion: inicio.fraccion, cita: final.seleccion });
+  expect(notas[0].ancla).toMatchObject({ fraccion: inicio.fraccion, fraccionFin: final.fraccion, cita: final.seleccion });
   await page.reload();
   await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
   await tocarSubrayado(page);
@@ -192,9 +192,31 @@ test("al cruzar capítulos los dos tramos abren, editan y borran la misma nota",
   await expect.poll(async () => (await estado(page)).seleccion).toBe("Capítulo");
   await page.locator("#btn-nota-seleccion").tap();
   await expect(page.locator("#globo-cita")).toHaveText(texto + "\n\nCapítulo");
+  const extremo = (await estado(page)).fraccion;
   await page.locator("#editor-nota").fill("Cruce de capítulo");
   await page.locator("#btn-cerrar-globo").tap();
   await expect(page.locator("#globo-nota")).toBeHidden();
+  const ancla = await page.evaluate(() => new Promise<{ fraccion: number; fraccionFin: number }>(resolve => {
+    const bd = indexedDB.open("mi-lector");
+    bd.onsuccess = () => {
+      const q = bd.result.transaction("notas").objectStore("notas").getAll();
+      q.onsuccess = () => { bd.result.close(); resolve(q.result[0].ancla); };
+    };
+  }));
+  expect(ancla.fraccionFin).toBe(extremo);
+  expect(ancla.fraccionFin).toBeGreaterThan(ancla.fraccion);
+  await mostrarBarras(page);
+  await page.locator("#btn-notas").tap();
+  await page.locator("#btn-espina").tap();
+  await expect(page.locator("#espina .aleta")).toHaveCount(1);
+  for (const cap of [0, 1]) {
+    await page.locator("#espina .vertebra-zona").nth(cap).tap();
+    await expect(page.locator("#espina .tramo")).toHaveCount(1);
+    await expect(page.locator("#espina .subrayado")).toContainText("Cruce de capítulo");
+    await page.locator("#espina .mini").tap();
+  }
+  await page.locator("#espina .volver-cajon").first().tap();
+  await page.locator("#btn-cerrar-cajon-libro").tap();
   await page.reload();
   await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
   await tocarSubrayado(page);

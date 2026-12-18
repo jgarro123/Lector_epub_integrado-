@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { construirMapa, filtrarMapa, marcasDeRegla, ordenarPorFecha } from "./mapa";
+import { construirMapa, finDeTramo, filtrarMapa, marcasDeRegla, ordenarPorFecha } from "./mapa";
 import type { Nota } from "./notas";
 
 const capitulos = [
@@ -80,5 +80,21 @@ describe("mapa de un libro", () => {
     expect(marcas).toHaveLength(6);
     expect(marcas[1]).toEqual({ tipo: "subrayado", fraccion: 0.2, color: "#ff0", tieneNota: false });
     expect(marcas[3].tieneNota).toBe(true);
+  });
+});
+
+describe("fin del tramo", () => {
+  const ancla = { fraccion: 0.2, cita: "abcde" };
+  it("usa el extremo de la última parte y da longitud a las selecciones de una página", () => {
+    expect(finDeTramo({ ...ancla, fraccionFin: 0.6 }, 100)).toBe(0.6);
+    expect(finDeTramo({ ...ancla, fraccionFin: 0.2 }, 100)).toBe(0.25);
+  });
+  it("estima el final de citas antiguas incluso si falla la lectura de las secciones", () => {
+    expect(finDeTramo(ancla, 100)).toBe(0.25);
+    expect(finDeTramo(ancla, 0)).toBe(0.2);
+  });
+  it("respeta la extensión de una cita larga y el límite del libro", () => {
+    expect(finDeTramo({ ...ancla, cita: "x".repeat(750) }, 1000)).toBeCloseTo(0.95);
+    expect(finDeTramo({ ...ancla, cita: "x".repeat(900) }, 1000)).toBe(1);
   });
 });

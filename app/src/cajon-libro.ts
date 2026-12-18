@@ -1,6 +1,8 @@
 import { construirMapa, filtrarMapa, marcasDeRegla, ordenarPorFecha,
   type CapituloLibro, type EntradaMapa, type Mapa, type MarcaMapa, type TipoFiltro } from "./core/mapa";
 import type { Nota } from "./core/notas";
+import { Espina } from "./espina";
+import type { Lector } from "./lector";
 import { abrirHoja } from "./hojas";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -30,7 +32,12 @@ export class CajonLibro {
   private porFecha = false;
   private origen?: HTMLElement;
 
-  constructor(abrir: (origen: HTMLElement) => void, elegir: (id: string) => void) {
+  private espina: Espina;
+
+  constructor(abrir: (origen: HTMLElement) => void, elegir: (id: string) => void,
+    lector: Lector, cuaderno: () => void) {
+    this.espina = new Espina(lector, elegir, cuaderno);
+    $("btn-espina").onclick = () => this.espina.abrir(this.titulo, this.mapa, this.notas);
     const boton = $("btn-notas");
     boton.onclick = () => abrir(boton);
     this.regla.onclick = () => abrir(this.regla);
@@ -104,7 +111,10 @@ export class CajonLibro {
       grupo.append(el);
     }
     this.regla.insertBefore(grupo, this.actual);
-    if (this.visible) this.pintar();
+    if (this.visible) {
+      this.pintar();
+      this.espina.actualizar(this.mapa, this.notas);
+    }
   }
 
   abrir(origen: HTMLElement) {
@@ -122,6 +132,7 @@ export class CajonLibro {
   alCerrar() {
     if (!this.visible) return;
     $("btn-notas").setAttribute("aria-expanded", "false");
+    this.espina.cerrar();
     this.origen?.focus({ preventScroll: true });
     this.lista.replaceChildren();
   }

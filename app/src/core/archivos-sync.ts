@@ -97,6 +97,7 @@ function registroValido(archivo: ArchivoCompartido, r: unknown): boolean {
         r.schemaVersion === SCHEMA_VERSION && Number.isSafeInteger(r.version) && r.version > 0 &&
         typeof r.borrado === "boolean" && fecha(r.creadoEn) && fecha(r.actualizadoEn) &&
         (r.tipo === "nota_libro" || (objeto(a) && typeof a.cfi === "string" && fraccion(a.fraccion) &&
+          (a.fraccionFin === undefined || fraccion(a.fraccionFin)) &&
           typeof a.cita === "string" && typeof a.prefijo === "string" && typeof a.sufijo === "string" &&
           (a.continuaciones === undefined || textos(a.continuaciones))));
     }

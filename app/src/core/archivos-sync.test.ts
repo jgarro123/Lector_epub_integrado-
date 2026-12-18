@@ -160,6 +160,17 @@ describe("Compatibilidad y límites de los archivos", () => {
     expect(vistos).toEqual({ id1: t1, id2: t1 });
   });
 
+  it("conserva fraccionFin en la versión 1 aunque otro dispositivo edite sin conocer el campo", () => {
+    const rango = { ...nota, ancla: { ...ancla, fraccionFin: 0.65 } };
+    const previa = leerCopia(ruta, { ...archivo, registros: [rango] });
+    const antigua = editarNota(nota, { contenido: "Revisada desde la versión anterior" }, new Date(t2));
+    const plan = ciclo("tablet", [previa], { notas: [antigua] });
+    const guardadas = guardar([previa], plan.subidas);
+    expect(ciclo("otro", guardadas).datos.notas).toMatchObject([
+      { schemaVersion: 1, contenido: antigua.contenido, ancla: rango.ancla },
+    ]);
+  });
+
   it("respeta extensiones desconocidas del archivo, la nota y el ancla, incluso al reintentar", () => {
     const extendida = { ...nota, extra: { valor: 7 }, ancla: { ...ancla, paginaImpresa: 42 } };
     const previa = leerCopia(ruta, { ...archivo, ajusteFuturo: "a", registros: [extendida] });
@@ -248,7 +259,7 @@ describe("Compatibilidad y límites de los archivos", () => {
   });
 
   it.each([{ libroId: "dos" }, { dispositivoId: "pc" }, { version: 0 }, { id: "" }, { tipo: "inventado" },
-    { ancla: { ...ancla, fraccion: 2 } }, { ancla: { ...ancla, continuaciones: [2] } }, { etiquetas: [1] },
+    { ancla: { ...ancla, fraccionFin: -1 } }, { ancla: { ...ancla, fraccion: 2 } }, { ancla: { ...ancla, continuaciones: [2] } }, { etiquetas: [1] },
     { schemaVersion: 2 }, { estilo: "otro" }, { borrado: "sí" }])(
     "un registro inválido impide sobrescribir todo el archivo (%#)", cambio => {
       expect(() => leerCopia(ruta, { ...archivo, registros: [marcador, { ...nota, ...cambio }] })).toThrow(/Registro/);

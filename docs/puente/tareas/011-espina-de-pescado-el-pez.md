@@ -1,6 +1,6 @@
 # 011 · La espina de pescado: el pez
 
-Estado: pendiente
+Estado: hecha
 Rama: codex/011-espina (desde la rama de la 003)
 Integrar: sí
 Publicar: no
@@ -78,17 +78,17 @@ colores, usando las variables del tema. Pon el CSS en un bloque propio y marcado
 (`/* ESPINA (tarea 011) */`), para que la sesión de diseño lo pula después sin buscarlo.
 
 ## Criterios de aceptación
-- [ ] El libro entero y el capítulo abierto se ven como el prototipo en teléfono horizontal, tablet y PC, con un libro
+- [x] El libro entero y el capítulo abierto se ven como el prototipo en teléfono horizontal, tablet y PC, con un libro
       denso (puedes reutilizar los datos de prueba del prototipo).
-- [ ] Los subrayados solos tienen su espina y su ficha con la cita, al mismo nivel que los comentados.
-- [ ] En un capítulo con 40 marcas largas, ninguna ficha se monta sobre otra y cada una queda cerca de su pasaje.
-- [ ] El lienzo se recorre en los dos ejes. Desplegar una ficha y pulsar «Ir al pasaje» salta sin guardar la
+- [x] Los subrayados solos tienen su espina y su ficha con la cita, al mismo nivel que los comentados.
+- [x] En un capítulo con 40 marcas largas, ninguna ficha se monta sobre otra y cada una queda cerca de su pasaje.
+- [x] El lienzo se recorre en los dos ejes. Desplegar una ficha y pulsar «Ir al pasaje» salta sin guardar la
       posición, y «Volver a donde ibas» regresa.
-- [ ] «Leer» muestra el capítulo como relato.
-- [ ] No hay ninguna cifra salvo el número de capítulo y la página en «Leer».
-- [ ] En el teléfono vertical se ve girada, con «Gira el teléfono».
-- [ ] `fraccionFin` viaja y se conserva en la sincronización sin subir `schemaVersion`.
-- [ ] `npm run verificar` en verde.
+- [x] «Leer» muestra el capítulo como relato.
+- [x] No hay ninguna cifra salvo el número de capítulo y la página en «Leer».
+- [x] En el teléfono vertical se ve girada, con «Gira el teléfono».
+- [x] `fraccionFin` viaja y se conserva en la sincronización sin subir `schemaVersion`.
+- [x] `npm run verificar` en verde.
 
 ## Pruebas obligatorias
 - Unitarias:

@@ -182,13 +182,29 @@
         </div>
         <div id="vista-cajon" role="group" aria-label="Vista">
           <button aria-pressed="true">Lista</button>
-          <button disabled>Espina · Pronto</button>
+          <button id="btn-espina" aria-pressed="false" aria-controls="espina">Espina</button>
         </div>
       </div>
       <p id="cajon-vacio" hidden>Aún no has marcado nada en este libro</p>
       <p id="cajon-sin-resultados" role="status" hidden>No hay marcas con estos filtros.</p>
       <div id="lista-cajon"></div>
     </section>
+
+    <dialog id="espina" aria-label="Espina del libro">
+      <div class="pantalla">
+        <div class="barra-espina">
+          <button class="volver-cajon">‹ Cajón</button>
+          <i class="titulo"></i>
+          <button class="volver-libro" hidden>← Todo el libro</button>
+          <div class="interruptor" role="group" aria-label="Vista">
+            <button class="volver-cajon" aria-pressed="false">Lista</button>
+            <button class="activo" aria-pressed="true">Espina</button>
+          </div>
+        </div>
+        <div class="lienzo"></div>
+      </div>
+      <div class="girar"><span class="telefono-ico"></span><b>Gira el teléfono</b><span>la espina se lee a lo largo</span></div>
+    </dialog>
 
     <button id="btn-volver-salto" hidden>← Volver a donde ibas</button>
 

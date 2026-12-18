@@ -11,6 +11,7 @@ export interface Ancla {
   cfi: string; // posición exacta en formato EPUB CFI: es la que manda
   continuaciones?: string[]; // un CFI más por cada documento del EPUB que cruza el pasaje
   fraccion: number; // de 0 a 1, para dibujar la regla y la espina sin abrir el libro
+  fraccionFin?: number; // última página del rango, también si cruza documentos del EPUB
   cita: string; // el texto subrayado
   prefijo: string; // unas palabras antes y después, para reencontrar el texto
   sufijo: string; //   si el cfi deja de funcionar (enfoque W3C Web Annotation)
