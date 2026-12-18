@@ -100,7 +100,12 @@ function construirLibro() {
       f = Math.min(0.99, Math.max(0.01, f));
       const x = enCap(c, f);
       if (x > AQUI) continue;
-      marcas.push({ id: id++, tipo: "subrayado", cap: ci, x, color: color(), estilo: estilo(), cita: elegir(CITAS), fecha: fecha() });
+      // Subrayados de largo realista: de una frase a media página (Juan subraya pasajes largos)
+      const r = azar(), frases = r < 0.25 ? 1 : r < 0.6 ? 2 : r < 0.85 ? 3 : 4 + Math.floor(azar() * 3);
+      const cita = Array.from({ length: frases }, () => elegir(CITAS)).join(azar() < 0.5 ? ", " : ". ");
+      // dónde termina: unos 1.800 caracteres por página
+      const fin = Math.min(c.hasta, x + (cita.length / (c.paginas * 1800)) * (c.hasta - c.desde) * 1.0);
+      marcas.push({ id: id++, tipo: "subrayado", cap: ci, x, fin, color: color(), estilo: estilo(), cita, fecha: fecha() });
     }
   });
   // 26 de esos subrayados llevan nota (más probable en los capítulos densos)
@@ -177,6 +182,14 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 // ---------------------------------------------------------------------------------------------
 // Montaje del prototipo
+/** El aviso del salto: «Saltaste… ← Volver a donde ibas». */
+function mostrarSalto(cap) {
+  const s = document.querySelector("#salto");
+  s.innerHTML = `<span>Saltaste al capítulo ${ROMANOS[cap]}: la nota se abre ahí. Saltar no cuenta como leer.</span><button>← Volver a donde ibas</button>`;
+  s.hidden = false;
+  s.querySelector("button").onclick = () => (s.hidden = true);
+}
+
 function montar(cfg) {
   const estado = { dispositivo: "tablet", vista: "normal", modo: "claro", cap: CAP_DENSO };
   document.body.innerHTML = `
@@ -245,10 +258,7 @@ function montar(cfg) {
     marco.querySelector(".volver-libro")?.addEventListener("click", () => { estado.vista = "normal"; pintar(); });
     marco.querySelectorAll("[data-saltar]").forEach((el) => el.addEventListener("click", (e) => {
       e.stopPropagation();
-      const s = marco.querySelector("#salto");
-      s.innerHTML = `<span>Saltaste al capítulo ${ROMANOS[+el.dataset.cap]}: la nota se abre ahí. Saltar no cuenta como leer.</span><button>← Volver a donde ibas</button>`;
-      s.hidden = false;
-      s.querySelector("button").onclick = () => (s.hidden = true);
+      mostrarSalto(+el.dataset.cap);
     }));
   }
 
