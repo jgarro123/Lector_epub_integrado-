@@ -463,6 +463,70 @@ después del cajón del libro y de la espina.
 En paralelo, la sesión de diseño hace los prototipos de la espina (C). Cuando Juan elija, va la tarea de dibujarla, y
 después el cajón general (D).
 
+*Actualización del 2026-12-18:* el orden lo reemplaza «2.4 Arquitectura de la experiencia», más abajo. El cajón general
+(D) se adelanta y va antes de la espina.
+
+**2.4 Arquitectura de la experiencia (decidida el 2026-12-18).** Juan pidió una propuesta experta que no siguiera al pie
+de la letra sus palabras. Principio: **la página manda.** Mientras se lee, nada compite con el texto. Las herramientas
+aparecen cuando se piden y caben en tres botones.
+
+*1. Leyendo (todos los dispositivos):*
+- La pantalla está limpia: barra y pie ocultos. Es el modo compacto actual generalizado.
+- Tocar el borde izquierdo o el derecho pasa de página. Deslizar también.
+- Tocar el centro muestra u oculta las barras. Es el estándar de los lectores, así que no hay que aprender nada.
+- **Marcador = doblar la esquina:** un toque en la esquina superior derecha de la página la dobla o la desdobla. La
+  esquina doblada se ve en las páginas marcadas. Reemplaza «Marcar esta página» del menú.
+- Se mantienen mantener pulsado y arrastrar para subrayar, y pellizcar para hojear (cuando se apruebe).
+- La pestaña «MI» del modo compacto deja de hacer falta: la reemplaza el toque en el centro.
+
+*2. Las barras, cuando se piden:*
+- Arriba: volver · título · **lupa** · **notas** · **Aa**. No hay más botones.
+- Abajo: la **regla del pie**, con el avance, las marcas y el capítulo. Tocarla abre el cajón del libro.
+- **El botón de notas abre el cajón del libro directamente.** Desaparece el menú de cuatro opciones:
+  - los marcadores son un filtro del cajón;
+  - «Nota de este capítulo» y «Nueva entrada de cuaderno» son acciones dentro del cajón.
+- **Las hojas** (cajón, lupa, Aa, notas):
+  - con la pantalla horizontal y al menos 900 px de ancho, salen como **panel lateral derecho**, con el libro visible;
+  - en vertical o en pantallas estrechas, salen **desde abajo**.
+- **Del cajón a la espina:** un interruptor «Lista | Espina» arriba del cajón. La espina ocupa toda la pantalla, en
+  horizontal.
+- **«← Volver a donde ibas»** (salto, punto A) flota sobre la regla, aunque las barras estén ocultas.
+
+*3. Fuera del libro: un fichero con tres pestañas.* Son **LIBROS · NOTAS · REGISTRO**, pestañas de cartón como las de un
+fichero de biblioteca. No lleva barra de iconos abajo: es lo que hace genérica una app.
+- **LIBROS:**
+  - la búsqueda, el orden y los filtros (punto F);
+  - las fichas con su botón de información (punto G);
+  - **una vez al día**, una fichita discreta arriba con «Una nota te encontró», que se puede descartar. Si saliera
+    siempre, dejaría de ser sorpresa.
+- **NOTAS:** el cajón general (punto D). Abre con «una nota te encontró» y debajo está el fichero de todas las notas.
+- **REGISTRO:** la historia por años, más adelante. Hasta entonces, la pestaña no aparece.
+- **Drive deja de ser un botón** y pasa a ser un sello pequeño de estado: «al día», «sincronizando», «sin conexión» o
+  «revisar». Al tocarlo se abre el panel de Drive. «Añadir libro» queda como un «+».
+
+*4. En el PC:* flechas o AvPág para pasar página; Ctrl+F para la lupa; N para las notas; Esc para cerrar la hoja abierta.
+
+*Descartado, con su motivo:*
+- Deslizar para cambiar de pantalla: choca con pasar página. Cambiar de vista siempre es con algo visible.
+- Una barra flotante con muchas opciones: tapa el texto y obliga a recordar iconos.
+- Gestos secretos: nadie los descubre.
+
+*Principio sobre medir (Juan, 2026-12-18):* la app no debe sentirse como un tablero de indicadores. **Registrar no es
+mostrar.** Se siguen guardando los días de lectura y los demás datos, porque lo que no se guarda no se recupera. Las
+pantallas deciden caso a caso qué se muestra, y Juan decidirá más adelante qué mediciones quitar o suavizar. Se
+prefiere el relato («lo empezaste en febrero, en la tablet») a los contadores, las rachas y los totales.
+
+**Orden de trabajo de Codex (actualizado el 2026-12-18):**
+1. **006** · los libros en todos los dispositivos (H).
+2. **009** · la navegación: lectura limpia, toques, esquina, barras, hojas, pestañas, el sello de Drive y los atajos
+   (2.4).
+3. **003** · el cajón del libro, la regla y saltar no es leer (A, B), ya sobre la navegación nueva.
+4. **007** · la lupa (E).
+5. **008** · la biblioteca y la ficha del libro (F, G).
+6. **010** · el cajón general y «una nota te encuentra» (D).
+
+La espina (C) va cuando Juan elija un prototipo de diseño.
+
 **Decisiones**
 - Sin botón «Consultar a Claude» hasta la Fase 5. El tipo `consulta` del modelo queda listo.
 - Búsqueda en notas: dentro del cajón (2.3).

@@ -4,7 +4,7 @@ Estado: pendiente
 Rama: codex/008-biblioteca (desde la rama de la 006)
 Integrar: sí
 Publicar: no
-Orden: después de la 007
+Orden: 006 → 009 → 003 → 007 → 008 → 010 (actualizado el 2026-12-18)
 
 ## Objetivo
 Encontrar libros sin saturar la pantalla. Cada libro tiene además su **ficha**, con los datos del EPUB y la historia
@@ -67,7 +67,16 @@ de Juan con ese libro.
   - Quitar del dispositivo. Mueve aquí el «Quitar» de la tarjeta, para despejarla.
   - Tocar el autor aplica el filtro por autor.
 
-### 3. Estilo
+### 3. Ajustes del 2026-12-18 (§8.3, 2.4)
+- La biblioteca vive en la pestaña **LIBROS** del fichero (de la 009). La búsqueda, el orden y los filtros van dentro
+  de esa pestaña.
+- **Registrar no es mostrar.** Juan no quiere que la app se sienta como un tablero de indicadores.
+  - Calcula todos los datos de «Tu experiencia» en una función pura y pruébala.
+  - En la pantalla, cada dato va en su propio elemento (`[data-dato="dias|tiempo|notas|…"]`), para poder ocultarlo
+    o convertirlo en relato sin tocar la lógica.
+  - Juan y diseño decidirán después qué se muestra y cómo. No añadas rachas, metas ni comparaciones.
+
+### 4. Estilo
 Funcional y mínimo, en el bloque PROVISIONAL. La sesión de diseño viste la ficha y los controles.
 
 ## Criterios de aceptación

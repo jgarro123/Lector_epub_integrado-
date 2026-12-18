@@ -1,0 +1,91 @@
+# 010 · Una nota te encuentra y el cajón general
+
+Estado: pendiente
+Rama: codex/010-cajon-general (desde la rama de la 008)
+Integrar: sí
+Publicar: no
+Orden: 006 → 009 → 003 → 007 → 008 → **010** (actualizado el 2026-12-18)
+
+## Objetivo
+La sorpresa que Juan imaginó desde el principio: al entrar a NOTAS, **una nota suya lo encuentra**, con su contexto
+(«la escribiste hace dos años, en la tablet»). Debajo está el fichero de todas sus notas, de todos los libros. Además,
+una vez al día, una fichita discreta asoma en LIBROS.
+
+## Contexto
+- La especificación §2.2.1 («El cajón» y el requisito 3, `vistaEn` local) y §8.3, puntos 2.3 D y 2.4 (pestaña NOTAS,
+  y la fichita diaria en LIBROS).
+- Reutiliza:
+  - de la 003: `filtrarMapa` o su lógica de texto sin tildes, y «saltar no es leer»;
+  - de la 009: la pestaña NOTAS y el mecanismo de hojas;
+  - los nombres de los equipos, de los archivos `dispositivos`.
+- **Registrar no es mostrar** (2.4): el contexto se cuenta como relato, no como cifras.
+
+## Qué hacer
+
+### 1. Núcleo: `app/src/core/cajon.ts` (puro)
+- `elegirNotaAlAzar(notas, vistas, ahora, azar)` elige **con criterio**:
+  - entran solo notas con contenido: al margen, de capítulo, subrayados con nota, marcadores con nota y entradas del
+    cuaderno. No entran los subrayados sin nota, las borradas ni las de Claude (esas llegan en la fase 5);
+  - el peso crece con la antigüedad de `creadoEn` y con el tiempo sin verse (`vistaEn`). Una nota nunca vista pesa
+    como muy antigua;
+  - **nunca repite la última mostrada**;
+  - el azar se inyecta (`azar: () => number`) para poder probarlo.
+- `contextoDeNota(nota, libro, dispositivos, ahora)` devuelve un relato: «La escribiste hace dos años, en la tablet,
+  en el capítulo 4 de *Cien años de soledad*». Las fechas son humanas: hoy, ayer, hace 3 semanas, en marzo, hace dos
+  años. **Sin porcentajes ni conteos.**
+
+### 2. `vistaEn`, local y sin sincronizar
+- Una tabla o clave local por nota, con la fecha en que se mostró por última vez en la sorpresa. **No viaja a Drive.**
+- Si hace falta una versión nueva de IndexedDB, migra sin perder datos y pruébalo.
+
+### 3. La pestaña NOTAS
+- Arriba, `article#nota-te-encontro`:
+  - la cita (si tiene), el contenido, el libro con su color y el relato del contexto;
+  - `button#btn-otra-nota` («Otra»), que elige otra;
+  - `button#btn-ir-a-nota` («Leer ahí»), que abre el libro y **salta** al pasaje con la nota abierta.
+- Debajo, el fichero de todas las notas, en `div#fichero-notas`:
+  - filtros por libro (`select#filtro-libro` o fichas), por tipo (los de la 003) y una búsqueda de texto sin tildes ni
+    mayúsculas;
+  - orden por fecha, de la más reciente a la más antigua;
+  - cada ficha: `li.ficha-nota[data-nota-id][data-libro]`, con el extracto, el libro y la fecha humana. Tocarla hace
+    lo mismo que «Leer ahí».
+- Sin notas: una invitación («Tus notas aparecerán aquí cuando subrayes y escribas al leer»), no una disculpa.
+
+### 4. La fichita diaria en LIBROS
+- `aside#sorpresa-diaria`, arriba de la biblioteca: «Una nota te encontró», con un extracto corto. Tocarla lleva a
+  NOTAS con esa misma nota. Tiene una × para descartarla.
+- Sale **como máximo una vez al día local**. Si se descarta, no vuelve ese día. Sin notas elegibles, no aparece.
+
+### 5. Estilo
+Funcional, en el bloque PROVISIONAL. La sesión de diseño viste la ficha de la sorpresa, que tiene prototipo en
+`diseno/prototipos/d-notas.html`.
+
+## Criterios de aceptación
+- [ ] Con varias notas, la elegida favorece las antiguas y las no vistas, y nunca repite la anterior.
+- [ ] El contexto se lee como una frase humana, sin cifras de medición.
+- [ ] «Leer ahí» abre el libro, salta al pasaje y abre la nota sin guardar la posición.
+- [ ] El fichero filtra por libro, tipo y texto en todos los libros.
+- [ ] La fichita diaria aparece una vez al día y respeta el descarte.
+- [ ] `vistaEn` no aparece en ningún archivo que viaje a Drive.
+- [ ] `npm run verificar` en verde.
+
+## Pruebas obligatorias
+- Unitarias (`core/cajon.test.ts`):
+  - los pesos y el orden con un azar fijo;
+  - que no repite;
+  - la exclusión de los tipos que no entran;
+  - las fechas humanas en los bordes (ayer, el cambio de año, hace mucho);
+  - el relato con y sin nombre de equipo.
+- Unitarias de sincronización: `vistaEn` nunca entra en los lotes.
+- E2E (`e2e/cajon-general.spec.ts`):
+  1. Dos libros con notas.
+  2. Abrir NOTAS: hay una nota con su relato. Pulsar «Otra»: cambia.
+  3. «Leer ahí» abre el libro correcto en el pasaje, con la posición guardada intacta.
+  4. Filtrar el fichero por libro y buscar un texto.
+  5. Fichita diaria: aparece, se descarta y no vuelve ese día (con el reloj simulado).
+
+## Fuera de alcance
+- Las notas de Claude y las consultas (fase 5).
+- Las etiquetas y los enlaces.
+- El registro.
+- El diseño visual.

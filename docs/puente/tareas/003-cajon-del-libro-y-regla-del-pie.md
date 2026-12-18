@@ -1,10 +1,10 @@
 # 003 · Cajón del libro, regla del pie y datos del mapa (rehecha el 2026-12-17)
 
 Estado: pendiente
-Rama: codex/003-cajon-del-libro (desde la rama con la 004 y la 006)
+Rama: codex/003-cajon-del-libro (desde la rama de la 009)
 Integrar: sí
 Publicar: no (Juan decide)
-Orden: va después de la 006 y antes de la 007
+Orden: 006 → 009 → **003** → 007 → 008 → 010 (actualizado el 2026-12-18)
 
 ## Objetivo
 Desde dentro de un libro, ver y recorrer **todo** lo que marcaste: subrayados, notas, marcadores y cuaderno. Se entra
@@ -55,8 +55,16 @@ por un cajón simple, el historial del libro. La espina de pescado vendrá despu
   - Deja una función reutilizable: la usarán la lupa (007), la espina y los marcadores.
 
 ### 3. El cajón del libro (vista funcional)
-- Se abre con un botón nuevo, **«Todas las notas»**, el primero de `#menu-notas` (`#btn-todas-notas`), y al tocar la
-  regla.
+- **Ajuste del 2026-12-18 (§8.3, 2.4):** el botón de notas de la barra (`#btn-notas`) abre el cajón **directamente**,
+  y también se abre al tocar la regla. **El menú `#menu-notas` desaparece.** Lo que tenía pasa al cajón:
+  - «Nota de este capítulo»: `button#btn-cajon-capitulo`, que abre `#hoja-capitulo` del capítulo actual;
+  - «Nueva entrada de cuaderno»: `button#btn-cajon-cuaderno`, que abre el cuaderno con una entrada nueva;
+  - «Ver marcadores» pasa a ser el filtro Marcadores;
+  - «Marcar esta página» se hace doblando la esquina, ya resuelto en la 009.
+
+  Si `#hoja-marcadores` queda sin uso, retírala. Ajusta las pruebas que usaban el menú.
+- Con la pantalla horizontal y al menos 900 px de ancho, el cajón sale como panel lateral derecho; si no, desde abajo.
+  Usa el mecanismo de hojas de la 009.
 - Va en `section#hoja-cajon-libro.hoja.hoja-notas`, con `#titulo-cajon-libro` (el título del libro y el total) y
   `#btn-cerrar-cajon-libro`. Lleva:
   - `#filtros-cajon` con los botones de tipo `button.filtro-tipo[data-tipo][aria-pressed]`, una fila de colores
@@ -69,8 +77,8 @@ por un cajón simple, el historial del libro. La espina de pescado vendrá despu
     - el grupo del cuaderno va al final, en `section.capitulo-cajon[data-capitulo="cuaderno"]`;
     - por fecha: una sola `ol`, cada ficha con su fecha y su capítulo;
   - `#cajon-vacio` («Aún no has marcado nada en este libro») y `#cajon-sin-resultados` cuando un filtro no deja nada;
-  - `button#btn-ver-espina` («Ver como espina»): **visible pero desactivado**, con el texto «Pronto». Lo activará la
-    tarea de la espina.
+  - un interruptor «Lista | Espina» (`#vista-cajon`): «Espina» se ve, pero dice «Pronto» y no hace nada. Lo
+    activará la tarea de la espina.
 - Tocar una ficha:
   1. guarda cualquier nota pendiente;
   2. cierra el cajón;

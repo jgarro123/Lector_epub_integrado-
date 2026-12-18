@@ -4,7 +4,7 @@ Estado: pendiente
 Rama: codex/007-lupa (desde la rama de la 003, porque reutiliza su «saltar no es leer»)
 Integrar: sí
 Publicar: no
-Orden: después de la 003
+Orden: 006 → 009 → 003 → 007 → 008 → 010 (actualizado el 2026-12-18)
 
 ## Objetivo
 Una lupa en la barra de lectura para buscar palabras, frases y nombres dentro del libro. Juan la considera

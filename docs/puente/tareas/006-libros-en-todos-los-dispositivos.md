@@ -4,7 +4,7 @@ Estado: pendiente
 Rama: codex/006-libros-en-todos (desde `codex/drive-sincronizacion`, que ya tiene la 004)
 Integrar: no (Juan decide cuándo integrar 004 y 006 juntas)
 Publicar: no
-Orden: primera de la serie del 2026-12-17 (006, 003, 007, 008)
+Orden: 006 → 009 → 003 → 007 → 008 → 010 (actualizado el 2026-12-18)
 
 ## Objetivo
 Axioma de Juan: **si hay un libro nuevo en la biblioteca, todos los dispositivos lo descargan solos y lo tienen en
