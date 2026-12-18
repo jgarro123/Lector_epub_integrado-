@@ -123,8 +123,8 @@ export class Drive {
     return id;
   }
 
-  async descargarEpub(id: string): Promise<Blob> {
-    return (await this.llamar(`${API}/${encodeURIComponent(id)}?alt=media`)).blob();
+  async descargarEpub(id: string, signal?: AbortSignal): Promise<Blob> {
+    return (await this.llamar(`${API}/${encodeURIComponent(id)}?alt=media`, { signal })).blob();
   }
 
   // appDataFolder rechaza trashed=true. Renombrar dentro de esa misma carpeta

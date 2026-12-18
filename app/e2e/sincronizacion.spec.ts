@@ -15,6 +15,8 @@ function crearDrive() {
   let subidas = 0;
   let sinRed = false;
   let errorEpub = false;
+  let fallarDescarga = false;
+  let esperaDescarga: Promise<void> | undefined;
   let consultas = 0;
   let esperaAvance: Promise<void> | undefined;
   const avances: string[] = [];
@@ -42,6 +44,11 @@ function crearDrive() {
       }
       if (req.method() === "GET" && id === "epub") {
         descargas++;
+        if (fallarDescarga) {
+          fallarDescarga = false;
+          return ruta.fulfill({ status: 500, body: "error simulado" });
+        }
+        if (esperaDescarga) await esperaDescarga;
         return ruta.fulfill({ path: archivo, contentType: "application/epub+zip" });
       }
       if (req.method() === "GET") return ruta.fulfill({ body: archivos.get(id)!.contenido });
@@ -80,6 +87,8 @@ function crearDrive() {
     });
   }
   return { conectar, archivos, carpetas, descargas: () => descargas, subidas: () => subidas,
+    fallarDescargaUnaVez: () => { fallarDescarga = true; },
+    demorarDescarga: (espera: Promise<void>) => { esperaDescarga = espera; },
     avances, demorarAvance: (espera: Promise<void>) => { esperaAvance = espera; },
     fallarEpub: (valor: boolean) => { errorEpub = valor; }, consultas: () => consultas,
     red: (disponible: boolean) => { sinRed = !disponible; } };
@@ -100,7 +109,7 @@ async function cuaderno(page: Page) {
   await page.locator("#btn-cuaderno").click();
 }
 
-test("sincronizar un libro y su cuaderno con otro perfil, descargar al tocar y volver a leer sin red", async ({ page, context, browser }) => {
+test("el otro perfil descarga solo el libro y puede abrirlo por primera vez sin red", async ({ page, context, browser }) => {
   test.setTimeout(75000);
   const drive = crearDrive();
   await drive.conectar(context);
@@ -123,9 +132,17 @@ test("sincronizar un libro y su cuaderno con otro perfil, descargar al tocar y v
     const otra = await pc.newPage();
     await otra.goto(new URL("/", page.url()).href);
     await activar(otra);
-    expect(drive.descargas()).toBe(0);
     const abrir = otra.locator(".libro-abrir");
-    await expect(abrir).toHaveAccessibleName(/Descargar y abrir/);
+    await expect(otra.locator(".libro:not([data-descarga])")).toHaveCount(1);
+    expect(drive.descargas()).toBe(1);
+    // En Tauri los módulos de la app (incluido el paginador de Foliate)
+    // se leen del paquete local. En esta prueba solo Vite hace ese papel.
+    await pc.route(new URL(otra.url()).origin + "/**", async ruta => {
+      if (ruta.request().resourceType() !== "script") return ruta.continue();
+      return ruta.fulfill({ response: await ruta.fetch() });
+    });
+    drive.red(false);
+    await pc.setOffline(true);
     await abrir.click();
     await expect(otra.locator("#progreso")).toContainText("%");
     expect(drive.descargas()).toBe(1);
@@ -133,7 +150,6 @@ test("sincronizar un libro y su cuaderno con otro perfil, descargar al tocar y v
     await expect(otra.locator("#lista-cuaderno")).toContainText("Anotado en la tablet");
     await otra.locator("#btn-cerrar-cuaderno").click();
     await otra.locator("#btn-biblioteca").click();
-    drive.red(false);
     await abrir.click();
     await expect(otra.locator("#progreso")).toContainText("%");
     await cuaderno(otra);
@@ -147,7 +163,7 @@ test("sincronizar un libro y su cuaderno con otro perfil, descargar al tocar y v
     await expect(otra.locator("#drive-estado")).toContainText("Sin conexión");
     await expect(otra.locator("#drive-detalle")).toContainText("pendientes");
     drive.red(true);
-    await otra.evaluate(() => window.dispatchEvent(new Event("online")));
+    await pc.setOffline(false);
     await expect(otra.locator("#drive-estado")).toHaveText("Sincronización completada.");
     await expect(otra.locator("#drive-detalle")).not.toContainText("pendientes");
     expect(drive.subidas()).toBe(1);
@@ -162,6 +178,97 @@ test("sincronizar un libro y su cuaderno con otro perfil, descargar al tocar y v
     await expect(page.locator("#lista-cuaderno li")).toHaveCount(2);
   } finally {
     await pc.close();
+  }
+});
+
+for (const intento of ["reintento", "prioridad"]) {
+  test("descarga automática en dos perfiles con " + intento, async ({ page, context, browser }) => {
+    test.setTimeout(60000);
+    const drive = crearDrive();
+    await drive.conectar(context);
+    await escribirSinActivar(page);
+    await activar(page);
+    const segundo = await browser.newContext();
+    let soltar!: () => void;
+    const espera = new Promise<void>(resolver => { soltar = resolver; });
+    try {
+      await drive.conectar(segundo);
+      const otra = await segundo.newPage();
+      await otra.goto(new URL("/", page.url()).href);
+      if (intento === "reintento") drive.fallarDescargaUnaVez();
+      else drive.demorarDescarga(espera);
+      await activar(otra);
+      const tarjeta = otra.locator(".libro");
+      await expect.poll(() => notasGuardadas(otra)).toEqual(["Esta nota viaja primero"]);
+      if (intento === "reintento") {
+        await expect(tarjeta).toHaveAttribute("data-descarga", "error");
+        await otra.locator("#btn-drive").click();
+        await expect(otra.locator("#drive-avisos")).toContainText("No se pudo descargar");
+        expect(drive.descargas()).toBe(1);
+        await otra.locator("#btn-sincronizar").click();
+        await expect(otra.locator("#drive-avisos")).toBeHidden();
+        await otra.locator("#btn-cerrar-drive").click();
+        await expect(tarjeta).not.toHaveAttribute("data-descarga", /.+/);
+        expect(drive.descargas()).toBe(2);
+        await tarjeta.locator(".libro-quitar").click();
+        await tarjeta.locator(".libro-quitar").click();
+        await expect(tarjeta).toHaveCount(0);
+        await otra.locator("#btn-drive").click();
+        const consultas = drive.consultas();
+        await otra.locator("#btn-sincronizar").click();
+        await expect.poll(() => drive.consultas()).toBeGreaterThan(consultas);
+        await expect(otra.locator("#btn-sincronizar")).toBeEnabled();
+        await expect(tarjeta).toHaveCount(0);
+        expect(drive.descargas()).toBe(2);
+      } else {
+        await expect(tarjeta).toHaveAttribute("data-descarga", "descargando");
+        const abrir = tarjeta.locator(".libro-abrir");
+        await expect(abrir).toHaveAccessibleName(/Descargar y abrir/);
+        await abrir.click();
+        await expect(otra.locator("#estado-libro")).toContainText("Descargando");
+        soltar();
+        await expect(otra.locator("#progreso")).toContainText("%");
+        expect(drive.descargas()).toBe(1);
+      }
+      expect(drive.subidas()).toBe(1);
+    } finally {
+      soltar();
+      await segundo.close();
+    }
+  });
+}
+
+test("al ocultar la app se interrumpe el EPUB y al volver se descarga sin tocarlo", async ({ page, context, browser }) => {
+  test.setTimeout(60000);
+  const drive = crearDrive();
+  await drive.conectar(context);
+  await escribirSinActivar(page);
+  await activar(page);
+  const segundo = await browser.newContext();
+  let soltar!: () => void;
+  drive.demorarDescarga(new Promise<void>(resolver => { soltar = resolver; }));
+  try {
+    await drive.conectar(segundo);
+    const otra = await segundo.newPage();
+    await otra.goto(new URL("/", page.url()).href);
+    const ocultar = (oculta: boolean) => otra.evaluate(valor => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: valor });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, oculta);
+    await activar(otra);
+    await expect.poll(drive.descargas).toBe(1);
+    const tarjeta = otra.locator(".libro");
+    await ocultar(true);
+    await expect(tarjeta).toHaveAttribute("data-descarga", "pendiente");
+    soltar();
+    expect(drive.descargas()).toBe(1);
+    await ocultar(false);
+    await expect(otra.locator(".libro:not([data-descarga])")).toHaveCount(1);
+    await expect(otra.locator("#drive-avisos")).toBeEmpty();
+    expect(drive.descargas()).toBe(2);
+  } finally {
+    soltar();
+    await segundo.close();
   }
 });
 

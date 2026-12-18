@@ -7,6 +7,7 @@ import type { Pendiente } from "./cola-sync";
 import { planificarSincronizacion } from "./core/archivos-sync";
 import { actualizarCopias, comprobarConexion, escribirCopia } from "./inventario-sync";
 import { calcularLibroId } from "./core/huella";
+import { HuellaIncorrecta } from "./cola-descargas";
 import { rutas } from "./core/rutas";
 import type { Libro } from "./core/modelo";
 import type { LeerMetadatos } from "./biblioteca";
@@ -153,16 +154,21 @@ export async function sincronizarDrive(
 
 export async function abrirDesdeDrive(
   drive: Pick<Drive, "cuenta" | "descargarEpub">, libro: Libro, metadatos: LeerMetadatos,
+  signal?: AbortSignal,
 ) {
   const cuenta = await cuentaActiva();
   if (!cuenta || !libro.driveFileId) throw new Error("Conecta Drive y sincroniza para descargar este libro.");
   if (await drive.cuenta() !== cuenta) throw new Error("Vuelve a conectar la cuenta de esta biblioteca.");
   // Drive devuelve un Blob sin nombre. Foliate consulta la extensión del File
   // tanto al abrirlo por primera vez como al recuperarlo de IndexedDB.
-  const blob = await drive.descargarEpub(libro.driveFileId);
+  signal?.throwIfAborted();
+  const blob = await drive.descargarEpub(libro.driveFileId, signal);
+  signal?.throwIfAborted();
   const epub = new File([blob], libro.nombreArchivo || "libro.epub", { type: "application/epub+zip" });
-  if (await calcularLibroId(epub) !== libro.libroId) throw new Error("El EPUB descargado no coincide con el libro.");
+  if (await calcularLibroId(epub) !== libro.libroId) throw new HuellaIncorrecta("El EPUB descargado no coincide con el libro.");
+  signal?.throwIfAborted();
   const { portada } = await metadatos(epub);
+  signal?.throwIfAborted();
   await guardarDescarga(libro.libroId, epub, portada);
   return epub;
 }

@@ -80,8 +80,10 @@ montarModoCompacto();
 
 const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
   abrir: (libroId) => abrirLibro(libroId),
+  estadoDescarga: (id) => panelDrive.estadoDescarga(id),
   quitar: async (libroId) => {
     await quitarLibro(libroId);
+    panelDrive.quitarDescarga(libroId);
     await biblioteca.mostrar();
   },
 });
@@ -136,7 +138,8 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol) {
     $("estado-libro").textContent = "Descargando «" + libro.titulo + "»…";
     $("estado-libro").hidden = false;
   }
-  const epub = archivo ?? await panelDrive.descargar(libro, leerMetadatos);
+  const epub = archivo ?? await panelDrive.descargar(libro);
+  if (apertura !== turno) return;
   $("estado-libro").hidden = true;
   restaurando = reabrir && !!avance;
   posicionAlArrancar = reabrir ? avance?.cfi : undefined;
@@ -259,6 +262,6 @@ if (!reenviarSiEsRetorno()) {
   }, () => notas.hayEditor || !!apertura, async () => {
     if (notas.hayEditor) await notas.guardarPendiente();
     await lecturaEnCurso;
-  });
+  }, (id, estado) => biblioteca.actualizarDescarga(id, estado));
   void arrancar().then(() => panelDrive.iniciar());
 }

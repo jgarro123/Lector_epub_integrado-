@@ -5,16 +5,20 @@
 // (docs/diseno.md): aquí el marcado es semántico y con clases claras para poder vestirlo.
 import { cargarBiblioteca } from "./biblioteca";
 import { archivosLocales } from "./almacen-sync";
+import { cargarLibro } from "./almacen";
+import type { EstadoDescarga } from "./cola-descargas";
 import type { LibroConProgreso } from "./core/biblioteca";
 import { signatura } from "./ficha";
 
 export interface AccionesBiblioteca {
   abrir(libroId: string): void;
+  estadoDescarga(libroId: string): EstadoDescarga | undefined;
   quitar(libroId: string): Promise<void>;
 }
 
 export class PantallaBiblioteca {
   private urlsPortadas: string[] = []; // para liberar la memoria de las portadas al redibujar
+  private indicadores = new Map<string, (estado: EstadoDescarga | "local") => void>();
 
   constructor(
     private lista: HTMLElement, // <ul> donde van las tarjetas
@@ -27,8 +31,23 @@ export class PantallaBiblioteca {
     const locales = new Set(ids);
     this.urlsPortadas.forEach((url) => URL.revokeObjectURL(url));
     this.urlsPortadas = [];
+    this.indicadores.clear();
     this.lista.replaceChildren(...libros.map(x => this.tarjeta(x, !locales.has(x.libro.libroId))));
     this.vacia.hidden = libros.length > 0;
+  }
+
+  actualizarDescarga(id: string, estado: EstadoDescarga | "local") {
+    this.indicadores.get(id)?.(estado);
+  }
+
+  private imagen(portada: Blob) {
+    const img = document.createElement("img");
+    const url = URL.createObjectURL(portada);
+    this.urlsPortadas.push(url);
+    img.src = url;
+    img.alt = "";
+    img.className = "portada";
+    return img;
   }
 
   private tarjeta({ libro, progreso }: LibroConProgreso, remoto: boolean): HTMLElement {
@@ -45,12 +64,7 @@ export class PantallaBiblioteca {
 
     let portada: HTMLElement;
     if (libro.portada) {
-      const img = document.createElement("img");
-      const url = URL.createObjectURL(libro.portada);
-      this.urlsPortadas.push(url);
-      img.src = url;
-      img.alt = "";
-      portada = img;
+      portada = this.imagen(libro.portada);
     } else {
       // Sin portada: un "lomo" con el título, para que cada libro se reconozca igual.
       portada = document.createElement("div");
@@ -68,10 +82,29 @@ export class PantallaBiblioteca {
     const relleno = elemento("span", "libro-barra-relleno");
     relleno.style.width = `${porcentaje}%`;
     barra.append(relleno);
-    const estado = elemento("span", "libro-porcentaje", progreso ? `${porcentaje} %` : "Sin empezar");
+    const avance = progreso ? `${porcentaje} %` : "Sin empezar";
+    const estado = elemento("span", "libro-porcentaje", avance);
     if (remoto) {
-      estado.textContent = "↓ " + (progreso ? `${porcentaje} %` : "Drive");
-      abrir.setAttribute("aria-label", `Descargar y abrir «${libro.titulo}» desde Drive`);
+      // No reconstruir toda la estantería en cada descarga: se perderían el
+      // foco y las confirmaciones de «Quitar» en las demás tarjetas.
+      const actualizar = (fase: EstadoDescarga | "local") => {
+        if (fase === "local") {
+          this.indicadores.delete(libro.libroId);
+          delete li.dataset.descarga;
+          abrir.removeAttribute("aria-label");
+          estado.textContent = avance;
+          if (!libro.portada) void cargarLibro(libro.libroId).then(ficha => {
+            if (ficha?.portada && li.isConnected) portada.replaceWith(this.imagen(ficha.portada));
+          }).catch(error => console.warn("No se pudo mostrar la portada", error));
+          return;
+        }
+        li.dataset.descarga = fase;
+        const texto = fase === "descargando" ? "Descargando…" : fase === "error" ? "Error de descarga" : "Pendiente";
+        estado.textContent = "↓ " + texto;
+        abrir.setAttribute("aria-label", `Descargar y abrir «${libro.titulo}» desde Drive. ${texto}`);
+      };
+      this.indicadores.set(libro.libroId, actualizar);
+      actualizar(this.acciones.estadoDescarga(libro.libroId) ?? "pendiente");
     }
 
     abrir.append(portada, titulo, autor, sig, barra, estado);

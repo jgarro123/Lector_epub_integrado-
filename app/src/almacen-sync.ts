@@ -3,7 +3,7 @@
 import { operar } from "./almacen";
 import { claveCambio, encolar, rangoPendientes, type Pendiente } from "./cola-sync";
 import type { Copia } from "./core/archivos-sync";
-import { fichaCompartida, jsonEstable, type Resultado, type ConflictoNota } from "./core/sincronizacion";
+import { fichaCompartida, jsonEstable, type Resultado, type ConflictoNota, type FichaLibro } from "./core/sincronizacion";
 import { editarNota, type Nota } from "./core/notas";
 
 export interface CopiaLocal extends Copia {
@@ -135,6 +135,31 @@ export async function guardarDescarga(libroId: string, epub: Blob, portada?: Blo
 
 export const archivosLocales = () =>
   operar<IDBValidKey[]>(["archivos"], "readonly", tx => tx.objectStore("archivos").getAllKeys());
+
+// Una sola instantánea. Por cada sincronización se consultan las claves, sin
+// volver a cargar en memoria las portadas de los libros ya descargados.
+export async function descargasPendientes() {
+  const fichas: FichaLibro[] = [];
+  await operar<void>(["datos", "libros", "archivos"], "readonly", tx => {
+    const ocultos = tx.objectStore("datos").getAll(IDBKeyRange.bound("quitado:", "quitado:\uffff"));
+    const archivos = tx.objectStore("archivos").getAllKeys();
+    const libros = tx.objectStore("libros");
+    const claves = libros.getAllKeys();
+    claves.onsuccess = () => {
+      const locales = new Set(archivos.result);
+      const quitados = new Set<string>(ocultos.result);
+      for (const id of claves.result) {
+        if (locales.has(id) || quitados.has(String(id))) continue;
+        const consulta = libros.get(id);
+        consulta.onsuccess = () => {
+          const ficha: FichaLibro = consulta.result;
+          if (ficha.driveFileId && !ficha.borrado) fichas.push(ficha);
+        };
+      }
+    };
+  });
+  return fichas;
+}
 
 /** Solo resolver si el conflicto y la versión que vio la persona siguen vigentes. */
 export async function elegirVersion(nota: Nota) {

@@ -4,19 +4,23 @@ import { isTauri } from "@tauri-apps/api/core";
 import { ConexionGoogle } from "./conexion";
 import { Drive } from "./drive";
 import { probarDrive } from "./fase0";
-import { obtenerDispositivoId } from "./almacen";
+import { cargarArchivo, obtenerDispositivoId } from "./almacen";
 import { detectarPlataforma } from "./actualizaciones";
 import { retornoTauri, retornoVentana } from "./retorno-oauth";
 import { alGuardarCambio } from "./cola-sync";
-import { cuentaActiva, estadoSync, hayPendientes, elegirVersion } from "./almacen-sync";
+import { cuentaActiva, descargasPendientes, estadoSync, hayPendientes, elegirVersion } from "./almacen-sync";
 import { abrirDesdeDrive, sincronizarDrive } from "./sincronizar-drive";
+import { ColaDescargas, type EstadoDescarga } from "./cola-descargas";
 import type { Libro } from "./core/modelo";
-import type { LeerMetadatos } from "./biblioteca";
+import { leerMetadatos } from "./metadatos";
 import { jsonEstable, type ConflictoNota } from "./core/sincronizacion";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () => boolean, terminarGuardado: () => Promise<void>) {
+export function montarPanelDrive(
+  alRecibir: () => Promise<void>, editando: () => boolean, terminarGuardado: () => Promise<void>,
+  alDescargar: (id: string, estado: EstadoDescarga | "local") => void,
+) {
   const panel = $("panel-drive");
   const estado = $("drive-estado");
   const resultado = $("drive-resultado");
@@ -41,6 +45,37 @@ export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () =>
   let espera: ReturnType<typeof setTimeout>;
   let aviso = "";
   let ultima = "";
+  let avisosSync: string[] = [];
+  let avisosVisibles: string[] = [];
+  const descargas = new ColaDescargas(async (libro, signal) => {
+    if (!drive) throw new Error("Conecta Google Drive para descargar este libro.");
+    // Una segunda ventana puede haber guardado el libro mientras esperaba.
+    // Este bloqueo es independiente del de las notas y no las hace esperar.
+    const bajar = async () => {
+      signal.throwIfAborted();
+      const local = await cargarArchivo(libro.libroId);
+      return local ?? abrirDesdeDrive(drive, libro, leerMetadatos, signal);
+    };
+    return navigator.locks ? navigator.locks.request("mi-lector-descargas", { signal }, bajar) : bajar();
+  }, (id, estado) => {
+    alDescargar(id, estado);
+    if (estado === "error" || (estado === "pendiente" && avisosVisibles.length)) pintarAvisos();
+  });
+  descargas.pausar(document.hidden);
+
+  function pintarAvisos() {
+    const avisos = $("drive-avisos");
+    const textos = [...avisosSync, ...descargas.avisos()];
+    // Evitar que el lector de pantalla anuncie los mismos avisos por cada portada.
+    if (textos.length === avisosVisibles.length && textos.every((t, i) => t === avisosVisibles[i])) return;
+    avisosVisibles = textos;
+    avisos.replaceChildren(...textos.map(texto => {
+      const li = document.createElement("li");
+      li.textContent = texto;
+      return li;
+    }));
+    avisos.hidden = !avisos.childElementCount;
+  }
 
   // Muestra los botones que tienen sentido según si hay sesión o no.
   async function pintar(mensaje?: string) {
@@ -59,13 +94,8 @@ export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () =>
     const previo = activa ? await estadoSync() : undefined;
     const cuando = ultima || previo?.ultima;
     const pendientes = activa ? await hayPendientes() : 0;
-    const avisos = $("drive-avisos");
-    avisos.replaceChildren(...(previo?.avisos ?? []).map(texto => {
-      const li = document.createElement("li");
-      li.textContent = texto;
-      return li;
-    }));
-    avisos.hidden = !avisos.childElementCount;
+    avisosSync = previo?.avisos ?? [];
+    pintarAvisos();
     detalle.textContent = activa
       ? (cuando ? "Última sincronización el " + new Date(cuando).toLocaleString("es") + ". " : "") +
         (pendientes ? `Cambios pendientes de envío (${pendientes}).` : "Sincronización automática activa.")
@@ -124,6 +154,7 @@ export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () =>
 
   btnDesconectar.addEventListener("click", () =>
     ocupado("Desconectando…", async () => {
+      descargas.desconectar();
       await conexion!.desconectar();
       clearTimeout(espera);
       aviso = ultima = "";
@@ -197,6 +228,8 @@ export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () =>
       aviso = ciclo.conflictos.length ? "Hay ediciones distintas de una nota. Revisa las versiones." :
         ciclo.avisos.length ? "Sincronización con avisos." : "Sincronización completada.";
       if (ciclo.descargas || ciclo.conflictos.length) await alRecibir();
+      // También en ciclos sin JSON nuevos: pueden quedar libros de un intento anterior.
+      descargas.actualizar(await descargasPendientes());
       return aviso;
     });
   }
@@ -211,10 +244,12 @@ export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () =>
     alSalir,
     iniciar() {
       if (!drive) return;
+      descargas.pausar(document.hidden);
       alGuardarCambio(programar);
       const volver = () => void sincronizar(false);
       window.addEventListener("online", volver);
       document.addEventListener("visibilitychange", () => {
+        descargas.pausar(document.hidden);
         if (document.hidden) void alSalir();
         else volver();
       });
@@ -223,9 +258,8 @@ export function montarPanelDrive(alRecibir: () => Promise<void>, editando: () =>
       }, 3 * 60_000);
       volver();
     },
-    async descargar(libro: Libro, leer: LeerMetadatos) {
-      if (!drive) throw new Error("Conecta Google Drive para descargar este libro.");
-      return abrirDesdeDrive(drive, libro, leer);
-    },
+    descargar: (libro: Libro) => descargas.abrir(libro),
+    quitarDescarga: (id: string) => descargas.quitar(id),
+    estadoDescarga: (id: string) => descargas.estado(id),
   };
 }

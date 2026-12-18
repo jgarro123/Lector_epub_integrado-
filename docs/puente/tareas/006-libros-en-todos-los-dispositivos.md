@@ -1,6 +1,6 @@
 # 006 · Libros en todos los dispositivos (descarga automática)
 
-Estado: pendiente
+Estado: hecha
 Rama: codex/006-libros-en-todos (desde `codex/drive-sincronizacion`, que ya tiene la 004)
 Integrar: no (Juan decide cuándo integrar 004 y 006 juntas)
 Publicar: no
@@ -46,12 +46,12 @@ local.** No se toca la portada para descargarlo. Hoy hay que tocarla, y eso a Ju
 9. **No descargar mientras la app está en segundo plano.** Al volver al primer plano, la cola sigue.
 
 ## Criterios de aceptación
-- [ ] Un libro añadido en el dispositivo A aparece descargado en B tras sincronizar, sin tocar nada.
-- [ ] Un fallo de red en una descarga no frena la sincronización de notas y se reintenta.
-- [ ] Sin espacio, se muestra el aviso y se detiene la cola. Una huella errónea no entra en bucle.
-- [ ] Un libro quitado en B no se descarga en B.
-- [ ] Tocar un libro pendiente lo adelanta y lo abre.
-- [ ] `npm run verificar` en verde.
+- [x] Un libro añadido en el dispositivo A aparece descargado en B tras sincronizar, sin tocar nada.
+- [x] Un fallo de red en una descarga no frena la sincronización de notas y se reintenta.
+- [x] Sin espacio, se muestra el aviso y se detiene la cola. Una huella errónea no entra en bucle.
+- [x] Un libro quitado en B no se descarga en B.
+- [x] Tocar un libro pendiente lo adelanta y lo abre.
+- [x] `npm run verificar` en verde.
 
 ## Pruebas obligatorias
 - Unitarias:
