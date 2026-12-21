@@ -307,7 +307,7 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 | ✅ 1 | Biblioteca (varios libros, identificados por hash) y paquete `core` compartido. *Probada en la tablet el 14-12-2026. Desde la v0.2.1 se guardan los días de lectura (§2.2.1) y desde la v0.2.2 la app viste el diseño «Ficha» (`docs/diseno.md`)* | v0.2.2 |
 | 2 | **Notas v1 en local** (§2.2), con el modelo preparado para sincronizar. En tres entregas (§8.3) | v0.3 |
 | ✅ 3 | Motor de sincronización como lógica pura, con pruebas exhaustivas (sin red). *Hecho por Codex el 15-12-2026* | — |
-| 4 | Conectar el Drive como transporte; prueba real PC ↔ tablet. *v0.4.0 publicada el 17-12-2026; la tarea 004 (fallos aislados, menos envíos) espera la v0.4.1. Falta la prueba real con el PC, que aún no tiene instalador* | v0.4 |
+| 4 | Conectar el Drive como transporte; prueba real PC ↔ tablet. *v0.4.1 publicada el 18-12-2026, con la sincronización robusta (004) y la descarga automática (006). Falta la prueba real con el PC, que aún no tiene instalador* | v0.4 |
 | 5 | Claude por MCP, local en el PC | v0.5 |
 | 6 | Grafo de personajes | v0.6 |
 | Después | MCP remoto, versión de Windows con actualizador, compilación en la nube | — |
@@ -443,7 +443,7 @@ que también pueda aparecer una nota de hace unas semanas. Así se elige la nota
 - Resultados agrupados por capítulo, con un extracto del pasaje y el total de coincidencias.
 - Tocar un resultado da el salto y resalta la coincidencia. Unas flechas pasan a la anterior y a la siguiente sin volver
   a la lista.
-- **Antispoiler:** los resultados más allá de tu posición muestran el capítulo, pero el extracto se ve tapado hasta
+- **Antispoiler:** los resultados más allá de donde vas leyendo (no de la página consultada tras un salto) muestran el capítulo, pero el extracto se ve tapado hasta
   tocarlo.
 - La hace foliate (`view.search`, con opciones de tildes y mayúsculas). No hace falta un índice propio.
 
@@ -495,7 +495,8 @@ aparecen cuando se piden y caben en tres botones.
 
 *1. Leyendo (todos los dispositivos):*
 - La pantalla está limpia: barra y pie ocultos. Es el modo compacto actual generalizado.
-- Tocar el borde izquierdo o el derecho pasa de página. Deslizar también.
+- Deslizar pasa de página. **Tocar los lados no hace nada** (Juan, 2026-12-18): se pasaba de página sin querer. En el PC
+  siguen el teclado y los botones del pie.
 - Tocar el centro muestra u oculta las barras. Es el estándar de los lectores, así que no hay que aprender nada.
 - **Marcador = doblar la esquina:** un toque en la esquina superior derecha de la página la dobla o la desdobla. La
   esquina doblada se ve en las páginas marcadas. Reemplaza «Marcar esta página» del menú.

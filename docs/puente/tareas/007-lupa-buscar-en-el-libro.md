@@ -1,6 +1,6 @@
 # 007 · Lupa: buscar en el libro
 
-Estado: hecha
+Estado: revisada (Claude, 2026-12-21: funciona; el antispoiler tras un salto se corrige en la 012)
 Rama: codex/007-lupa (desde la rama de la 003, porque reutiliza su «saltar no es leer»)
 Integrar: sí
 Publicar: no

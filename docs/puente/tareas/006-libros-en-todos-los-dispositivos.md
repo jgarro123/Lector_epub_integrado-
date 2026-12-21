@@ -1,6 +1,6 @@
 # 006 · Libros en todos los dispositivos (descarga automática)
 
-Estado: hecha
+Estado: revisada (Claude, 2026-12-21: informe y cola de descargas leídos; prueba real PC-tablet pendiente)
 Rama: codex/006-libros-en-todos (desde `codex/drive-sincronizacion`, que ya tiene la 004)
 Integrar: no (Juan decide cuándo integrar 004 y 006 juntas)
 Publicar: no

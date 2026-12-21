@@ -1,6 +1,6 @@
 # 009 · Navegación: lectura limpia, toques, esquina y fichero con pestañas
 
-Estado: hecha
+Estado: revisada (Claude, 2026-12-21: informe y código leídos; los toques laterales se quitaron después por decisión de Juan, f71e180)
 Rama: codex/009-navegacion (desde la rama de la 006)
 Integrar: sí
 Publicar: no

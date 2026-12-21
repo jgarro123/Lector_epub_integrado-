@@ -1,6 +1,6 @@
 # 003 · Cajón del libro, regla del pie y datos del mapa (rehecha el 2026-12-17)
 
-Estado: hecha
+Estado: revisada (Claude, 2026-12-21: informe leído, código leído en parte y recorrido en Edge; prueba en la tablet pendiente)
 Rama: codex/003-cajon-del-libro (desde la rama de la 009)
 Integrar: sí
 Publicar: no (Juan decide)

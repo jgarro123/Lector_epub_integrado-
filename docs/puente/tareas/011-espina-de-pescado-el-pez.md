@@ -1,6 +1,6 @@
 # 011 · La espina de pescado: el pez
 
-Estado: hecha
+Estado: revisada (Claude, 2026-12-21: informe y código leídos y recorrida en Edge; falta la revisión de fidelidad de diseño)
 Rama: codex/011-espina (desde la rama de la 003)
 Integrar: sí
 Publicar: no
@@ -14,7 +14,7 @@ reinterpretes. Si algo no se puede, pregunta en el informe.
 ## Contexto
 - **La especificación visual y el método:** `docs/diseno.md` §7 ter, y el **prototipo de referencia**
   `diseno/prototipos/espina/a-pez.html` (con `comun.js` y `comun.css`). Están en la rama `claude/diseno-visual-f41873`
-  (commit `b4c1ce0`). Si esa rama aún no está integrada en tu base, léelos con
+  (commits `bf43bd2`, `139292c` y `39d9042`, rebasada sobre `main` 7aa9c3d: se integra en avance rápido). Si esa rama aún no está integrada en tu base, léelos con
   `git show claude/diseno-visual-f41873:docs/diseno.md` y abre el prototipo desde
   `.claude/worktrees/diseno-visual-f41873/diseno/prototipos/espina/`. **No edites esa carpeta.** Si Juan autoriza
   integrar la rama de diseño, hazlo primero y anótalo en el informe.
