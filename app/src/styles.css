@@ -1705,3 +1705,77 @@ body:has(#hoja-busqueda:not([hidden])) #btn-volver-salto { visibility: hidden; }
 .ficha-cajon small { font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; }
 .ficha-cajon .ficha-cita { font-style: italic; font-size: 15.5px; line-height: 1.35; } /* el color ya va en la barra de la izquierda */
 .ficha-cajon .ficha-cita + .ficha-extracto { padding-top: var(--e1); border-top: 1px dashed var(--borde); }
+
+/* ---------- 1 · El cajón: muestra notas, no controles (revisión del 21-12, aprobada) ----------
+   Arriba: «Notas», el título, Lista | Espina y la ✕. Debajo, la búsqueda y «Filtrar».
+   «Filtrar» abre una ficha con qué, color y orden; los filtros puestos se ven como etiquetas.
+   Las dos acciones van al pie de la hoja, fuera del camino de la lectura. */
+#hoja-cajon-libro { gap: 0; }
+#hoja-cajon-libro > header { gap: var(--e2); padding-right: 0; }
+.rotulo-cajon { flex: none; font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+#titulo-cajon-libro { font: italic 400 15px/1.3 var(--letra-pagina); letter-spacing: 0; text-transform: none; color: var(--tenue); }
+#vista-cajon { display: inline-flex; flex: none; border: 1.5px solid var(--tinta); gap: 0; }
+#hoja-cajon-libro #vista-cajon button { min-height: 28px; padding: 0 9px; border: 0; background: transparent; color: var(--tenue); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
+#hoja-cajon-libro #vista-cajon [aria-pressed="true"] { background: var(--tinta); color: var(--papel); }
+#hoja-cajon-libro #btn-cerrar-cajon-libro { flex: none; width: 48px; min-height: 44px; padding: 0; font-size: 15px; }
+
+#fila-buscar-cajon { display: flex; align-items: flex-end; gap: var(--e3); margin: var(--e1) 0 var(--e2); }
+#fila-buscar-cajon #buscar-cajon { flex: 1; min-width: 0; min-height: 40px; }
+#hoja-cajon-libro #btn-filtrar-cajon {
+  flex: none; min-height: 36px; padding: 0 var(--e3); border: 1.5px solid var(--tinta); background: var(--papel);
+  font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; box-shadow: 2px 2px 0 var(--tinta);
+}
+/* con filtros puestos: en negativo y con un punto rojo, aunque el panel esté cerrado */
+#hoja-cajon-libro #btn-filtrar-cajon.con-filtros { background: var(--tinta); color: var(--papel); }
+#btn-filtrar-cajon.con-filtros::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--acento); vertical-align: 1px; }
+#hoja-cajon-libro #btn-filtrar-cajon[aria-expanded="true"] { transform: translate(2px, 2px); box-shadow: none; }
+
+#filtros-activos-cajon:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--e1); margin-bottom: var(--e2); }
+#hoja-cajon-libro .filtro-activo {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 8px; border: 1px solid var(--borde);
+  background: var(--papel); color: var(--tinta); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; box-shadow: none;
+}
+.filtro-activo i { width: 12px; height: 12px; background: var(--color); border: 1px solid rgb(0 0 0 / 0.2); }
+.filtro-activo::after { content: "✕"; color: var(--tenue); }
+
+/* el panel de filtros: una ficha que cae bajo el botón */
+#filtros-cajon:not([hidden]) {
+  display: block; margin: 0 0 var(--e3); padding: var(--e2) var(--e3) var(--e3);
+  background: var(--papel); border: 1.5px solid var(--tinta); box-shadow: 3px 3px 0 var(--tinta);
+}
+.rotulo-filtros { margin: var(--e2) 0 var(--e1); font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tenue); }
+.rotulo-filtros:first-child { margin-top: 0; }
+#filtros-cajon [role="group"], #orden-cajon { display: flex; flex-wrap: wrap; gap: var(--e1); }
+#hoja-cajon-libro #filtros-cajon button { min-height: 36px; padding: 0 var(--e2); border: 1px solid var(--borde); background: transparent; box-shadow: none; font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; }
+#hoja-cajon-libro #filtros-cajon [aria-pressed="true"] { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+#hoja-cajon-libro .filtro-color { width: 36px; padding: 0; }
+#hoja-cajon-libro .filtro-color::before { height: 22px; margin: 0 6px; }
+#hoja-cajon-libro .filtro-color[aria-pressed="true"] { background: transparent; outline: 2px solid var(--tinta); outline-offset: 1px; }
+
+/* «donde vas»: el capítulo en el que abre el cajón */
+#lista-cajon .donde-vas h3::after { content: "donde vas"; order: 2; flex: none; border: 0; font-weight: 400; color: var(--acento); letter-spacing: 0.1em; }
+#lista-cajon .donde-vas h3 { gap: var(--e2); }
+#lista-cajon .donde-vas h3::before { content: ""; order: 1; flex: 1; border-top: 1px solid var(--borde); }
+
+/* las dos acciones, al pie de la hoja */
+#acciones-cajon {
+  position: sticky; bottom: calc(-1 * var(--e4)); z-index: 1; display: flex; gap: 0;
+  margin: var(--e3) calc(-1 * var(--e5)) calc(-1 * var(--e4)); background: var(--superficie); border-top: 1.5px solid var(--tinta);
+}
+#hoja-cajon-libro #acciones-cajon button {
+  flex: 1; min-height: 48px; border: 0; background: transparent; box-shadow: none; color: var(--acento);
+  font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
+}
+#hoja-cajon-libro #acciones-cajon button + button { border-left: 1px dashed var(--borde); }
+#hoja-cajon-libro #acciones-cajon button:disabled { color: var(--tenue); }
+@media (max-width: 760px) { #acciones-cajon { margin-inline: calc(-1 * var(--e3)); } }
+/* La ficha del libro dice dónde vas («Capítulo VII»), en la letra del libro */
+.libro-porcentaje { font-family: var(--letra-pagina); font-style: italic; font-size: 14px; letter-spacing: 0; text-transform: none; }
+/* «Filtrar» cerrado: el atributo hidden manda sobre el display de la regla provisional */
+#filtros-cajon[hidden] { display: none; }
+/* Los tampones de color dentro de «Filtrar»: cuadrados, sin el relleno de los otros botones */
+#hoja-cajon-libro #filtros-cajon .filtro-color { width: 36px; padding: 0; }
+#hoja-cajon-libro #filtros-cajon .filtro-color::before { height: 22px; margin: 0 6px; }
+/* La búsqueda y «Filtrar» quedan a mano aunque el cajón abra en un capítulo del medio */
+#fila-buscar-cajon { position: sticky; top: 44px; z-index: 1; background: var(--superficie); margin: 0 calc(-1 * var(--e5)) 0; padding: var(--e1) var(--e5) var(--e2); }
+@media (max-width: 760px) { #fila-buscar-cajon { margin-inline: calc(-1 * var(--e3)); padding-inline: var(--e3); } }

@@ -170,36 +170,44 @@
 
     <section id="hoja-cajon-libro" class="hoja hoja-notas" aria-labelledby="titulo-cajon-libro" hidden>
       <header>
+        <span class="rotulo-cajon" aria-hidden="true">Notas</span>
         <h2 id="titulo-cajon-libro"></h2>
+        <div id="vista-cajon" role="group" aria-label="Vista">
+          <button aria-pressed="true">Lista</button>
+          <button id="btn-espina" aria-pressed="false" aria-controls="espina">Espina</button>
+        </div>
         <button id="btn-cerrar-cajon-libro" aria-label="Cerrar las notas del libro">✕</button>
       </header>
-      <div id="acciones-cajon">
-        <button id="btn-cajon-capitulo" aria-controls="hoja-capitulo" disabled>Nota de este capítulo</button>
-        <button id="btn-cajon-cuaderno" aria-controls="hoja-cuaderno">Nueva entrada de cuaderno</button>
-      </div>
-      <div id="filtros-cajon">
+      <!-- Siempre a la vista: la búsqueda y «Filtrar». Dentro de «Filtrar»: qué, color y orden.
+           Si hay filtros puestos, se ven como etiquetas que se quitan de un toque (revisión del 21-12). -->
+      <div id="fila-buscar-cajon">
         <input id="buscar-cajon" type="search" placeholder="Buscar en citas y notas" aria-label="Buscar en citas y notas" />
+        <button id="btn-filtrar-cajon" aria-expanded="false" aria-controls="filtros-cajon">Filtrar</button>
+      </div>
+      <div id="filtros-activos-cajon" aria-label="Filtros puestos" hidden></div>
+      <div id="filtros-cajon" hidden>
+        <p class="rotulo-filtros">Qué</p>
         <div role="group" aria-label="Filtrar por tipo">
           <button class="filtro-tipo" data-tipo="subrayados" aria-pressed="false">Subrayados</button>
           <button class="filtro-tipo" data-tipo="notas" aria-pressed="false">Notas</button>
           <button class="filtro-tipo" data-tipo="marcadores" aria-pressed="false">Marcadores</button>
           <button class="filtro-tipo" data-tipo="cuaderno" aria-pressed="false">Cuaderno</button>
         </div>
+        <p class="rotulo-filtros">Color</p>
         <div id="colores-cajon" role="group" aria-label="Filtrar por color"></div>
-      </div>
-      <div id="opciones-cajon">
+        <p class="rotulo-filtros">Orden</p>
         <div id="orden-cajon" role="group" aria-label="Ordenar por">
-          <button data-orden="posicion" aria-pressed="true">Posición</button>
-          <button data-orden="fecha" aria-pressed="false">Fecha</button>
-        </div>
-        <div id="vista-cajon" role="group" aria-label="Vista">
-          <button aria-pressed="true">Lista</button>
-          <button id="btn-espina" aria-pressed="false" aria-controls="espina">Espina</button>
+          <button data-orden="posicion" aria-pressed="true">Por posición</button>
+          <button data-orden="fecha" aria-pressed="false">Por fecha</button>
         </div>
       </div>
       <p id="cajon-vacio" hidden>Aún no has marcado nada en este libro</p>
       <p id="cajon-sin-resultados" role="status" hidden>No hay marcas con estos filtros.</p>
       <div id="lista-cajon"></div>
+      <div id="acciones-cajon">
+        <button id="btn-cajon-capitulo" aria-controls="hoja-capitulo" disabled>+ Nota del capítulo</button>
+        <button id="btn-cajon-cuaderno" aria-controls="hoja-cuaderno">+ Cuaderno</button>
+      </div>
     </section>
 
     <dialog id="espina" aria-label="Espina del libro">

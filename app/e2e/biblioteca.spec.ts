@@ -32,7 +32,8 @@ test("añadir un libro lo abre, y al volver aparece en la biblioteca con su prog
   await expect(page.locator("#bienvenida")).toBeHidden();
   await expect(tarjetas(page)).toHaveCount(1);
   await expect(tarjetas(page).locator(".libro-titulo")).toHaveText("Libro de prueba");
-  await expect(tarjetas(page).locator(".libro-porcentaje")).toContainText("%");
+  // El lugar donde vas, no un porcentaje (revisión visual del 21-12).
+  await expect(tarjetas(page).locator(".libro-porcentaje")).toHaveText("Capítulo 1");
 });
 
 test("muestra autor y portada del EPUB, y el último leído va primero", async ({ page }) => {

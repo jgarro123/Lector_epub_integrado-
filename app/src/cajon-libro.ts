@@ -31,6 +31,10 @@ export class CajonLibro {
   private titulo = "";
   private porFecha = false;
   private origen?: HTMLElement;
+  // Dónde va el lector (de 0 a 1): el cajón se abre en ese capítulo.
+  private fraccionActual = 0;
+  private filtrar = $("btn-filtrar-cajon");
+  private panelFiltros = $("filtros-cajon");
 
   private espina: Espina;
 
@@ -50,6 +54,13 @@ export class CajonLibro {
     for (let i = 1; i < 10; i++) this.regla.append(trazo("regla-decena", i / 10));
     this.regla.append(this.actual);
     this.buscar.oninput = () => this.pintarLista();
+    this.filtrar.onclick = () => this.mostrarFiltros(this.panelFiltros.hidden !== false);
+    $("filtros-activos-cajon").onclick = ev => {
+      const etiqueta = (ev.target as Element).closest<HTMLElement>("[data-quitar]");
+      if (!etiqueta) return;
+      this.hoja.querySelector(etiqueta.dataset.quitar!)?.setAttribute("aria-pressed", "false");
+      this.pintarLista();
+    };
     $("filtros-cajon").onclick = ev => {
       const filtro = (ev.target as Element).closest("button");
       if (!filtro) return;
@@ -95,6 +106,7 @@ export class CajonLibro {
 
   // Un relocate solo mueve el cursor. Las demás rayas cambian con las notas.
   ubicar(fraccion: number) {
+    this.fraccionActual = fraccion;
     this.actual.style.setProperty("--fraccion", String(fraccion));
   }
 
@@ -122,9 +134,10 @@ export class CajonLibro {
     this.buscar.value = "";
     this.ordenar(false);
     this.hoja.querySelectorAll(".filtro-tipo, .filtro-color").forEach(b => b.setAttribute("aria-pressed", "false"));
+    this.mostrarFiltros(false);
     this.pintar();
     abrirHoja(this.hoja);
-    this.hoja.scrollTop = 0;
+    this.irACapituloActual();
     $("btn-notas").setAttribute("aria-expanded", "true");
     $("btn-cerrar-cajon-libro").focus({ preventScroll: true });
   }
@@ -150,7 +163,8 @@ export class CajonLibro {
   private pintar() {
     const marcas = marcasDeRegla(this.mapa);
     const total = marcas.length + this.mapa.cuaderno.length;
-    $("titulo-cajon-libro").textContent = this.titulo + " (" + total + ")";
+    // Sin el total de marcas: registrar no es mostrar (revisión del 21-12, propuesta 15 de experiencia).
+    $("titulo-cajon-libro").textContent = this.titulo;
     $("cajon-vacio").hidden = total > 0;
     const colores = new Set(marcas.flatMap(m => m.color ? [m.color.toLowerCase()] : []));
     const activos = this.activos(".filtro-color").map(b => b.dataset.color);
@@ -185,6 +199,57 @@ export class CajonLibro {
       this.grupo("cuaderno", "Cuaderno", visibles.cuaderno);
     }
     $("cajon-sin-resultados").hidden = !$("cajon-vacio").hidden || !!this.lista.childElementCount;
+    this.pintarFiltrosActivos();
+    this.marcarCapituloActual();
+  }
+
+  private mostrarFiltros(abierto: boolean) {
+    this.panelFiltros.hidden = !abierto;
+    this.filtrar.setAttribute("aria-expanded", String(abierto));
+    // El panel está arriba de la lista: si la hoja abrió a mitad de la lista, sube para que se vea.
+    if (abierto) this.hoja.scrollTop = 0;
+  }
+
+  // Los filtros puestos se ven aunque el panel esté cerrado: «Filtrar» lleva un punto y,
+  // debajo, cada filtro es una etiqueta con su ✕ para quitarlo de un toque.
+  private pintarFiltrosActivos() {
+    // (por separado: el [aria-pressed] de activos() solo se añade al último selector de una lista)
+    const activos = [...this.activos(".filtro-tipo"), ...this.activos(".filtro-color")];
+    this.filtrar.classList.toggle("con-filtros", activos.length > 0);
+    const caja = $("filtros-activos-cajon");
+    caja.hidden = activos.length === 0;
+    caja.replaceChildren(...activos.map(b => {
+      const etiqueta = document.createElement("button");
+      etiqueta.className = "filtro-activo";
+      const color = b.dataset.color;
+      etiqueta.dataset.quitar = color ? `.filtro-color[data-color="${color}"]` : `.filtro-tipo[data-tipo="${b.dataset.tipo}"]`;
+      if (color) {
+        const muestra = document.createElement("i");
+        muestra.style.setProperty("--color", color);
+        etiqueta.append(muestra);
+      } else etiqueta.append(b.textContent ?? "");
+      etiqueta.setAttribute("aria-label", "Quitar el filtro " + (color ? "de color" : b.textContent));
+      return etiqueta;
+    }));
+  }
+
+  // Señala con «donde vas» el grupo del capítulo en el que va el lector (si tiene marcas).
+  private marcarCapituloActual() {
+    const i = this.mapa.capitulos.findIndex(c => this.fraccionActual >= c.desde && this.fraccionActual < c.hasta);
+    const grupo = this.lista.querySelector<HTMLElement>(`.capitulo-cajon[data-capitulo="${i}"]`);
+    grupo?.classList.add("donde-vas");
+    return grupo;
+  }
+
+  // Abre la lista en el capítulo donde vas.
+  private irACapituloActual() {
+    const grupo = this.marcarCapituloActual();
+    if (!grupo || this.porFecha) {
+      this.hoja.scrollTop = 0;
+      return;
+    }
+    const cabecera = this.hoja.querySelector("header")?.getBoundingClientRect().height ?? 0;
+    this.hoja.scrollTop = Math.max(0, grupo.offsetTop - cabecera - 8);
   }
 
   private grupo(id: string, titulo: string, marcas: (MarcaMapa | EntradaMapa)[]) {

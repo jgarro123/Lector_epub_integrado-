@@ -282,3 +282,25 @@ Las tres direcciones que se consideraron al principio siguen en `a-rubrica.html`
 | `app/src/styles.css` | Toda la interfaz |
 | `app/src/tema.test.ts`, `app/e2e/tema.spec.ts` | Pruebas |
 | `diseno/prototipos/` | Prototipos HTML |
+
+## 10. Revisión visual del 2026-12-21
+
+Recorrido de la app con la navegación, el cajón, la espina y la lupa de Codex (v0.4.2), en teléfono vertical, tablet horizontal y PC. Página con antes y después: `diseno/prototipos/revision/index.html`. Decisiones de Juan:
+
+| Mejora | Decisión | Estado |
+|---|---|---|
+| 1 · El cajón muestra notas, no controles (sobre la propuesta 8 de `docs/ux/auditoria-experiencia.md`) | Aprobada | Hecha |
+| 2 · En bandera por defecto en pantallas estrechas | **No** | — |
+| 3 · Barras, regla del pie y esquina doblada | Aprobada | Hecha |
+| 4 · Pestañas de cartón, sello de Drive y «+» | Aprobada | Hecha |
+| 5 · Espina: aletas en abanico | Se especificará distinto; será lo primero | Pendiente |
+| 6 · La lupa con los colores de la casa | Sin decidir | — |
+| 7 · La sorpresa diaria en LIBROS | Hay que especificarla mejor | Pendiente |
+
+### Cómo quedó
+
+- **Cajón del libro.** Cabecera de ficha: «Notas» a máquina, el título en cursiva **sin el total de marcas**, «Lista \| Espina» y la ✕ con 48 px de zona de toque. Debajo, la búsqueda como un renglón (Newsreader cursiva) y el botón **«Filtrar»**, que abre una ficha con sombra dura con *Qué* (subrayados, notas, marcadores, cuaderno), *Color* y *Orden*. Con un filtro puesto, «Filtrar» queda en negativo con un punto rojo, y los filtros aparecen como etiquetas con ✕ que los quitan de un toque. «+ Nota del capítulo» y «+ Cuaderno» van al pie de la hoja, fijos. El cajón se abre en el capítulo donde vas, marcado con «donde vas». Fichas: la cita en cursiva y el color en la barra de la izquierda.
+- **Barras.** «Aa» en la letra del libro en lugar del engranaje. Las flechas del pie, sin caja.
+- **Regla del pie.** Línea con marcas cada 10 %; arriba, cuadritos para lo que tiene texto tuyo (relleno del color si es subrayado con nota, hueco si es al margen o de capítulo) y una cinta roja para los marcadores; abajo, rayitas finas de su color para los subrayados sin nota; lo leído en rojo hasta una aguja roja. El texto del pie se queda («21 % · Capítulo VII», propuesta 15).
+- **Esquina doblada.** Sin doblar, una diagonal tenue de 18 px. Doblada, una solapa de 30 px en cartulina hundida, con la mesa asomando detrás y una sombra dura de tinta.
+- **Biblioteca.** LIBROS · NOTAS como pestañas de cartón (la activa unida a la ficha; las otras detrás). «Leyendo ahora» y «Biblioteca» pasan a rótulos. El sello de Drive es pequeño y girado: «Al día ✓» sin borde; «Sincronizando» discontinuo en azul; «Sin conexión» discontinuo tenue; «Revisar» en rojo, el único que pide atención. El «+» es más pequeño y sin rojo. Cada libro dice el capítulo donde vas en lugar del porcentaje («Empezado» si un progreso viejo no lo guardó).

@@ -82,7 +82,9 @@ export class PantallaBiblioteca {
     const relleno = elemento("span", "libro-barra-relleno");
     relleno.style.width = `${porcentaje}%`;
     barra.append(relleno);
-    const avance = progreso ? `${porcentaje} %` : "Sin empezar";
+    // El lugar donde vas, no un porcentaje: registrar no es mostrar (revisión del 21-12).
+    // La línea de avance se queda, sin número. Si un progreso viejo no guardó el capítulo, «Empezado».
+    const avance = progreso ? progreso.capitulo || "Empezado" : "Sin empezar";
     const estado = elemento("span", "libro-porcentaje", avance);
     if (remoto) {
       // No reconstruir toda la estantería en cada descarga: se perderían el
