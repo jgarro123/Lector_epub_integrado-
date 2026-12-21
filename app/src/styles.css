@@ -1258,7 +1258,7 @@ body[data-hojas="lateral"].barras-visibles .hoja:not([hidden]) {
 /* En horizontal la lista puede ser más alta que la hoja. El cierre queda a mano. */
 #hoja-cajon-libro > header {
   position: sticky;
-  top: calc(-1 * var(--e3));
+  top: 0; /* las hojas de notas no tienen relleno arriba: la cabecera se pega al borde */
   z-index: 1;
   background: var(--superficie);
 }
