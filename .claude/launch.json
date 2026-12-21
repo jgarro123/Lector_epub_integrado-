@@ -1,7 +1,43 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "web", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "app", "run", "dev"], "port": 1420 },
-    { "name": "prototipos", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "4310", "--directory", "diseno/prototipos"], "port": 4310 }
+    {
+      "name": "web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "app",
+        "run",
+        "dev"
+      ],
+      "port": 1420
+    },
+    {
+      "name": "prototipos",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4310",
+        "--directory",
+        "diseno/prototipos"
+      ],
+      "port": 4310
+    },
+    {
+      "name": "web-diseno",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "app",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "1425",
+        "--strictPort"
+      ],
+      "port": 1425
+    }
   ]
 }
