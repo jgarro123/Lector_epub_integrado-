@@ -33,6 +33,10 @@ export class CajonLibro {
   private origen?: HTMLElement;
   // Dónde va el lector (de 0 a 1): el cajón se abre en ese capítulo.
   private fraccionActual = 0;
+  // Lo que el cajón recuerda mientras sigas en el mismo libro (propuesta 8 de experiencia):
+  // la búsqueda, los filtros y el orden viven en sus controles; aquí, el lugar de la lista.
+  private libroRecordado = "";
+  private posicion?: number;
   private filtrar = $("btn-filtrar-cajon");
   private panelFiltros = $("filtros-cajon");
 
@@ -84,6 +88,12 @@ export class CajonLibro {
   }
 
   preparar(titulo: string, capitulos: CapituloLibro[], notas: Nota[]) {
+    // Al llegar otro libro se olvida lo de antes. Con el título vacío (al salir del libro) no:
+    // volver al mismo libro conserva la búsqueda y los filtros.
+    if (titulo && titulo !== this.libroRecordado) {
+      this.olvidar();
+      this.libroRecordado = titulo;
+    }
     this.titulo = titulo;
     this.capitulos = capitulos;
     this.notas = new Map(notas.map(n => [n.id, n]));
@@ -131,23 +141,31 @@ export class CajonLibro {
 
   abrir(origen: HTMLElement) {
     this.origen = origen;
-    this.buscar.value = "";
-    this.ordenar(false);
-    this.hoja.querySelectorAll(".filtro-tipo, .filtro-color").forEach(b => b.setAttribute("aria-pressed", "false"));
     this.mostrarFiltros(false);
     this.pintar();
     abrirHoja(this.hoja);
-    this.irACapituloActual();
+    // La primera vez, en el capítulo donde vas; después, donde lo dejaste.
+    if (this.posicion === undefined) this.irACapituloActual();
+    else this.hoja.scrollTop = this.posicion;
     $("btn-notas").setAttribute("aria-expanded", "true");
     $("btn-cerrar-cajon-libro").focus({ preventScroll: true });
   }
 
   alCerrar() {
     if (!this.visible) return;
+    this.posicion = this.hoja.scrollTop;
     $("btn-notas").setAttribute("aria-expanded", "false");
     this.espina.cerrar();
     this.origen?.focus({ preventScroll: true });
     this.lista.replaceChildren();
+  }
+
+  // Vuelve al cajón recién estrenado: sin búsqueda, sin filtros, por posición y en el capítulo actual.
+  private olvidar() {
+    this.buscar.value = "";
+    this.ordenar(false);
+    this.hoja.querySelectorAll(".filtro-tipo, .filtro-color").forEach(b => b.setAttribute("aria-pressed", "false"));
+    this.posicion = undefined;
   }
 
   private ordenar(fecha: boolean) {

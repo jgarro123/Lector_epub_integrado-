@@ -34,7 +34,7 @@ test("la regla reúne todo, filtra y permite consultar sin perder el punto de le
   await expect(regla.locator(".regla-marca")).toHaveCount(3);
   const actual = regla.locator(".regla-actual");
   const origen = await actual.getAttribute("style");
-  await cajon(page, true);
+  await cajon(page); // con el botón de notas: la regla abrirá el índice (propuesta 5 de experiencia)
   const filas = page.locator("#lista-cajon .marca-cajon");
   await expect(filas).toHaveCount(4);
   // Sin el total de marcas en el título: registrar no es mostrar.
@@ -195,7 +195,7 @@ test.describe("celular en horizontal", () => {
     await irACapitulo(page, 2);
     await page.locator("#esquina-pagina").tap();
     await expect(page.locator(".regla-marca")).toHaveCount(2);
-    await cajon(page, true);
+    await cajon(page); // con el botón de notas: la regla abrirá el índice (propuesta 5 de experiencia)
     await expect(page.locator(".capitulo-cajon h3")).toHaveText(["Capítulo 1", "Capítulo 2"]);
     const hoja = page.locator("#hoja-cajon-libro");
     await hoja.evaluate(el => { el.scrollTop = el.scrollHeight; });
@@ -220,4 +220,12 @@ test("el cajón se abre en el capítulo donde vas y lo señala", async ({ page }
   await expect(page.locator(".capitulo-cajon.donde-vas h3")).toHaveText("Capítulo 2");
   await expect(page.locator("#filtros-cajon")).toBeHidden();
   await expect(page.locator("#filtros-activos-cajon")).toBeHidden();
+
+  // Mientras sigas en el mismo libro, el cajón recuerda el filtro (propuesta 8 de experiencia).
+  await page.locator("#btn-filtrar-cajon").click();
+  await page.locator('.filtro-tipo[data-tipo="marcadores"]').click();
+  await page.locator("#btn-cerrar-cajon-libro").click();
+  await cajon(page);
+  await expect(page.locator(".filtro-activo")).toHaveText(["Marcadores"]);
+  await expect(page.locator("#btn-filtrar-cajon")).toHaveClass(/con-filtros/);
 });
