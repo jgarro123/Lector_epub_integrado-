@@ -134,6 +134,34 @@ section.mejora { background: var(--papel); border: 1px solid var(--borde); margi
 .sorpresa .r { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); display: flex; justify-content: space-between; border-bottom: 1.5px solid var(--acento); padding-bottom: 5px; margin-bottom: 7px; }
 .sorpresa blockquote { margin: 0; font-family: var(--pagina); font-style: italic; font-size: 15px; line-height: 1.4; padding-left: 8px; border-left: 3px solid #f2c94c; }
 .sorpresa .c { margin: 6px 0 0; font-family: var(--pagina); font-size: 12.5px; color: var(--tenue); }
+
+/* 1 · Cajón con «Filtrar» (propuesta 8 de la auditoría de experiencia) */
+.cajon .cab .x { width: 48px; height: 36px; display: grid; place-items: center; margin: -8px -12px -8px 0; font-size: 14px; }
+.cajon .fila-buscar { display: flex; align-items: center; gap: 8px; padding: 8px 12px 6px; }
+.cajon .fila-buscar .buscar { flex: 1; margin: 0; }
+.cajon .filtrar { flex: none; height: 32px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--tinta); background: var(--papel); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+.cajon .filtrar.activo { background: var(--tinta); color: var(--papel); }
+.cajon .filtrar .punto { width: 6px; height: 6px; background: var(--acento); border-radius: 50%; }
+.cajon .activos { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px; border-bottom: 1px dashed var(--borde); }
+.cajon .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 7px; background: var(--papel); border: 1px solid var(--borde); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta); }
+.cajon .chip i { width: 10px; height: 10px; border: 1px solid rgb(0 0 0 / .2); }
+.cajon .chip b { font-weight: 400; color: var(--tenue); padding: 0 3px; }
+.cajon .panel-filtrar { margin: 0 12px 8px; padding: 8px 10px 10px; background: var(--papel); border: 1.5px solid var(--tinta); box-shadow: 3px 3px 0 var(--tinta); font-size: 10.5px; }
+.cajon .panel-filtrar .r { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); margin: 6px 0 4px; }
+.cajon .panel-filtrar .r:first-child { margin-top: 0; }
+.cajon .opciones { display: flex; gap: 6px; flex-wrap: wrap; }
+.cajon .opciones span { padding: 6px 8px; border: 1px solid var(--borde); text-transform: uppercase; letter-spacing: .04em; font-size: 9.5px; }
+.cajon .opciones span.on { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+.cajon .opciones i { width: 24px; height: 24px; border: 1px solid rgb(0 0 0 / .2); }
+.cajon .opciones i.on { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.cajon .pie-cajon { display: flex; border-top: 1.5px solid var(--tinta); background: var(--superficie); }
+.cajon .pie-cajon span { flex: 1; text-align: center; padding: 12px 4px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--acento); }
+.cajon .pie-cajon span + span { border-left: 1px dashed var(--borde); }
+.dos-tel { display: flex; gap: 16px; justify-content: center; }
+.dos-tel .tel-marco { width: 250px; margin: 0; }
+.dos-tel figcaption { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); text-align: center; margin-top: 6px; }
+.dos-tel figure { margin: 0; }
+.depende { margin: 0 0 22px; padding: 10px 16px; background: var(--papel); border: 1.5px dashed var(--apoyo); font-family: var(--pagina); font-size: 15px; line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -149,8 +177,12 @@ section.mejora { background: var(--papel); border: 1px solid var(--borde); margi
     <a href="#m5"><b>5</b> · La espina: aletas en abanico</a>
     <a href="#m6"><b>6</b> · La lupa con los colores de la casa</a>
     <a href="#m7"><b>7</b> · La sorpresa diaria en LIBROS</a>
+    <a href="#m8"><b>8</b> · Propuestas 10, 11 y 13 de la auditoría</a>
     <a href="#bien"><b>✓</b> · Lo que está bien y no tocaría</a>
   </div>
+
+  <p class="depende"><b style="font-family:var(--archivo);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--apoyo)">Depende de la auditoría de experiencia</b><br>
+  Varias mejoras dependen de propuestas de la sesión de experiencia de usuario que aún no has aprobado (<i>docs/ux/auditoria-experiencia.md</i>): la 1 sigue su <b>propuesta 8</b> (el cajón muestra notas, no controles); las cifras siguen su <b>propuesta 15</b>; y al final dejo cómo vestiría sus propuestas <b>10</b> (el panel no tapa lo que lees), <b>11</b> («Aa» corto) y <b>13</b> (espina con menos botones). Si cambias algo de esas propuestas, ajusto el diseño.</p>
 
   <!-- ===================================================== 1 -->
   <section class="mejora" id="m1">
@@ -158,31 +190,46 @@ section.mejora { background: var(--papel); border: 1px solid var(--borde); margi
     <div class="cuerpo">
       <div class="col"><h3>Hoy · teléfono</h3><img class="tel" src="antes/cajon-telefono.jpg" alt="Cajón del libro hoy en el teléfono"></div>
       <div class="col"><h3>Propuesta · teléfono</h3>
-        <div class="tel-marco"><div class="cajon">
-          <div class="cab"><span class="rot">Notas</span><i>Don Quijote de la Mancha</i><span class="seg"><span class="on">Lista</span><span>Espina</span></span><span style="font-size:13px">✕</span></div>
-          <div class="buscar"><svg width="14" height="14" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2"/></svg>Buscar en tus citas y notas</div>
-          <div class="filtros"><span class="on">Todo</span><span>Subrayados</span><span>Notas</span><span>Esquinas</span><span>Cuaderno</span>
-            <span class="tampones"><i style="background:#f2c94c"></i><i style="background:#8fcf7a"></i><i style="background:#7fb8e6"></i><i style="background:#f19a8e"></i><i style="background:#bb9be6"></i></span></div>
-          <div class="orden"><span>por <b>posición</b> · por fecha</span><span style="color:var(--acento)">+ capítulo · + cuaderno</span></div>
-          <div class="rotulo-cap">Capítulo I</div>
-          <div class="ficha" style="--c:#f19a8e"><span class="q">consumían las tres partes de su hacienda. Es, pues, de saber</span> <span class="s">…</span> <span class="q">los ratos que estaba ocioso</span></div>
+        <div class="dos-tel">
+          <figure><div class="tel-marco"><div class="cajon">
+            <div class="cab"><span class="rot">Notas</span><i>Don Quijote</i><span class="seg"><span class="on">Lista</span><span>Espina</span></span><span class="x">✕</span></div>
+            <div class="fila-buscar"><div class="buscar"><svg width="14" height="14" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2"/></svg>Buscar</div><span class="filtrar activo"><span class="punto"></span>Filtrar</span></div>
+            <div class="activos"><span class="chip"><i style="background:#f2c94c"></i>Amarillo<b>✕</b></span><span class="chip">Notas<b>✕</b></span></div>
+            <div class="rotulo-cap">Capítulo VII · donde vas</div>
+          <div class="ficha" style="--c:#7fb8e6"><span class="q">Mire vuestra merced, respondió Sancho, que aquellos</span> <span class="s">…</span> <span class="q">leyendo de claro en claro</span></div>
           <div class="ficha" style="--c:#f2c94c"><span class="q">no quiero acordarme, no ha mucho tiempo que vivía</span> <span class="s">…</span> <span class="q">adarga antigua, rocín flaco</span><span class="n">Sancho tiene más razón que él.</span></div>
           <div class="ficha" style="--c:var(--tinta)"><span class="tipo">Al margen</span>Aquí cambia el tono.</div>
-          <div class="ficha" style="--c:#7fb8e6"><span class="q">sobre el agua. Una olla de algo más vaca que carnero</span></div>
-        </div></div>
+          <div class="ficha" style="--c:#f2c94c"><span class="q">sobre el agua. Una olla de algo más vaca que carnero</span></div>
+            <div class="pie-cajon"><span>+ Nota del capítulo</span><span>+ Cuaderno</span></div>
+          </div></div><figcaption>Con un filtro puesto</figcaption></figure>
+          <figure><div class="tel-marco"><div class="cajon">
+            <div class="cab"><span class="rot">Notas</span><i>Don Quijote</i><span class="seg"><span class="on">Lista</span><span>Espina</span></span><span class="x">✕</span></div>
+            <div class="fila-buscar"><div class="buscar"><svg width="14" height="14" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2"/></svg>Buscar</div><span class="filtrar activo"><span class="punto"></span>Filtrar</span></div>
+            <div class="panel-filtrar">
+              <p class="r">Qué</p><div class="opciones"><span>Subrayados</span><span class="on">Notas</span><span>Marcadores</span><span>Cuaderno</span></div>
+              <p class="r">Color</p><div class="opciones"><i class="on" style="background:#f2c94c"></i><i style="background:#8fcf7a"></i><i style="background:#7fb8e6"></i><i style="background:#f19a8e"></i><i style="background:#bb9be6"></i></div>
+              <p class="r">Orden</p><div class="opciones"><span class="on">Por posición</span><span>Por fecha</span></div>
+            </div>
+            <div class="rotulo-cap">Capítulo VII · donde vas</div>
+          <div class="ficha" style="--c:#7fb8e6"><span class="q">Mire vuestra merced, respondió Sancho, que aquellos</span> <span class="s">…</span> <span class="q">leyendo de claro en claro</span></div>
+          <div class="ficha" style="--c:#f2c94c"><span class="q">no quiero acordarme, no ha mucho tiempo que vivía</span> <span class="s">…</span> <span class="q">adarga antigua, rocín flaco</span><span class="n">Sancho tiene más razón que él.</span></div>
+          <div class="ficha" style="--c:var(--tinta)"><span class="tipo">Al margen</span>Aquí cambia el tono.</div>
+          <div class="ficha" style="--c:#f2c94c"><span class="q">sobre el agua. Una olla de algo más vaca que carnero</span></div>
+          </div></div><figcaption>«Filtrar» abierto</figcaption></figure>
+        </div>
       </div>
     </div>
     <div class="texto">
-      En el teléfono, los controles ocupan unos dos tercios de la hoja y solo se ven dos fichas. Todos los botones pesan igual (caja, borde, sombra), y «Posición» y «Lista» activos en rojo lleno gritan más que las notas. Propongo:
+      En el teléfono, los controles ocupan 282 de los 407 px de la hoja y se ve una nota y media. Todos los botones pesan igual (caja, borde, sombra), y «Posición» y «Lista» activos en rojo lleno gritan más que las notas. Diseño sobre la <b>propuesta 8</b> de la auditoría de experiencia:
       <ul>
-        <li>Una cabecera de ficha: «Notas» a máquina, el título en cursiva, «Lista | Espina» y la ✕ en la misma línea. <b>Sin el «(40)»</b>: registrar no es mostrar.</li>
-        <li>La búsqueda como un renglón con su lupa, en la letra del libro (hoy sale en la letra del sistema).</li>
-        <li>Los tipos como rótulos de texto, con el activo subrayado en rojo, y los colores como tampones pequeños en la misma fila.</li>
-        <li>El orden y las dos acciones en una sola línea discreta: «por <b>posición</b> · por fecha» y «+ capítulo · + cuaderno».</li>
-        <li>Fichas sin el rótulo «Subrayado» (es lo normal); el rótulo solo para lo que no lo es (al margen, esquina, cuaderno). La cita va marcada como en el libro y con <b>comienzo … final</b>, igual que en la espina, para no empezar a mitad de palabra.</li>
+        <li><b>Cabecera de ficha</b>: «Notas» a máquina, el título en cursiva, «Lista | Espina» y la ✕ con su zona de toque de 48 px. <b>Sin el «(40)»</b> (propuesta 15).</li>
+        <li><b>Siempre a la vista</b>: la búsqueda como un renglón con su lupa, en la letra del libro, y el botón «Filtrar».</li>
+        <li><b>Dentro de «Filtrar»</b>: qué (subrayados, notas, marcadores, cuaderno), color y orden. Es una ficha que cae bajo el botón, con sombra dura.</li>
+        <li><b>Si hay un filtro puesto</b> se nota con el panel cerrado: «Filtrar» queda en negativo con un punto rojo, y debajo van los filtros activos como etiquetas con su ✕ para quitarlos de un toque.</li>
+        <li><b>Las dos acciones</b> («+ Nota del capítulo», «+ Cuaderno») bajan al pie de la hoja, siempre a mano pero fuera del camino de la lectura.</li>
+        <li><b>Fichas</b> sin el rótulo «Subrayado» (es lo normal; el rótulo queda para al margen, esquina y cuaderno). La cita va marcada como en el libro, con <b>comienzo … final</b>, como en la espina. El cajón se abre en el capítulo donde vas («Capítulo VII · donde vas»).</li>
       </ul>
-      Resultado: los controles bajan de unos 2/3 de la hoja a menos de 1/3, y se ven cuatro o cinco fichas en vez de dos.
-      <p class="quien">Coordinado con la sesión de experiencia de usuario: si ella propone quitar o mover algún control, lo diseño sobre su versión.</p>
+      Resultado: los controles bajan a menos de un tercio de la hoja y se ven cuatro o cinco notas.
       <div class="rec">Recomiendo hacerla primero: es lo que más se usa y donde más se nota.</div>
     </div>
   </section>
@@ -228,7 +275,7 @@ section.mejora { background: var(--papel); border: 1px solid var(--borde); margi
               <span class="diez" style="left:10%"></span><span class="diez" style="left:20%"></span><span class="diez" style="left:30%"></span><span class="diez" style="left:40%"></span><span class="diez" style="left:50%"></span><span class="diez" style="left:60%"></span><span class="diez" style="left:70%"></span><span class="diez" style="left:80%"></span><span class="diez" style="left:90%"></span>
               <i class="nota" style="left:3%;background:#f2c94c"></i><i class="nota" style="left:7%;background:#f19a8e"></i><i class="nota" style="left:15%;background:#8fcf7a"></i><i class="nota" style="left:19%;border:1.5px solid var(--tinta)"></i>
               <i class="sub" style="left:2%;background:#f2c94c"></i><i class="sub" style="left:2.6%;background:#f19a8e"></i><i class="sub" style="left:4%;background:#8fcf7a"></i><i class="sub" style="left:6%;background:#7fb8e6"></i><i class="sub" style="left:6.5%;background:#f2c94c"></i><i class="sub" style="left:11%;background:#f2c94c"></i><i class="sub" style="left:12%;background:#bb9be6"></i><i class="sub" style="left:12.6%;background:#f2c94c"></i><i class="sub" style="left:16%;background:#7fb8e6"></i><i class="sub" style="left:18%;background:#f19a8e"></i>
-              <span class="aguja" style="left:21%"></span><span class="cap" style="left:21%">cap. VII</span>
+              <span class="aguja" style="left:21%"></span><span class="cap" style="left:21%">cap. VII <span style="color:var(--tenue)">· 21 %</span></span>
             </div><span class="flecha">›</span></div>
         </div></div>
         <div class="estados" style="margin-top:10px"><span>Esquina de una página marcada (con sombra dura de tinta). Cuando no está marcada, solo una diagonal tenue con las barras a la vista:</span><span style="position:relative;display:inline-block;width:30px;height:30px;background:var(--papel);border:1px solid var(--borde)"><span class="invita"></span></span></div>
@@ -237,8 +284,8 @@ section.mejora { background: var(--papel); border: 1px solid var(--borde); margi
     <div class="texto">
       <ul>
         <li><b>Esquina doblada:</b> hoy es un triángulo gris cortado que casi no se ve y no parece papel. Propuesta: la esquina se dobla de verdad (cartulina más oscura y una sombra dura de tinta, sin brillos). Sin marcar, una diagonal tenue que solo aparece con las barras, para invitar sin distraer.</li>
-        <li><b>Regla del pie:</b> hoy son rayitas sueltas sobre una línea gris. Propuesta: la regla que aprobaste en el prototipo, con marcas cada 10 %, las notas como cuadritos arriba y los subrayados como rayitas finas de su color abajo, lo leído en rojo y una aguja con el capítulo («cap. VII»). En el pie, «21 % · Capítulo VII» pasa a ser solo «cap. VII»: el porcentaje sobra (registrar no es mostrar).</li>
-        <li><b>Ajustes:</b> el engranaje es el icono más genérico que hay. «Aa», en la letra del libro, dice lo que hace y es de la casa.</li>
+        <li><b>Regla del pie:</b> hoy son rayitas sueltas sobre una línea gris. Propuesta: la regla que aprobaste en el prototipo, con marcas cada 10 %, las notas como cuadritos arriba y los subrayados como rayitas finas de su color abajo, lo leído en rojo y una aguja con el capítulo. El porcentaje se queda en el pie, en texto secundario («cap. VII · 21 %»), como decidió la propuesta 15: orienta y solo se ve con las barras.</li>
+        <li><b>Ajustes:</b> el engranaje es el icono más genérico que hay. «Aa», en la letra del libro, dice lo que hace y es de la casa (coincide con la propuesta 11).</li>
         <li><b>Flechas del pie:</b> ahora que tocar los lados ya no pasa de hoja, las flechas son el camino en el PC; en la tablet se desliza. Las dejo, más discretas (sin caja), para que no compitan con la regla.</li>
       </ul>
       <div class="rec">Recomiendo hacer las tres piezas juntas: son lo que ves cada vez que tocas el centro.</div>
@@ -264,6 +311,7 @@ section.mejora { background: var(--papel); border: 1px solid var(--borde); margi
         <li><b>LIBROS · NOTAS</b> hoy son dos botones con caja y sombra. Propuesta: pestañas de cartón de un fichero, con la activa unida a la ficha que tiene debajo y las demás detrás, más oscuras. REGISTRO queda prevista como una pestaña punteada, sin función, hasta que exista. Dentro de LIBROS, «Leyendo ahora» y «Biblioteca» bajan a rótulos pequeños para no hacer dos niveles de pestañas.</li>
         <li><b>El sello de Drive</b> hoy es un botón grande («SIN CONEXIÓN»). Propuesta: un sello pequeño y girado. Cuando todo va bien casi no se nota («al día ✓», sin borde); «sincronizando» con borde discontinuo en azul; «sin conexión» punteado tenue; «revisar» en rojo, que es el único que pide atención.</li>
         <li>El <b>+</b> de añadir libro, más pequeño: hoy es el botón más fuerte de la pantalla y se usa poco.</li>
+        <li>En cada ficha, el <b>porcentaje</b> («21 %») cambia por el lugar («Capítulo VII», en la letra del libro); la línea de avance se queda, sin número (propuesta 15).</li>
       </ul>
     </div>
   </section>
@@ -303,7 +351,7 @@ section.mejora { background: var(--papel); border: 1px solid var(--borde); margi
       <div class="col"><h3>Propuesta</h3>
         <div class="lupa-mq">
           <div class="campo"><svg width="14" height="14" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2"/></svg>Sancho<span class="x">✕</span></div>
-          <p class="resumen">Aparece en casi todos los capítulos</p>
+          <p class="resumen">642 coincidencias en 24 capítulos</p>
           <div class="res">La libertad, <mark>Sancho</mark>, es uno de los más preciosos dones…</div>
           <div class="res">…respondió <mark>Sancho</mark>, que aquellos que allí se parecen no son gigantes…</div>
         </div>
@@ -311,7 +359,7 @@ section.mejora { background: var(--papel); border: 1px solid var(--borde); margi
       </div>
     </div>
     <div class="texto">
-      La lista está bien resuelta. Tres detalles desentonan: la ✕ azul del buscador (la del sistema), el recuadro azul alrededor de la palabra encontrada en el libro (parece el foco de un botón, no un hallazgo) y la caja del campo. Propuesta: un renglón con su lupa y una ✕ de la casa; la palabra encontrada, marcada como un subrayado en rojo suave. El resumen («642 coincidencias en 24 capítulos») lo dejo a la sesión de experiencia de usuario: en una búsqueda, el número puede ser útil.
+      La lista está bien resuelta. Tres detalles desentonan: la ✕ azul del buscador (la del sistema), el recuadro azul alrededor de la palabra encontrada en el libro (parece el foco de un botón, no un hallazgo) y la caja del campo. Propuesta: un renglón con su lupa y una ✕ de la casa; la palabra encontrada, marcada como un subrayado en rojo suave. El número de coincidencias se queda en texto secundario, como decidió la propuesta 15: ayuda a decidir si afinas la búsqueda.
     </div>
   </section>
 
@@ -327,6 +375,18 @@ section.mejora { background: var(--papel); border: 1px solid var(--borde); margi
       </div>
     </div>
     <div class="texto">Una fichita un poco girada, arriba del fichero, una vez al día, que se descarta con la ✕. Es la misma ficha de <i>d-notas.html</i>, en pequeño, con el relato («la subrayaste en marzo, en la tablet») en vez de cifras.</div>
+  </section>
+
+  <section class="mejora" id="m8">
+    <header><span class="n">8</span><h2>Cómo vestiría las propuestas 10, 11 y 13 de la auditoría</h2><span class="impacto medio">Si las apruebas</span></header>
+    <div class="texto" style="padding-top:14px">
+      <ul>
+        <li><b>10 · El panel no tapa lo que lees.</b> En la tablet horizontal y el PC, al abrir el cajón, la lupa o «Aa», la página se corre a la izquierda con un desplazamiento corto (0,25 s, sin rebote) y el panel queda como una ficha de borde a borde, unida a la página por la línea de tinta de la barra. Lo que estás leyendo sigue a la vista. En el teléfono girado, la nota sale del lado contrario al pasaje.</li>
+        <li><b>11 · «Aa» corto.</b> Arriba, lo que se toca a diario: Tamaño (la regla de imprenta), Letra (la fila de fichitas), Márgenes, Tema y Modo. Debajo, un renglón «Más ajustes ›» a máquina que despliega interlineado, letras por línea, columnas, alineación, párrafos y grosor con el mismo aspecto. En el teléfono, todo lo de arriba cabe en una pantalla.</li>
+        <li><b>13 · Espina con menos botones.</b> La barra queda en el título y «Lista | Espina»; la miniatura «Todo el libro» hace de volver. Zonas de toque de 48 px. El sello «Gira el teléfono» se va solo a los pocos segundos con un leve desvanecido, o al tocarlo.</li>
+      </ul>
+      Los dibujo en detalle cuando decidas sobre ellas.
+    </div>
   </section>
 
   <div class="bien" id="bien">
