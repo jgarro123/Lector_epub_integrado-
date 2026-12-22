@@ -42,7 +42,7 @@
 
 ### El lector de fotos: ML Kit
 
-- `com.google.mlkit:text-recognition:16.0.1`, con el modelo latino **incluido en la app**: funciona sin internet desde el primer uso. Google calcula unos 4 MB por arquitectura, y el APK lleva dos.
+- `com.google.mlkit:text-recognition:16.0.1`, con el modelo latino **incluido en la app**: funciona sin internet desde el primer uso. **El APK pasa de 13,8 a 33,5 MB:** lleva la biblioteca para dos arquitecturas y sin comprimir, como el resto de las de la app. Comprimidas bajarían la descarga a unos 20 MB, a cambio de ocupar más una vez instalada.
 - **Privacidad.** La foto y el texto no salen del aparato. El complemento sí envía a Google datos técnicos de uso: modelo del aparato y versión de Android, nombre y versión de la app, un identificador de la instalación, tiempos, tamaños y errores. **Google no documenta ninguna forma de apagarlo** (consultado el 2026-12-22 en [datos que recopila](https://developers.google.com/ml-kit/android-data-disclosure), [condiciones](https://developers.google.com/ml-kit/terms) y [problemas conocidos](https://developers.google.com/ml-kit/known-issues)). Las condiciones piden avisar a quien usa la app: está en `docs/privacidad.html`.
 - La alternativa sin envío de datos es Tesseract. Si se cambia, solo cambia `FotoPlugin.kt`.
 
@@ -79,7 +79,7 @@ Con 3 o 4 palabras siempre pregunta, y el bueno está en la lista el 90 % y el 9
 
 ## 5. Lo que falta comprobar
 
-1. **ML Kit con una foto real en el celular y la tablet.** No había emulador ni aparato conectado. Es lo primero que debe probar Juan.
+1. **ML Kit con una foto real en el celular y la tablet.** El APK compila, conserva sus clases y no pide permiso de cámara, pero no había emulador ni aparato conectado para usarlo. Es lo primero que debe probar Juan.
 2. La vuelta de la cámara cuando Android cierra la app.
 3. Los tiradores con el dedo dentro del WebView de Android, y que no aparezcan a la vez las manijas del sistema.
 4. Si la edición de papel coincide con el EPUB. Otra traducción no se puede encontrar así.
