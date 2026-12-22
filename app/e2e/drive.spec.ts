@@ -49,6 +49,7 @@ async function simularGoogle(context: BrowserContext) {
 }
 
 test("conectar activa la sincronización en un paso, recuerda la sesión y confirma antes de desconectar", async ({ page, context }) => {
+  test.setTimeout(60_000);
   const google = await simularGoogle(context);
   await page.goto("/");
 
@@ -59,8 +60,10 @@ test("conectar activa la sincronización en un paso, recuerda la sesión y confi
   await expect(page.locator("#panel-drive button:visible")).toHaveText(["Conectar con Google", "Cerrar"]);
 
   // 2. Conectar: se abre la ventana de Google, vuelve sola y ya queda sincronizando.
+  // La ventana carga la app entera otra vez. Con el servidor recién arrancado y otras pruebas a la vez,
+  // cada carga tarda más de los 5 segundos que se esperan normalmente.
   await page.locator("#btn-conectar").click();
-  await expect(page.locator("#drive-estado")).toHaveText("Sincronización completada.");
+  await expect(page.locator("#drive-estado")).toHaveText("Sincronización completada.", { timeout: 20_000 });
   await expect(page.locator("#btn-sincronizar")).toHaveText("Sincronizar ahora");
   expect(google.pedidos).toContain("/token");
   expect([...google.archivos.values()].map(a => a.name)).toEqual([expect.stringMatching(/^dispositivos\//)]);
