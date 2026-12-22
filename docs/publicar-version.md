@@ -16,6 +16,8 @@ Desde la carpeta del proyecto, en PowerShell:
 .\scripts\publicar.ps1 -Version 0.1.1 -Notas "Qué cambia en esta versión"
 ```
 
+Se puede ejecutar también desde la copia (worktree) de una rama: publica esa copia y la sube a `main`. Todo tiene que estar en un commit.
+
 El script:
 0. ejecuta `npm run verificar` (tipos + pruebas unitarias + pruebas de extremo a extremo); **si algo falla, se detiene sin publicar**;
 1. pone la versión en `app/package.json`, la única fuente del número de versión;

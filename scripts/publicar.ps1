@@ -4,6 +4,10 @@
   Uso (desde la carpeta del proyecto):
     .\scripts\publicar.ps1 -Version 0.1.1 -Notas "Qué cambia en esta versión"
 
+  También sirve desde la copia (worktree) de una rama: publica esa copia y la sube a main. Así no se
+  mezcla con lo que otra sesión tenga a medias en la carpeta principal. La copia necesita su
+  app/.env.local y su keystore.properties, que no están en el repositorio.
+
   Pasos que hace:
     0. Ejecuta "npm run verificar" (tipos + pruebas). Si algo falla, se detiene sin publicar.
     1. Pone el número de versión en app/package.json (la única fuente de la versión).
@@ -25,6 +29,15 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw "Falta GitHub C
 gh auth status *> $null
 if ($LASTEXITCODE -ne 0) { throw "No has iniciado sesión en GitHub CLI: ejecuta 'gh auth login'." }
 if (git -C $raiz tag --list "v$Version") { throw "La etiqueta v$Version ya existe." }
+# Se comprueba antes de compilar: si a esta copia le falta algo de main, el push final se rechazaría.
+git -C $raiz fetch --quiet origin
+git -C $raiz merge-base --is-ancestor origin/main HEAD
+if ($LASTEXITCODE -ne 0) { throw "A esta copia le faltan cambios que ya están en main. Únelos primero." }
+# El paso 3 incluye todo lo que haya sin guardar: que sea a propósito y no el trabajo a medias de otra sesión.
+if (git -C $raiz status --porcelain) { throw "Hay cambios sin guardar en $raiz. Haz commit antes de publicar." }
+foreach ($privado in "app\.env.local", "app\src-tauri\gen\android\keystore.properties") {
+  if (-not (Test-Path (Join-Path $raiz $privado))) { throw "Falta $privado en esta copia." }
+}
 
 Push-Location $app
 try {
@@ -55,7 +68,7 @@ Write-Host "3/4 Commit, etiqueta v$Version y subida a GitHub" -ForegroundColor C
 git -C $raiz add -A
 git -C $raiz commit -m "Versión $Version" | Out-Null
 git -C $raiz tag "v$Version"
-git -C $raiz push origin HEAD --tags
+git -C $raiz push origin HEAD:main "v$Version"
 if ($LASTEXITCODE -ne 0) { throw "Falló el push a GitHub." }
 
 Write-Host "4/4 Creando la versión en GitHub Releases" -ForegroundColor Cyan
