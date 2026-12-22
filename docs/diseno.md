@@ -296,7 +296,7 @@ Recorrido de la app con la navegación, el cajón, la espina y la lupa de Codex 
 | 4 · Pestañas de cartón, sello de Drive y «+» | Aprobada | Hecha |
 | 5 · Espina: aletas en abanico | Juan la amplió el 2026-12-21: acercar y alejar, y líneas a ambos lados | Hecha (§7 ter) |
 | 6 · La lupa con los colores de la casa | Sin decidir | — |
-| 7 · La sorpresa diaria en LIBROS | Hay que especificarla mejor | Pendiente |
+| 7 · La sorpresa diaria en LIBROS | Hay que especificarla mejor | Especificada (§8.3 «D ter») y hecha el 2026-12-21; falta que Juan la vea |
 
 ### Cómo quedó
 

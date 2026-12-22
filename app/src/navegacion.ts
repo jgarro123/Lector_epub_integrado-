@@ -34,7 +34,8 @@ export function montarBarras() {
   };
 }
 
-export function montarPestanas() {
+/** `alEntrar` avisa cuando la persona cambia de pestaña, no al restaurar la última. */
+export function montarPestanas(alEntrar: (id: string) => void) {
   const clave = "mi-lector.pestana";
   // Una pestaña escondida tampoco se elige, aunque fuera la última que se usó.
   const botones = Array.from($("pestanas").querySelectorAll("button")).filter(b => !b.hidden);
@@ -50,14 +51,19 @@ export function montarPestanas() {
   const anterior = localStorage.getItem(clave);
   elegir(botones.find(b => b.id === anterior) ?? botones[0]);
   botones.forEach((boton, i) => {
-    boton.onclick = () => elegir(boton);
+    boton.onclick = () => {
+      const cambia = boton.getAttribute("aria-selected") !== "true";
+      elegir(boton);
+      if (cambia) alEntrar(boton.id);
+    };
     boton.onkeydown = ev => {
       if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
       ev.preventDefault();
       const paso = ev.key === "ArrowRight" ? 1 : -1;
       const destino = botones[(i + paso + botones.length) % botones.length];
-      elegir(destino);
+      destino.click();
       destino.focus();
     };
   });
+  return (id: string) => elegir(botones.find(b => b.id === id)!);
 }

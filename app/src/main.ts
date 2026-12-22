@@ -17,6 +17,8 @@ import { PantallaBiblioteca } from "./pantalla-biblioteca";
 import { PantallaBusqueda } from "./pantalla-busqueda";
 import { PantallaNotas } from "./pantalla-notas";
 import { PantallaIndice } from "./pantalla-indice";
+import { PantallaSorpresa } from "./pantalla-sorpresa";
+import type { Nota } from "./core/notas";
 import { acomodarPagina } from "./acomodar-pagina";
 import { avanceDeOtro } from "./avance-de-otro";
 import { estadoSync } from "./almacen-sync";
@@ -32,7 +34,9 @@ import { abrirHoja, cerrarHoja, hayHojaAbierta, montarHojas } from "./hojas";
 // Atajo para buscar elementos de la página por su id.
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-montarPestanas();
+const elegirPestana = montarPestanas(id => {
+  if (id === "pestana-notas") void sorpresa.entrar();
+});
 const barras = montarBarras();
 const zona = $("zona-lectura");
 const selector = $<HTMLInputElement>("selector");
@@ -43,6 +47,9 @@ const botonCapitulo = $<HTMLButtonElement>("btn-cajon-capitulo");
 let libroActual: string | null = null; // libroId del libro abierto
 let apertura: symbol | undefined;
 let restaurando = false;
+// Se abrió el libro solo para ver una nota. Hasta pasar una página, no cuenta como lectura:
+// ni cambia el avance, ni sube el libro a «Leyendo ahora», ni se reabre la próxima vez.
+let consultando = false;
 const CLAVE_AVANCE = "mi-lector.avance-descartado";
 const CLAVE_VERSION = "mi-lector.version-descartada";
 let posicionAlArrancar: string | undefined;
@@ -67,7 +74,7 @@ const lector = new Lector(zona, {
     }
     // Reabrir una posición guardada al arrancar no cuenta como una lectura
     // nueva que deba pisar lo último que se leyó en otro dispositivo.
-    if (libroActual && ubicacion.cfi && !restaurando && !lector.lecturaSuspendida) {
+    if (libroActual && ubicacion.cfi && !restaurando && !consultando && !lector.lecturaSuspendida) {
       posicionAlArrancar = undefined;
       const id = libroActual;
       const { cfi } = ubicacion;
@@ -91,6 +98,7 @@ const lector = new Lector(zona, {
   // después, un toque en «Aa» podría caer en la esquina que tapaban y marcar la página.
   alEmpezarPagina: () => barras.alPasarPagina(),
   alPasarPagina(manual, avisada) {
+    if (manual) empezarALeer();
     $("aviso-avance").hidden = true;
     // La nota habla de la página que se deja: se cierra (ya se guarda sola).
     if (manual && !$("globo-nota").hidden) void notas.cerrarHojas().then(barras.ocultar);
@@ -124,7 +132,17 @@ const lector = new Lector(zona, {
   alPulsarEscape: () => cerrarLoUltimo(),
   hayPanel: hayHojaAbierta,
 });
+function empezarALeer() {
+  if (!consultando || !libroActual) return;
+  consultando = false;
+  void guardarLibroAbierto(libroActual);
+}
+// «Me quedo aquí» también es empezar a leer. Se escucha antes que el propio botón.
+$("btn-quedarse").addEventListener("click", empezarALeer, true);
+
 const notas = new PantallaNotas(lector, dispositivo);
+const sorpresa = new PantallaSorpresa(dispositivo, nota => void abrirLibro(nota.libroId, false, nota),
+  () => elegirPestana("pestana-notas"));
 const busqueda = new PantallaBusqueda(lector, () => notas.cerrarHojas(), barras);
 new PantallaIndice(lector, () => notas.cerrarHojas());
 $("btn-cerrar-nota-pie").onclick = () => cerrarHoja();
@@ -162,15 +180,22 @@ const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
   quitar: async (libroId) => {
     await quitarLibro(libroId);
     panelDrive.quitarDescarga(libroId);
-    await biblioteca.mostrar();
+    await mostrarFichero();
   },
 });
+
+// Las dos pestañas: los libros y la nota que te encuentra.
+async function mostrarFichero() {
+  await biblioteca.mostrar();
+  await sorpresa.actualizar().catch(error => console.error("No se pudo mostrar la nota", error));
+}
 
 async function mostrarBiblioteca() {
   // Volver cancela también una apertura que aún no terminó de paginar.
   apertura = undefined;
   restaurando = false;
   libroActual = null;
+  consultando = false;
   posicionAlArrancar = undefined;
   busqueda.olvidarLibro();
   await notas.cerrar(); // guarda antes la nota que se estuviera escribiendo
@@ -181,17 +206,18 @@ async function mostrarBiblioteca() {
   titulo.removeAttribute("title");
   progreso.textContent = "";
   verVista("biblioteca");
-  await biblioteca.mostrar();
+  await mostrarFichero();
 }
 
-async function abrirLibro(libroId: string, reabrir = false) {
+/** Con `nota`, el libro se abre solo para consultarla en su pasaje. */
+async function abrirLibro(libroId: string, reabrir = false, nota?: Nota) {
   if (apertura) return;
   // Incluso al reabrir el mismo EPUB, cada apertura tiene su propio turno.
   const turno = apertura = Symbol();
   const estado = $("estado-libro");
   estado.hidden = true;
   try {
-    await abrirEnLector(libroId, reabrir, turno);
+    await abrirEnLector(libroId, reabrir, turno, nota);
   } catch (error) {
     if (apertura !== turno) return;
     await mostrarBiblioteca();
@@ -206,7 +232,7 @@ async function abrirLibro(libroId: string, reabrir = false) {
   }
 }
 
-async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol) {
+async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol, nota?: Nota) {
   const [libro, archivo, avance] = await Promise.all([
     cargarLibro(libroId),
     cargarArchivo(libroId),
@@ -223,6 +249,7 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol) {
   restaurando = reabrir && !!avance;
   posicionAlArrancar = reabrir ? avance?.cfi : undefined;
 
+  consultando = !!nota;
   libroActual = libroId;
   titulo.textContent = libro.titulo;
   titulo.title = libro.titulo;
@@ -232,7 +259,7 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol) {
   botonCapitulo.disabled = true;
   notas.actualizarPagina();
   verVista("lector");
-  await guardarLibroAbierto(libroId);
+  if (!nota) await guardarLibroAbierto(libroId);
   if (apertura !== turno) return;
   try {
     const marcas = await notas.cargarLibro(libroId); // una marca por pasaje, aunque haya varias notas
@@ -243,7 +270,8 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol) {
     botonCapitulo.disabled = false;
     busqueda.habilitar();
     notas.actualizarPagina(lector.ubicacionActual());
-    void revisarAvance().catch(error => console.error("No se pudo comparar el avance", error));
+    if (nota) await notas.encontrar(nota.id).catch(() => undefined); // si falla, ya se avisa en pantalla
+    else void revisarAvance().catch(error => console.error("No se pudo comparar el avance", error));
   } catch (error) {
     if (apertura !== turno) return;
     console.error(error);
@@ -380,7 +408,7 @@ async function arrancar() {
 let panelDrive: ReturnType<typeof montarPanelDrive>;
 if (!reenviarSiEsRetorno()) {
   panelDrive = montarPanelDrive(async () => {
-    if (!libroActual) return biblioteca.mostrar();
+    if (!libroActual) return mostrarFichero();
     const id = libroActual;
     await notas.recibirCambios();
     // Si la lectura ya avanzó aquí, no desplazar la página bajo el dedo.

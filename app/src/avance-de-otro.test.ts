@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avanceDeOtro } from "./avance-de-otro";
+import { avanceDeOtro, nombresDeEquipos } from "./avance-de-otro";
 import type { Copia } from "./core/archivos-sync";
 
 const progreso = (dispositivoId: string, porcentaje: number, leidoEn = "2026-01-02T10:00:00Z", capitulo?: string): Copia => ({
@@ -11,6 +11,11 @@ const equipo = (dispositivoId: string, nombre: string): Copia => ({
   ruta: "dispositivos/" + dispositivoId + ".json",
   archivo: { tipo: "dispositivos", schemaVersion: 1, dispositivoId, escritoEn: "2026-01-02T10:00:00Z",
     registros: [{ dispositivoId, nombre, plataforma: "x", ultimaVez: "2026-01-02T10:00:00Z" }] },
+});
+
+it("los equipos se llaman como en una frase, y el teléfono no es «la tablet»", () => {
+  const nombres = nombresDeEquipos([equipo("t", "Tablet Android"), equipo("m", "Teléfono Android"), equipo("x", "Portátil")]);
+  expect([...nombres.values()]).toEqual(["la tablet", "el teléfono", "«Portátil»"]);
 });
 
 describe("aviso de avance en otro dispositivo", () => {

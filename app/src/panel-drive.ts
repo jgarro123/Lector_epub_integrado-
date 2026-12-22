@@ -44,7 +44,9 @@ export function montarPanelDrive(
       ? new ConexionGoogle({ clientId, clientSecret }, isTauri() ? retornoTauri : retornoVentana)
       : null;
   const drive = conexion ? new Drive(conexion.token) : null;
-  const nombreDispositivo = detectarPlataforma() === "android" ? "Tablet Android" : "PC";
+  // Los relatos de las notas dicen dónde leías: un teléfono no es «la tablet».
+  const nombreDispositivo = detectarPlataforma() !== "android" ? "PC" :
+    Math.min(screen.width, screen.height) < 600 ? "Teléfono Android" : "Tablet Android";
   const equipo = { nombre: nombreDispositivo, plataforma: detectarPlataforma() };
   let ocupada = false;
   let salidaPendiente = false;

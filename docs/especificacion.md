@@ -480,6 +480,19 @@ que también pueda aparecer una nota de hace unas semanas. Así se elige la nota
 6. Los cuatro parámetros (`PROB_RECIENTE`, `VENTANA_RECIENTE`, `SESGO_PASADO`, `DESCANSO`) viven juntos en una constante
    documentada, para que Juan los ajuste con la experiencia.
 
+*D ter. La experiencia de la nota aleatoria (2026-12-21).*
+- **Una sola ficha a la vez**, sobre un mazo que dice que hay más sin decir cuántas. La cita va marcada con su color y su
+  trazo, como en el libro; debajo, lo que escribió Juan. Quien esté solo, cita o texto, ocupa toda la ficha.
+- **Cada entrada a NOTAS trae otra.** «Otra» o deslizar hacia la izquierda saca una nueva; deslizar hacia la derecha
+  devuelve la anterior, para que ninguna se pierda por ir deprisa. En el PC, las flechas.
+- **El pie cuenta su historia sin cifras:** «Lo subrayaste hace dos años, en marzo, hacia la mitad del libro. Leías en la
+  tablet». El equipo solo se nombra si no es este. En el aniversario dice «un día como hoy».
+- **«Leer ahí» es una visita:** abre el libro en el pasaje, con la nota abierta. No mueve el avance, no sube el libro a
+  «Leyendo ahora» ni se reabre al volver a la app, hasta que se pase una página. Atrás regresa a la misma ficha.
+- **En LIBROS, una vez al día,** asoma una fichita con una nota de hace más de una semana: lo recién escrito todavía no es
+  un recuerdo. Tocarla lleva a esa ficha; ✕ la quita hasta mañana.
+- Las notas de Claude siguen fuera mientras Juan lo decide.
+
 *E. La lupa: buscar en el libro.*
 - Un botón con lupa en la barra de lectura. Busca palabras, frases y nombres.
 - No distingue mayúsculas ni tildes («Aureliano» encuentra «aureliano» y «AURELIANO»; «arbol» encuentra «árbol»).

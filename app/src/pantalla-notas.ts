@@ -276,6 +276,14 @@ export class PantallaNotas {
     this.marcadores.recordar(nota, true);
   }
 
+  /** Una nota que te encontró fuera del libro: se va a su pasaje con la nota abierta. */
+  async encontrar(id: string) {
+    await this.enOrden(async () => {
+      await this.abrirFicha(id);
+      this.desdeCajon = false; // no se vino del cajón: al cerrarla queda la página
+    });
+  }
+
   private async abrirFicha(id: string) {
     const nota = this.cajon.obtener(id);
     if (!nota || !this.libroId || $<HTMLButtonElement>("btn-cajon-capitulo").disabled) return;

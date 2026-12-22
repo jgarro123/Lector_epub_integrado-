@@ -195,6 +195,21 @@ export async function guardarSiFalta(nueva: Nota): Promise<Nota> {
 export const listarNotasDeLibro = (libroId: string) =>
   operar<Nota[]>(["notas"], "readonly", (tx) => tx.objectStore("notas").index("porLibro").getAll(libroId));
 
+/** Todas las notas de todos los libros, incluidas las borradas. */
+export const listarNotas = () =>
+  operar<Nota[]>(["notas"], "readonly", (tx) => tx.objectStore("notas").getAll());
+
+// --- Cuándo te encontró cada nota ---
+// Solo sirve para no repetir en este dispositivo. No pasa por la cola: nunca viaja a Drive.
+const VISTAS = "notas-vistas";
+export const cargarVistas = async () => (await leer<Record<string, string>>(VISTAS)) ?? {};
+export const anotarVista = (id: string, cuando: string) =>
+  operar<void>(["datos"], "readwrite", (tx) => {
+    const datos = tx.objectStore("datos");
+    const consulta = datos.get(VISTAS);
+    consulta.onsuccess = () => datos.put({ ...consulta.result, [id]: cuando }, VISTAS);
+  });
+
 // --- Paletas ---
 export const guardarPaleta = (paleta: Paleta) =>
   operar<void>(["paletas", "datos"], "readwrite", (tx) => {

@@ -9,17 +9,27 @@ export interface AvanceDeOtro {
   clave: string; // identifica este avance: descartarlo no silencia los siguientes
 }
 
-const DONDE: Record<string, string> = { "Tablet Android": "la tablet", PC: "el PC" };
+const DONDE: Record<string, string> = { "Tablet Android": "la tablet", "Teléfono Android": "el teléfono", PC: "el PC" };
+
+/** Cómo llamar a cada equipo dentro de una frase: «la tablet», «el PC». */
+export function nombresDeEquipos(copias: readonly Copia[]) {
+  const nombres = new Map<string, string>();
+  for (const { archivo } of copias) {
+    if (archivo.tipo !== "dispositivos") continue;
+    for (const { dispositivoId, nombre } of archivo.registros) {
+      nombres.set(dispositivoId, DONDE[nombre] ?? "«" + nombre + "»");
+    }
+  }
+  return nombres;
+}
 
 /** Se busca en las copias de Drive y no en el progreso combinado, que ya pudo quedar por detrás
  * de lo que se acaba de leer aquí. */
 export function avanceDeOtro(copias: readonly Copia[], libroId: string, dispositivoId: string, aqui: number): AvanceDeOtro | null {
-  const nombres = new Map<string, string>();
+  const nombres = nombresDeEquipos(copias);
   const avances = new Map<string, Progreso>();
   for (const { archivo } of copias) {
-    if (archivo.tipo === "dispositivos") {
-      for (const d of archivo.registros) nombres.set(d.dispositivoId, d.nombre);
-    } else if (archivo.tipo === "progreso") {
+    if (archivo.tipo === "progreso") {
       for (const p of archivo.registros) {
         if (p.libroId !== libroId || p.dispositivoId === dispositivoId) continue;
         const previo = avances.get(p.dispositivoId);
@@ -30,8 +40,7 @@ export function avanceDeOtro(copias: readonly Copia[], libroId: string, disposit
   // De cada dispositivo cuenta lo último que leyó, y entre ellos el más reciente.
   const [progreso] = [...avances.values()].sort((a, b) => b.leidoEn.localeCompare(a.leidoEn));
   if (!progreso || progreso.porcentaje <= Math.round(aqui * 100)) return null;
-  const nombre = nombres.get(progreso.dispositivoId);
-  const lugar = nombre ? DONDE[nombre] ?? "«" + nombre + "»" : "otro dispositivo";
+  const lugar = nombres.get(progreso.dispositivoId) ?? "otro dispositivo";
   return {
     progreso,
     texto: `En ${lugar} ibas ${progreso.capitulo ? "en «" + progreso.capitulo + "»" : "más adelante"}`,

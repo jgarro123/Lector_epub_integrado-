@@ -254,28 +254,14 @@ test("si falla la apertura no se queda atrapado en el lector sin barras", async 
   await expect(page.locator(".libro-abrir")).toBeVisible();
 });
 
-test("la pestaña Notas espera a tener contenido, aunque fuera la última elegida", async ({ page }) => {
-  await page.route("https://api.github.com/**", r => r.fulfill({ status: 404, body: "{}" }));
-  await page.addInitScript(() => localStorage.setItem("mi-lector.pestana", "pestana-notas"));
-  await page.goto("/");
-  await expect(page.getByRole("tab")).toHaveText(["Libros"]);
-  await expect(page.locator("#biblioteca")).toBeVisible();
-  await expect(page.locator("#vista-notas")).toBeHidden();
-});
-
-// El mecanismo ya está listo para la tarea 010, que solo tendrá que quitar `hidden`.
 test("el fichero conserva la pestaña al reabrir y al volver del libro", async ({ page }) => {
   await page.route("https://api.github.com/**", r => r.fulfill({ status: 404, body: "{}" }));
-  await page.route(/localhost:\d+\/$/, async ruta => {
-    const respuesta = await ruta.fetch();
-    await ruta.fulfill({ response: respuesta, body: (await respuesta.text()).replace('tabindex="-1" hidden>', 'tabindex="-1">') });
-  });
   await page.goto("/");
   const tabs = page.getByRole("tab");
   await expect(tabs).toHaveText(["Libros", "Notas"]);
   await expect(page.getByRole("button", { name: "Añadir libro" })).toHaveText("+");
   await tabs.last().click();
-  await expect(page.locator("#vista-notas")).toHaveText("Pronto");
+  await expect(page.locator("#vista-notas")).toContainText("tus notas volverán a encontrarte aquí");
   await expect(page.locator("#biblioteca")).toBeHidden();
   await page.reload();
   await expect(tabs.last()).toHaveAttribute("aria-selected", "true");

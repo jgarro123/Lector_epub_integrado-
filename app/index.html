@@ -65,14 +65,46 @@
 
     <nav id="pestanas" role="tablist" aria-label="Biblioteca">
       <button id="pestana-libros" role="tab" aria-selected="true" aria-controls="biblioteca">Libros</button>
-      <button id="pestana-notas" role="tab" aria-selected="false" aria-controls="vista-notas" tabindex="-1" hidden>Notas</button>
+      <button id="pestana-notas" role="tab" aria-selected="false" aria-controls="vista-notas" tabindex="-1">Notas</button>
     </nav>
-    <!-- La pestaña Notas espera a la tarea 010: para mostrarla basta con quitarle «hidden». -->
-    <main id="vista-notas" role="tabpanel" aria-labelledby="pestana-notas" hidden>Pronto</main>
+    <p id="estado-libro" role="status" hidden></p>
+
+    <!-- Una nota te encuentra: un mazo de fichas, una a la vez (pantalla-sorpresa.ts) -->
+    <main id="vista-notas" role="tabpanel" aria-labelledby="pestana-notas" hidden>
+      <div id="encuentro">
+        <div id="mazo" hidden>
+          <article id="nota-te-encontro" aria-live="polite" aria-labelledby="encontro-rotulo">
+            <h2 id="encontro-rotulo">Una nota te encontró</h2>
+            <div id="encontro-cuerpo">
+              <blockquote id="encontro-cita"><span></span></blockquote>
+              <div id="encontro-texto"></div>
+            </div>
+            <footer>
+              <img id="encontro-portada" alt="" hidden />
+              <p><cite id="encontro-titulo"></cite> <span id="encontro-autor"></span></p>
+              <p id="encontro-relato"></p>
+            </footer>
+          </article>
+        </div>
+        <p id="sin-notas" hidden>Cuando subrayes o escribas al leer, tus notas volverán a encontrarte aquí.</p>
+      </div>
+      <div id="acciones-encuentro" hidden>
+        <button id="btn-otra-nota">Otra</button>
+        <button id="btn-ir-a-nota">Leer ahí</button>
+      </div>
+    </main>
 
     <!-- Biblioteca: los libros de este dispositivo, el último leído primero -->
     <main id="biblioteca" role="tabpanel" aria-labelledby="pestana-libros">
-      <p id="estado-libro" role="status" hidden></p>
+      <!-- Una vez al día, una nota vieja asoma entre los libros -->
+      <aside id="sorpresa-diaria" aria-label="Una nota te encontró" hidden>
+        <button id="btn-abrir-sorpresa">
+          <small>Una nota te encontró</small>
+          <span id="sorpresa-extracto"></span>
+          <cite id="sorpresa-libro"></cite>
+        </button>
+        <button id="btn-cerrar-sorpresa" aria-label="Hoy no">✕</button>
+      </aside>
       <div id="bienvenida" hidden>
         <h1>MI lector</h1>
         <p>Toca <strong>+</strong> (Añadir libro) para empezar tu biblioteca.</p>
