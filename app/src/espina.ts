@@ -2,13 +2,26 @@ import { acomodarFichas, PERFIL } from "./core/espina";
 import { finDeTramo, type Mapa } from "./core/mapa";
 import type { Nota } from "./core/notas";
 import type { Lector } from "./lector";
-import { contenidoFicha, dibujarPez, esc, miniatura, prepararPez, trazosCapitulo,
+import { lienzoLibre } from "./lienzo-libre";
+import { contenidoFicha, dibujarPez, esc, medidasPez, miniatura, prepararPez, trazosCapitulo,
   type LibroPez, type MarcaPez } from "./pez";
 
 type Capitulo = LibroPez["capitulos"][number];
 type Paginacion = { total: number; paginas: Map<string, number> };
 
+// Lo que hay en pantalla, sea el libro entero o un capítulo. Se acerca alrededor de un punto,
+// que se queda quieto bajo los dedos, y recuerda su sitio para cuando se vuelva a dibujar.
+interface Vista {
+  el: HTMLElement;
+  zoom(): number;
+  acercar(zoom: number, x: number, y: number): void;
+  recordar(): void;
+}
+
 const AVISO_GIRAR_MS = 4000;
+const ZOOM_LIBRO = 12; // hasta dónde se estira la espina del libro entero
+const ZOOM_CAPITULO = 2.5;
+const PASO_TECLA = 1.3;
 
 export class Espina {
   private dialogo = document.querySelector<HTMLDialogElement>("#espina")!;
@@ -23,6 +36,12 @@ export class Espina {
   private cancelar?: AbortController;
   private cerrarFicha?: () => void;
   private medidas?: Promise<[number, Paginacion]>;
+  private vista?: Vista;
+  private animacion = 0;
+  // Dónde estaba mirando: en el libro, qué fracción de la espina; en el capítulo, además, cuánto
+  // se aparta de ella. No son píxeles, así que valen aunque gire la pantalla o llegue una nota.
+  private sitioLibro = { zoom: 1, x: 0 };
+  private sitioCapitulo?: { i: number; zoom: number; x: number; y: number };
 
   constructor(private lector: Lector, private elegir: (id: string) => void, private cuaderno: () => void,
     private irACapitulo: (fraccion: number) => void) {
@@ -37,6 +56,11 @@ export class Espina {
       } else if ((ev.key === "Enter" || ev.key === " ") && destino.matches('[role="button"]')) {
         ev.preventDefault();
         destino.click();
+      } else if (this.vista && ["+", "=", "-", "0"].includes(ev.key)) {
+        ev.preventDefault();
+        const { el, zoom } = this.vista;
+        this.irAZoom(ev.key === "0" ? 1 : zoom() * (ev.key === "-" ? 1 / PASO_TECLA : PASO_TECLA),
+          el.clientWidth / 2, el.clientHeight / 2);
       }
     };
     this.dialogo.oncancel = ev => {
@@ -95,9 +119,35 @@ export class Espina {
     if (!this.dialogo.open) return;
     clearTimeout(this.esperaGirar);
     this.reiniciarMedidas();
-    this.libro = this.capitulo = undefined;
+    this.libro = this.capitulo = this.vista = this.sitioCapitulo = undefined;
+    this.sitioLibro = { zoom: 1, x: 0 };
     this.lienzo.replaceChildren();
     this.dialogo.close();
+  }
+
+  /** Acerca en unos pocos pasos, para no perder de vista dónde se estaba. */
+  private irAZoom(hasta: number, x: number, y: number) {
+    const vista = this.vista;
+    if (!vista) return;
+    cancelAnimationFrame(this.animacion);
+    const desde = vista.zoom();
+    const dura = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180;
+    const inicio = performance.now();
+    const paso = (ahora: number) => {
+      if (this.vista !== vista) return;
+      const t = dura ? Math.min(1, Math.max(0, ahora - inicio) / dura) : 1;
+      vista.acercar(desde * (hasta / desde) ** (1 - (1 - t) ** 2), x, y);
+      if (t < 1) this.animacion = requestAnimationFrame(paso);
+    };
+    paso(inicio);
+  }
+
+  private hacerLibre(vista: Vista) {
+    this.vista = vista;
+    lienzoLibre(vista.el, () => this.dialogo.classList.contains("vertical"), (factor, en) => {
+      cancelAnimationFrame(this.animacion);
+      vista.acercar(vista.zoom() * factor, en.x, en.y);
+    });
   }
 
   private todo() {
@@ -148,6 +198,8 @@ export class Espina {
     const libro = this.libro;
     if (!libro) return;
     this.cerrarFicha = undefined;
+    this.vista?.recordar();
+    this.vista = undefined;
     const { clientWidth: w, clientHeight: h } = this.dialogo;
     const W = Math.max(w, h), alto = Math.min(w, h);
     this.tel = W < 900;
@@ -158,7 +210,7 @@ export class Espina {
     this.pantalla.style.height = alto + "px";
     const H = this.lienzo.clientHeight;
     if (!this.capitulo) {
-      this.lienzo.innerHTML = dibujarPez(libro, W, H, this.tel);
+      this.dibujarLibro(libro, W, H);
       return;
     }
     const c = this.capitulo;
@@ -191,6 +243,44 @@ export class Espina {
       espera.remove();
       if (this.relato) this.leer(c, marcas, paginas);
       else this.acomodar(c, marcas, paginas, longitud, W, H);
+    });
+  }
+
+  private dibujarLibro(libro: LibroPez, W: number, H: number) {
+    const tel = this.tel;
+    const el = document.createElement("div");
+    el.className = "abierto todo";
+    el.tabIndex = -1;
+    this.lienzo.replaceChildren(el);
+    let zoom = this.sitioLibro.zoom;
+    const pintar = () => {
+      // Se cambia el dibujo entero. Si el foco estaba dentro, se queda en el lienzo y las teclas siguen valiendo.
+      const conFoco = el.contains(document.activeElement);
+      el.innerHTML = dibujarPez(libro, W, H, tel, zoom);
+      if (conFoco) el.focus({ preventScroll: true });
+    };
+    const enEspina = (x: number) => {
+      const { x0, util } = medidasPez(W, tel, zoom);
+      return (el.scrollLeft + x - x0) / util;
+    };
+    const poner = (fraccion: number, x: number) => {
+      const { x0, util } = medidasPez(W, tel, zoom);
+      el.scrollLeft = x0 + fraccion * util - x;
+    };
+    pintar();
+    if (zoom > 1) poner(this.sitioLibro.x, W / 2);
+    this.hacerLibre({
+      el,
+      zoom: () => zoom,
+      acercar: (nuevo, x) => {
+        nuevo = Math.max(1, Math.min(ZOOM_LIBRO, nuevo));
+        if (nuevo === zoom) return;
+        const fraccion = enEspina(x);
+        zoom = nuevo;
+        pintar();
+        poner(fraccion, x);
+      },
+      recordar: () => { this.sitioLibro = { zoom, x: enEspina(W / 2) }; },
     });
   }
 
@@ -234,7 +324,11 @@ export class Espina {
       lamina.append(el);
       return { el, m };
     });
-    vista.append(lamina);
+    // La mesa mide lo que ocupa la lámina ya ampliada. Así el desplazamiento llega justo a los bordes.
+    const mesa = document.createElement("div");
+    mesa.className = "mesa";
+    mesa.append(lamina);
+    vista.append(mesa);
     this.lienzo.prepend(vista);
     const elementos = new Map(fichas.map(({ el, m }) => [m.id, el]));
     const notas = fichas.filter(f => f.m.tipo === "capitulo").map(({ el }) => ({ el, alto: el.offsetHeight + 8 }));
@@ -259,32 +353,90 @@ export class Espina {
     }
     lamina.insertAdjacentHTML("afterbegin", trazosCapitulo(plano, porId, Math.max(1, paginacion.total), tel) +
       `<div class="titulo-cap" style="left:14px;top:${plano.eje - (tel ? 60 : 80)}px"><small>Capítulo</small>${c.romano}</div>`);
-    vista.scrollLeft = Math.max(0, (plano.fichas[0]?.x ?? 0) - (tel ? 150 : 230));
-    vista.scrollTop = Math.max(0, plano.eje - H / 2);
-    arrastrar(vista, this.dialogo.classList.contains("vertical"));
+
+    const lejos = Math.min(1, vista.clientWidth / plano.ancho, vista.clientHeight / plano.alto);
+    let zoom = 1, margenX = 0, margenY = 0;
+    const ampliar = (nuevo: number) => {
+      zoom = Math.max(lejos, Math.min(ZOOM_CAPITULO, nuevo));
+      const ancho = Math.max(vista.clientWidth, plano.ancho * zoom);
+      const alto = Math.max(vista.clientHeight, plano.alto * zoom);
+      // Al alejar, lo que cabe entero se queda centrado.
+      margenX = (ancho - plano.ancho * zoom) / 2;
+      margenY = (alto - plano.alto * zoom) / 2;
+      mesa.style.width = ancho + "px";
+      mesa.style.height = alto + "px";
+      lamina.style.transform = `translate(${margenX}px, ${margenY}px) scale(${zoom})`;
+      // Solo en la ficha abierta: puesta en la lámina, el navegador recalcularía todas en cada paso.
+      lamina.querySelector<HTMLElement>(".desplegada")?.style.setProperty("--zoom", String(zoom));
+    };
+    const enLamina = (x: number, y: number) =>
+      ({ x: (vista.scrollLeft + x - margenX) / zoom, y: (vista.scrollTop + y - margenY) / zoom });
+    const poner = (p: { x: number; y: number }, x: number, y: number) => {
+      vista.scrollLeft = margenX + p.x * zoom - x;
+      vista.scrollTop = margenY + p.y * zoom - y;
+    };
+    const cx = vista.clientWidth / 2, cy = vista.clientHeight / 2;
+    const sitio = this.sitioCapitulo;
+    ampliar(sitio?.i === c.i ? sitio.zoom : 1);
+    if (sitio?.i === c.i) poner({ x: plano.inicio + sitio.x * plano.util, y: plano.eje + sitio.y }, cx, cy);
+    else poner({ x: (plano.fichas[0]?.x ?? 0) - (tel ? 150 : 230), y: plano.eje }, 0, H / 2);
+    const libre: Vista = {
+      el: vista,
+      zoom: () => zoom,
+      acercar: (nuevo, x, y) => {
+        const p = enLamina(x, y);
+        ampliar(nuevo);
+        poner(p, x, y);
+      },
+      recordar: () => {
+        const p = enLamina(vista.clientWidth / 2, vista.clientHeight / 2);
+        this.sitioCapitulo = { i: c.i, zoom, x: (p.x - plano.inicio) / plano.util, y: p.y - plano.eje };
+      },
+    };
+    this.hacerLibre(libre);
+    // Doble toque en el papel: ver el capítulo entero, o volver al tamaño de lectura en ese punto.
+    vista.ondblclick = ev => {
+      if ((ev.target as Element).closest("[data-ficha]")) return;
+      const r = vista.getBoundingClientRect();
+      const girada = this.dialogo.classList.contains("vertical");
+      this.irAZoom(zoom > lejos * 1.05 ? lejos : 1,
+        girada ? ev.clientY - r.top : ev.clientX - r.left, girada ? r.right - ev.clientX : ev.clientY - r.top);
+    };
   }
 
   private desplegar(el: HTMLElement, marca: MarcaPez) {
     const lamina = el.parentElement!;
-    const vista = lamina.parentElement!;
+    const vista = lamina.closest<HTMLElement>(".abierto")!;
+    const mesa = lamina.parentElement!;
+    // Con el capítulo alejado, la ficha abierta conserva su tamaño de lectura (ver «--zoom» en el CSS).
+    const zoom = this.vista?.zoom() ?? 1;
+    const real = Math.max(1, zoom);
     const antes = el.style.cssText;
     const contenido = el.innerHTML;
-    const ancho = Math.min(this.tel ? 360 : 460, vista.clientWidth - 40);
-    const x = el.offsetLeft - (ancho - el.offsetWidth) / 2;
+    const ancho = Math.min(this.tel ? 360 : 460, (vista.clientWidth - 40) / real);
+    // Las cuentas van en el lienzo ya ampliado, que es lo que se ve. offset* se mide sin el giro
+    // del teléfono. Al final se pasa a las medidas de la lámina.
+    const margenX = (mesa.clientWidth - lamina.clientWidth * zoom) / 2;
+    const margenY = (mesa.clientHeight - lamina.clientHeight * zoom) / 2;
+    const entre = (min: number, v: number, max: number) => Math.max(min, Math.min(max, v));
+    const izquierda = entre(10, margenX + (el.offsetLeft + el.offsetWidth / 2) * zoom - (ancho * real) / 2,
+      mesa.clientWidth - ancho * real - 10);
+    const arribaFicha = margenY + el.offsetTop * zoom;
     el.classList.add("desplegada");
     lamina.classList.add("con-desplegada");
+    el.style.setProperty("--zoom", String(zoom));
     el.style.width = ancho + "px";
-    el.style.left = Math.max(10, Math.min(lamina.clientWidth - ancho - 10, x)) + "px";
-    el.style.maxHeight = Math.max(112, vista.clientHeight - 86) + "px";
+    el.style.left = (izquierda - margenX) / zoom + "px";
+    el.style.maxHeight = Math.max(112, (vista.clientHeight - 86) / real) + "px";
     el.removeAttribute("role");
     el.innerHTML = contenidoFicha(marca, this.tel, true) +
       `<div class="acciones"><button class="cerrar">Cerrar</button><button class="ir" data-saltar="${esc(marca.id)}">Ir al pasaje</button></div>`;
-    // offset* se mide en el sistema de coordenadas del lienzo incluso si
-    // el teléfono está girado. Dejamos a la vista las acciones y la miniatura.
-    const top = Math.max(66, Math.min(el.offsetTop, lamina.clientHeight - el.offsetHeight - 12));
-    el.style.top = top + "px";
-    vista.scrollLeft = Math.min(el.offsetLeft - 12, Math.max(vista.scrollLeft, el.offsetLeft + ancho + 12 - vista.clientWidth));
-    vista.scrollTop = Math.min(top - 66, Math.max(vista.scrollTop, top + el.offsetHeight + 12 - vista.clientHeight));
+    // Dejamos a la vista las acciones y la miniatura.
+    const alto = el.offsetHeight * real;
+    const arriba = entre(66, arribaFicha, mesa.clientHeight - alto - 12);
+    el.style.top = (arriba - margenY) / zoom + "px";
+    vista.scrollLeft = Math.min(izquierda - 12, Math.max(vista.scrollLeft, izquierda + ancho * real + 12 - vista.clientWidth));
+    vista.scrollTop = Math.min(arriba - 66, Math.max(vista.scrollTop, arriba + alto + 12 - vista.clientHeight));
     el.querySelector("button")!.focus({ preventScroll: true });
     this.cerrarFicha = () => {
       this.cerrarFicha = undefined;
@@ -296,31 +448,4 @@ export class Espina {
       el.focus({ preventScroll: true });
     };
   }
-}
-
-// El gesto táctil y la rueda usan el desplazamiento nativo. Para el ratón
-// capturamos el puntero solo después de distinguir el arrastre de un clic.
-function arrastrar(vista: HTMLElement, girada: boolean) {
-  let inicio: { x: number; y: number; l: number; t: number } | undefined;
-  let movido = false;
-  vista.onpointerdown = ev => {
-    movido = false;
-    if (ev.pointerType === "touch" || ev.button !== 0 || (ev.target as Element).closest(".desplegada")) return;
-    inicio = { x: ev.clientX, y: ev.clientY, l: vista.scrollLeft, t: vista.scrollTop };
-  };
-  vista.onpointermove = ev => {
-    if (!inicio || !(ev.buttons & 1)) return;
-    const dx = ev.clientX - inicio.x, dy = ev.clientY - inicio.y;
-    if (!movido && Math.hypot(dx, dy) < 4) return;
-    vista.setPointerCapture(ev.pointerId);
-    movido = true;
-    vista.classList.add("arrastrando");
-    vista.scrollLeft = inicio.l - (girada ? dy : dx);
-    vista.scrollTop = inicio.t - (girada ? -dx : dy);
-  };
-  vista.onpointerup = vista.onpointercancel = () => {
-    inicio = undefined;
-    vista.classList.remove("arrastrando");
-  };
-  vista.onclick = ev => { if (movido) ev.stopPropagation(); };
 }

@@ -1559,7 +1559,11 @@ body:has(#hoja-busqueda:not([hidden])) #volver-salto { visibility: hidden; }
    --------------------------------------------------------------------------------------------- */
 #espina .abierto { position: absolute; inset: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--borde) transparent; cursor: grab; }
 #espina .abierto.arrastrando { cursor: grabbing; user-select: none; }
-#espina .abierto .lamina { position: relative; }
+#espina .abierto .lamina { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#espina .abierto .mesa { position: relative; overflow: hidden; }
+#espina .abierto.todo { overflow-y: hidden; scrollbar-width: none; outline: none; }
+/* Mientras se pellizca, la lámina se mueve como una imagen; al soltar se vuelve a pintar nítida. */
+#espina .abierto.pellizcando .lamina { will-change: transform; }
 #espina .mini { position: absolute; left: 12px; top: 8px; z-index: 6; background: var(--papel); border: 1px solid var(--borde); padding: 4px 6px; cursor: pointer; }
 #espina .mini small { display: block; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); margin-bottom: 2px; }
 #espina .acciones-cap { position: absolute; right: 12px; top: 8px; z-index: 6; display: flex; gap: 8px; }
@@ -1621,7 +1625,9 @@ body:has(#hoja-busqueda:not([hidden])) #volver-salto { visibility: hidden; }
 #espina .lamina .desplegada .acciones { position: sticky; bottom: -12px; background: var(--superficie); padding-bottom: 8px; }
 #espina .lamina.con-desplegada .titulo-cap { opacity: .35; }
 #espina .abierto, #espina .leer { overscroll-behavior: contain; }
-#espina .abierto { touch-action: pan-x pan-y; user-select: none; }
+/* El lienzo mueve y acerca por su cuenta (lienzo-libre.ts); la ficha abierta se desplaza sola. */
+#espina .abierto { touch-action: none; user-select: none; }
+#espina .lamina .desplegada { touch-action: pan-x pan-y; transform-origin: 0 0; transform: scale(max(1, 1 / var(--zoom, 1))); }
 #espina .leer .del-cap { cursor: pointer; }
 #espina .leer .entrada { width: 100%; }
 #espina .leer .marcador .q { font-style: normal; }

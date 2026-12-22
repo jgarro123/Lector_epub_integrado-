@@ -172,13 +172,16 @@ test("fichas largas en los dos ejes sin superposición en celular, tablet y PC",
     expect(cruces).toEqual([]);
     await page.screenshot({ path: info.outputPath("capitulo-" + width + ".png") });
     const vista = pez.locator(".abierto");
-    const antes = await vista.evaluate(el => ({ x: el.scrollLeft, y: el.scrollTop }));
-    await page.mouse.move(width * 0.73, height * 0.6);
+    const antes = await vista.evaluate(el => ({ x: el.scrollLeft, y: el.scrollTop, resto: el.scrollHeight - el.clientHeight - el.scrollTop }));
+    // Se arrastra hacia donde quede dibujo por descubrir: arriba o abajo de la espina.
+    const subir = antes.y > antes.resto;
+    expect(Math.max(antes.y, antes.resto)).toBeGreaterThan(0);
+    await page.mouse.move(width * 0.73, height * (subir ? 0.37 : 0.6));
     await page.mouse.down();
-    await page.mouse.move(width * 0.42, height * 0.37, { steps: 5 });
+    await page.mouse.move(width * 0.42, height * (subir ? 0.6 : 0.37), { steps: 5 });
     await page.mouse.up();
     await expect.poll(() => vista.evaluate(el => el.scrollLeft)).toBeGreaterThan(antes.x);
-    await expect.poll(() => vista.evaluate(el => el.scrollTop)).toBeGreaterThan(antes.y);
+    await expect.poll(() => vista.evaluate((el, y) => Math.sign(el.scrollTop - y), antes.y)).toBe(subir ? -1 : 1);
     await expect(pez.locator(".desplegada")).toHaveCount(0);
     await pez.locator(".subrayado").nth(5).click();
     await expect(pez.locator(".desplegada")).toContainText("la montaña.");
@@ -260,4 +263,142 @@ test.describe("el lienzo táctil", () => {
     await pez.locator(".cerrar").tap();
     await expect(pez.locator(".desplegada")).toHaveCount(0);
   });
+
+  // Dos dedos separados «de» píxeles que terminan a «a» píxeles, alrededor de un centro.
+  // En vertical la espina está girada: el gesto va de arriba abajo.
+  async function pellizco(page: Page, x: number, y: number, de: number, a: number, vertical = false) {
+    const sesion = await page.context().newCDPSession(page);
+    const dedos = (d: number) => [-1, 1].map((s, id) =>
+      ({ id, x: vertical ? x : x + (s * d) / 2, y: vertical ? y + (s * d) / 2 : y }));
+    const [primero] = dedos(de);
+    // El segundo dedo llega tarde, cuando el primero ya empezó a moverse.
+    await sesion.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [primero] });
+    await sesion.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...primero, y: primero.y + 3 }] });
+    await sesion.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: dedos(de) });
+    for (let i = 1; i <= 8; i++) {
+      await sesion.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: dedos(de + ((a - de) * i) / 8) });
+    }
+    await page.waitForTimeout(50);
+    await sesion.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await sesion.detach();
+  }
+
+  for (const vertical of [false, true]) {
+    test(`dos dedos acercan y alejan el libro y el capítulo, vertical ${vertical}`, async ({ page }) => {
+      test.setTimeout(60000);
+      await libroDenso(page, 40);
+      await page.touchscreen.tap(422, 6);
+      await page.locator("#btn-notas").tap();
+      await page.locator("#btn-espina").tap();
+      const pez = page.locator("#espina");
+      if (vertical) await page.setViewportSize({ width: 390, height: 844 });
+      await expect(pez.locator(".pantalla")).toHaveCSS("transform", vertical ? /matrix/ : "none");
+      if (vertical) await pez.locator(".girar").tap();
+      const largo = (el: Element) => (el as HTMLElement).offsetWidth;
+
+      // El libro: la espina se estira, aparecen las notas que no cabían y no se abre nada.
+      const fichitas = pez.locator(".fichita[data-saltar]");
+      const antes = await fichitas.count();
+      const medio = vertical ? [180, 422] : [422, 210];
+      await pellizco(page, medio[0], medio[1], 80, 320, vertical);
+      expect(await pez.locator(".pez").evaluate(largo)).toBeGreaterThan(2000);
+      await expect.poll(() => fichitas.count()).toBeGreaterThan(antes);
+      await expect(pez.locator(".mini")).toHaveCount(0);
+      const recordado = await pez.locator(".abierto").evaluate(el => el.scrollLeft);
+      expect(recordado).toBeGreaterThan(100);
+
+      await pez.locator(".vertebra-zona").nth(1).evaluate(el => (el as HTMLElement).click());
+      const mesa = pez.locator(".mesa"), lamina = pez.locator(".lamina");
+      await expect(lamina).toBeVisible();
+      const natural = await lamina.evaluate(largo);
+      expect(await mesa.evaluate(largo)).toBe(natural);
+
+      // El pasaje bajo los dedos se queda bajo los dedos (lejos de los bordes, que no se pueden pasar).
+      await pez.locator(".abierto").evaluate(el => { el.scrollLeft = 700; });
+      const cercana = await pez.locator(".ficha-cita.subrayado").evaluateAll((els, [x, y]) => {
+        const lejos = els.map(el => { const r = el.getBoundingClientRect(); return Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y); });
+        return lejos.indexOf(Math.min(...lejos));
+      }, medio);
+      const ficha = pez.locator(".ficha-cita.subrayado").nth(cercana);
+      const centro = async () => { const r = (await ficha.boundingBox())!; return [r.x + r.width / 2, r.y + r.height / 2, r.width]; };
+      const [fx, fy, w] = await centro();
+      await pellizco(page, fx, fy, 90, 60, vertical);
+      const [gx, gy, menor] = await centro();
+      expect(menor / w).toBeCloseTo(60 / 90, 1);
+      expect(Math.abs(vertical ? gy - fy : gx - fx)).toBeLessThan(12);
+      await expect(pez.locator(".desplegada")).toHaveCount(0);
+
+      // Muy lejos cabe el capítulo entero, y la ficha se abre a tamaño de lectura.
+      await pellizco(page, medio[0], medio[1], 330, 30, vertical);
+      const cabe = await pez.locator(".abierto").evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]);
+      expect(Math.max(...cabe)).toBeLessThanOrEqual(1);
+      await pez.locator(".subrayado").nth(8).tap();
+      await expect(pez.locator(".desplegada .ir")).toBeInViewport();
+      const abierta = (await pez.locator(".desplegada").boundingBox())!;
+      expect(vertical ? abierta.height : abierta.width).toBeCloseTo(360, 0);
+      await pez.locator(".cerrar").tap();
+
+      // Volver al libro lo encuentra como estaba.
+      await pez.locator(".mini").tap();
+      await expect(pez.locator(".pez")).toBeVisible();
+      expect(Math.abs(await pez.locator(".abierto").evaluate(el => el.scrollLeft) - recordado)).toBeLessThan(3);
+    });
+  }
+
+  test("el lienzo sigue un poco al soltar, y tocarlo para frenarlo no abre nada", async ({ page }) => {
+    await libroDenso(page, 40);
+    await page.touchscreen.tap(422, 6);
+    await page.locator("#btn-notas").tap();
+    await page.locator("#btn-espina").tap();
+    const pez = page.locator("#espina");
+    await pez.locator(".apilada").tap();
+    const vista = pez.locator(".abierto");
+    await expect(vista).toBeVisible();
+    const sesion = await page.context().newCDPSession(page);
+    await sesion.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 700, y: 275 }] });
+    for (let i = 1; i <= 10; i++) {
+      await sesion.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 700 - i * 30, y: 275 }] });
+    }
+    await sesion.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const alSoltar = await vista.evaluate(el => el.scrollLeft);
+    await expect.poll(() => vista.evaluate(el => el.scrollLeft)).toBeGreaterThan(alSoltar + 5);
+    await page.touchscreen.tap(400, 300);
+    const frenado = await vista.evaluate(el => el.scrollLeft);
+    await page.waitForTimeout(200);
+    expect(await vista.evaluate(el => el.scrollLeft)).toBe(frenado);
+    await expect(pez.locator(".desplegada")).toHaveCount(0);
+  });
+});
+
+test("en el PC, Ctrl + rueda, las teclas y el doble clic acercan y alejan", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await libroDenso(page, 40);
+  await espina(page);
+  const pez = page.locator("#espina");
+  const largo = () => pez.locator(".mesa, .pez").evaluate(el => (el as HTMLElement).offsetWidth);
+  const inicial = await largo();
+  await page.mouse.move(700, 420);
+  await page.keyboard.down("Control");
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await expect.poll(largo).toBeGreaterThan(inicial * 1.8);
+  // La rueda sola recorre la espina.
+  const antes = await pez.locator(".abierto").evaluate(el => el.scrollLeft);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => pez.locator(".abierto").evaluate(el => el.scrollLeft)).toBeGreaterThan(antes);
+  await page.keyboard.press("0");
+  await expect.poll(largo).toBe(inicial);
+  await page.keyboard.press("+");
+  await expect.poll(largo).toBeGreaterThan(inicial * 1.15);
+  await page.keyboard.press("-");
+  await expect.poll(largo).toBe(inicial);
+
+  await pez.locator(".apilada").click();
+  await expect(pez.locator(".lamina")).toBeVisible();
+  const lectura = await largo();
+  expect(lectura).toBeGreaterThan(1366);
+  await page.mouse.dblclick(60, 700); // papel vacío bajo la columna del título
+  await expect.poll(largo).toBeLessThanOrEqual(1366);
+  await page.mouse.dblclick(60, 700);
+  await expect.poll(largo).toBe(lectura);
 });

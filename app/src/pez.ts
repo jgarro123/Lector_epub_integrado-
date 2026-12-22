@@ -2,7 +2,7 @@
 // salen del mapa, nunca de cadenas de texto del EPUB o de una nota.
 import { sinMarkdown, type Mapa } from "./core/mapa";
 import type { Nota } from "./core/notas";
-import { type acomodarFichas, comienzoYFinal, PERFIL, romano } from "./core/espina";
+import { abanico, type acomodarFichas, amarre, comienzoYFinal, Hilera, PERFIL, romano } from "./core/espina";
 import { colorDeTrazo } from "./tema-libro";
 
 // La cabeza conserva el día y el mes sin sumar cifras al mapa.
@@ -64,9 +64,24 @@ export function miniatura(libro: LibroPez, abierto: number, w: number) {
   return `<svg width="${w}" height="${h}">${r}</svg>`;
 }
 
-export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean) {
+// Del punto de la espina al borde de la ficha: casi una recta que se endereza al llegar. Su
+// inclinación depende solo de cuánto se haya apartado la ficha.
+function hilo(xa: number, ya: number, xb: number, yb: number) {
+  const dy = yb - ya;
+  return `M${xa},${ya} C${xa + (xb - xa) * 0.35},${ya + dy * 0.35} ${xa + (xb - xa) * 0.9},${ya + dy * 0.6} ${xb},${yb}`;
+}
+
+/** Al acercar crece solo el largo de la espina: la letra se lee igual y caben más fichas. */
+export function medidasPez(W: number, tel: boolean, zoom: number) {
+  const x0 = (tel ? 150 : 236) + (tel ? 24 : 34), cola = tel ? 46 : 64;
+  const util = (W - cola - x0) * zoom;
+  return { x0, util, ancho: x0 + util + cola };
+}
+
+export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, zoom = 1) {
   const cabezaW = tel ? 150 : 236;
-  const x0 = cabezaW + (tel ? 24 : 34), x1 = W - (tel ? 46 : 64);
+  const { x0, util, ancho: anchoPez } = medidasPez(W, tel, zoom);
+  const x1 = x0 + util;
   const y0 = Math.round(H * 0.53);
   const X = (f: number) => x0 + f * (x1 - x0);
   const xAqui = X(libro.aqui);
@@ -92,15 +107,14 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean) 
     html += `<button class="vertebra-zona" data-abrir="${i}" title="Abrir el capítulo ${c.romano}" style="left:${a}px; width:${ancho}px; top:${y0 - (tel ? 46 : 70)}px; height:${tel ? 92 : 140}px"></button>`;
   });
 
-  // Subrayados: espinas que se apilan en ALETA donde hay muchos juntos
+  // Subrayados: espinas que se abren en ALETA donde hay muchos juntos
   const ranura = tel ? 3 : 4, base = tel ? 11 : 20, paso = tel ? 3.4 : 6.5, tope = tel ? 38 : 96;
-  const pila = new Map<number, number>();
-  libro.marcas.filter((m) => m.tipo === "subrayado").forEach((m) => {
-    const r = Math.round(X(m.x) / ranura), k = pila.get(r) ?? 0;
-    pila.set(r, k + 1);
-    const arriba = r % 2 === 0, s = arriba ? -1 : 1;
-    const L = Math.min(tope, base + k * paso);
-    const xs = r * ranura, xe = xs + L * 0.42, ye = y0 + s * L;
+  const subrayados = libro.marcas.filter((m) => m.tipo === "subrayado");
+  const ranuras = subrayados.map((m) => Math.round(X(m.x) / ranura));
+  abanico(ranuras).forEach(({ lado: s, angulo, juntas }, i) => {
+    const m = subrayados[i];
+    const L = Math.min(tope, base + (juntas - 1) * paso);
+    const xs = ranuras[i] * ranura, xe = xs + L * Math.sin(angulo), ye = y0 + s * L * Math.cos(angulo);
     const ys = y0 + s * (tel ? 2 : 3);
     svg += '<g class="aleta">';
     if (m.estilo === "fondo") svg += `<line x1="${xs}" y1="${ys}" x2="${xe}" y2="${ye}" stroke="${m.color}" stroke-width="${tel ? 2.4 : 3.2}" stroke-linecap="round" opacity=".9"/>`;
@@ -120,29 +134,45 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean) 
   }
 
   // Fichitas: las notas (subrayado con nota, al margen y marcador con nota), en carriles
-  const cw = tel ? 96 : 140, ch = tel ? 32 : 44, sep = tel ? 4 : 6;
+  const carriles = tel || H < 460 ? 1 : 2; // por lado
+  const lejos = tel ? 52 : 86, entre = tel ? 8 : 12, sep = tel ? 4 : 6;
+  // Al acercar, la ficha crece hacia el alto que sobra y deja leer más de la nota.
+  const cerca = Math.min(1, (zoom - 1) / 3);
+  const libre = (Math.min(y0 - (tel ? 26 : 40), H - y0 - (tel ? 26 : 40)) - lejos) / carriles - entre;
+  const crecer = (de: number, a: number) => Math.round(de + (Math.max(de, a) - de) * cerca);
+  const cw = crecer(tel ? 96 : 140, tel ? 168 : 210), ch = crecer(tel ? 32 : 44, Math.min(libre, tel ? 92 : 120));
+  const letra = crecer(tel ? 105 : 120, tel ? 125 : 135) / 10;
   const notas = libro.marcas.filter((m) => (m.tipo === "subrayado" && m.nota) || m.tipo === "margen" || (m.tipo === "marcador" && m.nota));
-  const filas = tel || H < 460 ? [[-1, 0], [1, 0]] : [[-1, 0], [1, 0], [-1, 1], [1, 1]]; // [lado, carril]
-  const fin = filas.map(() => -1e9);
+  const filas = Array.from({ length: carriles * 2 }, (_, i) => ({
+    lado: i % 2 ? 1 : -1, carril: i >> 1, notas: [] as MarcaPez[],
+    hilera: new Hilera(cw, sep, x0, anchoPez - 8),
+  }));
   const sobran = new Set<number>(); // capítulos con notas sin sitio
-  notas.forEach((m, k) => {
-    const x = Math.max(x0, Math.min(W - cw - 8, X(m.x) - 10));
-    // Primero los carriles interiores. Alternar el lado preferido de cada nota.
-    const orden = filas.map((_, i) => k % 2 ? (i % 2 ? i - 1 : i + 1) : i);
-    const i = orden.find((i) => fin[i] + sep <= x);
-    if (i === undefined) { sobran.add(m.cap); return; }
-    fin[i] = x + cw;
-    const [lado, carril] = filas[i];
-    const dist = (tel ? 52 : 86) + carril * (ch + (tel ? 8 : 12));
+  notas.forEach((m) => {
+    const ideal = X(m.x) - cw / 2;
+    // El carril donde menos se aparta. A igual desvío, el interior y el lado más libre.
+    let mejor = filas[0], menor = Infinity;
+    for (const f of filas) {
+      const coste = f.hilera.probar(ideal).desvio + f.carril * 24 + f.notas.length * 0.01;
+      if (coste < menor) { menor = coste; mejor = f; }
+    }
+    // Más lejos, la línea ya no dejaría claro de qué pasaje es.
+    if (menor > cw * 1.25 + mejor.carril * 24) { sobran.add(m.cap); return; }
+    mejor.hilera.poner(ideal);
+    mejor.notas.push(m);
+  });
+  filas.forEach(({ lado, carril, hilera, notas }) => hilera.posiciones().forEach((x, i) => {
+    const m = notas[i];
+    const dist = lejos + carril * (ch + entre);
     const top = lado < 0 ? y0 - dist - ch : y0 + dist;
     const yAncla = lado < 0 ? top + ch : top;
     const xm = X(m.x);
     const c = m.tipo === "margen" ? "var(--tinta)" : m.tipo === "marcador" ? "var(--acento)" : m.color;
-    svg += `<line x1="${xm}" y1="${y0}" x2="${x + 8}" y2="${yAncla}" stroke="${m.tipo === "subrayado" ? m.trazo : c}" stroke-width="1" opacity=".8"/>`;
+    svg += `<path class="hilo-nota" d="${hilo(xm, y0, amarre(xm, x, cw, 8), yAncla)}" stroke="${m.tipo === "subrayado" ? m.trazo : c}" stroke-width="1" fill="none" opacity=".8"/>`;
 
     const clase = m.tipo === "margen" ? "margen" : m.tipo === "marcador" ? "marcador" : "";
-    html += `<button class="fichita ${clase}" data-saltar="${esc(m.id)}" style="left:${x}px; top:${top}px; width:${cw}px; height:${ch}px; --c:${c}">${esc(m.nota)}</button>`;
-  });
+    html += `<button class="fichita ${clase}" data-saltar="${esc(m.id)}" style="left:${x}px; top:${top}px; width:${cw}px; height:${ch}px; font-size:${letra}px; --c:${c}">${esc(m.nota)}</button>`;
+  }));
   // Las que no caben: una ficha apilada «más notas» (sin número) sobre su capítulo, solo si hay sitio
   let finChip = -1e9;
   const chipW = tel ? 58 : 76;
@@ -150,7 +180,7 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean) 
     const c = libro.capitulos[ci], x = Math.max(x0, (X(c.desde) + X(c.hasta)) / 2 - chipW / 2);
     if (x < finChip + 6) return;
     finChip = x + chipW;
-    const top = y0 - (tel ? 52 : 86) - (filas.length / 2) * (ch + (tel ? 8 : 12)) - (tel ? 22 : 30);
+    const top = y0 - lejos - carriles * (ch + entre) - (tel ? 22 : 30);
     html += `<button class="fichita apilada" data-abrir="${ci}" style="left:${x}px; top:${Math.max(4, top)}px; width:${chipW}px; height:${tel ? 18 : 22}px">más notas</button>`;
   });
 
@@ -175,7 +205,7 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean) 
 
   if (!libro.marcas.length) html += `<div class="vacio-msg" style="left:${(x0 + x1) / 2}px;width:${x1 - x0}px; top:${y0 - (tel ? 90 : 110)}px">La espina crece con lo que subrayes.<br>Cada marca será una espina.</div>`;
 
-  return `<div class="pez" style="position:absolute;inset:0"><svg aria-hidden="true" width="${W}" height="${H}">${svg}</svg>${html}</div>`;
+  return `<div class="pez" style="position:relative;width:${anchoPez}px;height:${H}px"><svg aria-hidden="true" width="${anchoPez}" height="${H}">${svg}</svg>${html}</div>`;
 }
 
 export function contenidoFicha(m: MarcaPez, tel: boolean, completo = false) {
@@ -212,9 +242,9 @@ export function trazosCapitulo(plano: ReturnType<typeof acomodarFichas>, marcas:
     const m = marcas.get(f.id)!;
     const yAncla = f.arriba ? f.top + f.alto : f.top;
     const xa = f.centro, ya = f.origen;
-    const xb = f.x + cw / 2;
+    const xb = amarre(xa, f.x, cw, PERFIL.amarre);
     const color = m.tipo === "subrayado" ? m.trazo : m.tipo === "marcador" ? "var(--acento)" : "var(--tinta)";
-    svg += `<path class="hilo" d="M${xa},${ya} C${xa},${(ya + yAncla) / 2} ${xb},${(ya + yAncla) / 2} ${xb},${yAncla}" stroke="${color}" stroke-width="1" fill="none" opacity=".7"/>`;
+    svg += `<path class="hilo" d="${hilo(xa, ya, xb, yAncla)}" stroke="${color}" stroke-width="1" fill="none" opacity=".7"/>`;
     if (m.tipo === "margen") svg += `<circle cx="${xa}" cy="${yE}" r="${tel ? 3 : 4}" fill="var(--papel)" stroke="var(--tinta)" stroke-width="1.4"/>`;
     if (m.tipo === "marcador") { const w = tel ? 6 : 8; svg += `<path d="M${xa - w / 2},${yE + 2} h${w} v${w * 2.2} l${-w / 2},${-w * 0.7} l${-w / 2},${w * 0.7} Z" fill="var(--acento)"/>`; }
   });
