@@ -113,6 +113,22 @@ describe("hojas escritas a mano", () => {
     expect(await (await cargarHoja("p1"))!.text()).not.toBe(antes);
   });
 
+  it("si está ocupada al pedir la lista o las páginas, también vuelve a preguntar", async () => {
+    const { s, puente } = simulada();
+    const nota = crearSubrayado({ ...datos, ancla, color: "#abcdef" });
+    const { cuadernoId } = await crearEscrita(nota);
+    const escritas = servicio(puente);
+    await escritas.abrir(nota, etiquetas);
+    s.cuadernos = [{ cuadernoId, estado: "activa", marca: "a" }];
+    s.paginas[cuadernoId] = [pagina("p1")];
+    const { cuadernos, paginas } = puente;
+    let veces = 0;
+    puente.cuadernos = async () => { if (!veces++) throw new Ocupada(); return cuadernos(); };
+    puente.paginas = async id => { if (veces++ < 3) throw new Ocupada(); return paginas(id); };
+    await escritas.refrescar();
+    expect(escritas.conTinta(nota)).toBe(true);
+  });
+
   it("lo que deja de aparecer no se borra; lo explica", async () => {
     const { s, puente } = simulada();
     const nota = crearSubrayado({ ...datos, ancla, color: "#abcdef" });

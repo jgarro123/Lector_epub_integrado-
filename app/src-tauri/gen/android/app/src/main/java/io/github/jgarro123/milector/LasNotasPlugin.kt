@@ -137,16 +137,10 @@ class LasNotasPlugin(private val activity: Activity) : Plugin(activity) {
     val pagina = idDe(invoke, "paginaId") ?: return
     leer(invoke) {
       val uri = direccion("paginas", pagina).buildUpon().appendQueryParameter("ancho", "1600").build()
-      try {
-        val entrada = activity.contentResolver.openInputStream(uri) ?: throw FileNotFoundException("sin imagen")
-        val bytes = entrada.use { it.readBytes() }
-        check(bytes.size <= MAXIMO) { "La imagen de la página es demasiado grande" }
-        JSObject().apply { put("webp", Base64.encodeToString(bytes, Base64.NO_WRAP)) }
-      } catch (e: FileNotFoundException) {
-        // Android solo deja pasar este tipo de error entre apps, y con él su mensaje.
-        if (e.message != "ocupada") throw e
-        JSObject().apply { put("ocupada", true) }
-      }
+      val entrada = activity.contentResolver.openInputStream(uri) ?: throw FileNotFoundException("sin imagen")
+      val bytes = entrada.use { it.readBytes() }
+      check(bytes.size <= MAXIMO) { "La imagen de la página es demasiado grande" }
+      JSObject().apply { put("webp", Base64.encodeToString(bytes, Base64.NO_WRAP)) }
     }
   }
 
@@ -194,7 +188,9 @@ class LasNotasPlugin(private val activity: Activity) : Plugin(activity) {
       try {
         invoke.resolve(accion())
       } catch (e: Exception) {
-        invoke.reject("No se pudo leer Las notas", e)
+        // Mientras Juan escribe, Las notas contesta así a todo. No es un fallo: hay que volver a preguntar.
+        if (e.message == "ocupada") invoke.resolve(JSObject().apply { put("ocupada", true) })
+        else invoke.reject("No se pudo leer Las notas", e)
       }
     }
   }

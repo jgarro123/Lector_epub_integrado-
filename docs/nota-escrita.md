@@ -110,6 +110,7 @@ Las notas ofrece un `ContentProvider` de solo lectura, `io.github.jgarro123.lasn
 | `/notas/{cuadernoId}` | `paginaId`, `marca`, `escrita` (`0` o `1`), `estado` (`activa` o `papelera`) |
 
 - La imagen se pide con `openInputStream`. «Ocupado» es una `FileNotFoundException` cuyo mensaje es exactamente `ocupada`: Android solo deja pasar entre apps algunos tipos de error, y este conserva el mensaje.
+- En las dos consultas, «ocupado» llega como `IllegalStateException` con el mismo mensaje. Una lista vacía parecería que las notas se borraron.
 - El filtro de `ABRIR_NOTA` en Las notas y el de `VER_NOTA` en MI lector llevan la categoría `DEFAULT`; sin ella Android no encuentra la pantalla.
 - MI lector lee esto al arrancar, al volver a primer plano y al recuperar el foco, y reintenta hasta seis veces si está ocupada.
 
@@ -189,7 +190,7 @@ Lo que sí da casi la misma sensación es ver **el libro a un lado y la hoja al 
 
 ### Etapa 1: el puente en la tablet
 
-**Estado (2026-12-22):** la parte de MI lector está programada en la rama `claude/nota-escrita-1ec964` y probada con Las notas simulada. Falta la parte de Las notas y la prueba real en la tablet.
+**Estado (2026-12-22):** la parte de MI lector está programada en la rama `claude/nota-escrita-1ec964` y probada con Las notas simulada. La de Las notas está programada en su rama `puente-milector` (`953f293`). Falta la prueba real en la tablet, que necesita las dos apps firmadas con su clave de publicación.
 
 Decisiones tomadas al programar:
 - **El cuaderno a mano aparece en MI lector cuando ya tiene tinta**, como una entrada con id `general-{libroId}`. Antes solo está en el índice: así, abrirlo y no escribir no deja una entrada en blanco en todos los dispositivos.

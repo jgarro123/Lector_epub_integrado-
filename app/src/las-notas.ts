@@ -25,7 +25,7 @@ export interface Vuelta {
 export interface CuadernoLeido { cuadernoId: string; estado: EstadoEscrita; marca: string }
 export interface PaginaLeida { paginaId: string; marca: string; escrita: boolean; estado: EstadoEscrita }
 
-/** Las notas está dibujando o guardando: la imagen llegará si se pregunta más tarde. */
+/** Se está escribiendo, dibujando o guardando en Las notas: contestará si se pregunta más tarde. */
 export class Ocupada extends Error {}
 
 export interface LasNotas {
@@ -39,6 +39,13 @@ export interface LasNotas {
 
 const llamar = <T>(orden: string, datos?: Record<string, unknown>) => invoke<T>("plugin:lasnotas|" + orden, datos);
 
+/** Leer puede encontrarse Las notas ocupada, y entonces contesta solo eso. */
+async function leer<T>(orden: string, datos?: Record<string, unknown>): Promise<T> {
+  const respuesta = await llamar<T & { ocupada?: boolean }>(orden, datos);
+  if (respuesta.ocupada) throw new Ocupada();
+  return respuesta;
+}
+
 const complemento: LasNotas = {
   comprobar: async () => (await llamar<{ estado: EstadoLasNotas }>("comprobar")).estado,
   abrir: async peticion => (await llamar<{ estado: EstadoLasNotas }>("abrir", { contrato: CONTRATO, ...peticion })).estado,
@@ -47,15 +54,14 @@ const complemento: LasNotas = {
     return cuadernoId ? { cuadernoId, libroId } : undefined;
   },
   async cuadernos() {
-    const { contrato, cuadernos } = await llamar<{ contrato: number; cuadernos: CuadernoLeido[] }>("cuadernos");
+    const { contrato, cuadernos } = await leer<{ contrato: number; cuadernos: CuadernoLeido[] }>("cuadernos");
     // Con un acuerdo más nuevo no sabemos qué significan sus datos: mejor no tocar lo guardado.
     if (contrato !== CONTRATO) throw new Error("Las notas habla la versión " + contrato + " del acuerdo.");
     return cuadernos;
   },
-  paginas: async cuadernoId => (await llamar<{ paginas: PaginaLeida[] }>("paginas", { cuadernoId })).paginas,
+  paginas: async cuadernoId => (await leer<{ paginas: PaginaLeida[] }>("paginas", { cuadernoId })).paginas,
   async imagen(paginaId) {
-    const { ocupada, webp } = await llamar<{ ocupada?: boolean; webp?: string }>("imagen", { paginaId });
-    if (ocupada) throw new Ocupada();
+    const { webp } = await leer<{ webp?: string }>("imagen", { paginaId });
     if (!webp) throw new Error("Las notas no entregó la imagen.");
     return new Blob([Uint8Array.from(atob(webp), c => c.charCodeAt(0))], { type: "image/webp" });
   },

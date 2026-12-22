@@ -108,15 +108,16 @@ export class Escritas {
       try {
         ocupada = await this.leer(puente);
       } catch (error) {
+        ocupada = error instanceof Ocupada;
         // Sin Las notas se siguen viendo las copias. No es un fallo que haya que enseñar.
-        console.warn("No se pudieron leer las hojas de Las notas", error);
+        if (!ocupada) console.warn("No se pudieron leer las hojas de Las notas", error);
       }
       if (ocupada) await new Promise(r => setTimeout(r, this.espera));
       else if (!this.repetir) return;
     }
   }
 
-  /** Devuelve true si Las notas estaba ocupada con alguna página. */
+  /** Devuelve true si Las notas estaba ocupada con alguna hoja. */
   private async leer(puente: LasNotas): Promise<boolean> {
     const leidos = await puente.cuadernos();
     await this.reconocer(leidos);
@@ -133,7 +134,8 @@ export class Escritas {
         cambio = true;
       } catch (error) {
         // Una hoja que no se deja leer no debe impedir que lleguen las demás.
-        console.warn("No se pudo copiar una hoja de Las notas", error);
+        if (error instanceof Ocupada) ocupada = true;
+        else console.warn("No se pudo copiar una hoja de Las notas", error);
       }
     }
     if (cambio) this.alCambiar();
