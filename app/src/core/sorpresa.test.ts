@@ -19,9 +19,11 @@ function sembrado(semilla = 7) {
 }
 const serie = (...valores: number[]) => () => valores.shift() ?? 0;
 const NINGUNA = new Map<string, string>();
-const edades = (notas: Nota[], veces = 10_000) => {
+// Suficientes para que las proporciones se vean claras, sin hacer lenta la verificación.
+const SORTEOS = 3000;
+const edades = (notas: Nota[]) => {
   const azar = sembrado();
-  return Array.from({ length: veces }, () =>
+  return Array.from({ length: SORTEOS }, () =>
     Number(elegirNota(notas, NINGUNA, AHORA, azar, { descansoDias: 0 })!.id));
 };
 
@@ -47,7 +49,7 @@ describe("elegir una nota", () => {
   it("un mes con 300 notas no ahoga a un año con 10", () => {
     const mes = Array.from({ length: 300 }, (_, i) => nota(String(500 + i / 10), 500 + i / 10));
     const ano = Array.from({ length: 10 }, (_, i) => nota(String(100 + i * 36), 100 + i * 36));
-    const delMes = edades([...mes, ...ano]).filter(e => e >= 500).length / 10_000;
+    const delMes = edades([...mes, ...ano]).filter(e => e >= 500).length / SORTEOS;
     expect(delMes).toBeLessThan(0.35);
   });
 
@@ -71,7 +73,7 @@ describe("elegir una nota", () => {
 
   it("un subrayado solo vale lo mismo que uno comentado de la misma fecha", () => {
     const dos = [nota("1", 90), nota("2", 90, { contenido: "Una idea" })];
-    const solos = edades(dos).filter(e => e === 1).length / 10_000;
+    const solos = edades(dos).filter(e => e === 1).length / SORTEOS;
     expect(solos).toBeGreaterThan(0.45);
     expect(solos).toBeLessThan(0.55);
   });

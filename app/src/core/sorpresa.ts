@@ -43,9 +43,13 @@ export function elegirNota(notas: readonly Nota[], vistas: ReadonlyMap<string, s
   else if (azar() < probReciente) momento = azar() * ventanaRecienteDias;
   else momento = (1 - (1 - azar()) ** (1 / sesgoPasado)) * historia;
 
-  const distancia = (n: { edad: number }) => Math.abs(n.edad - momento);
-  const menor = candidatas.reduce((min, n) => Math.min(min, distancia(n)), Infinity);
-  const cercanas = candidatas.filter(n => distancia(n) === menor);
+  let cercanas: typeof candidatas = [];
+  let menor = Infinity;
+  for (const n of candidatas) {
+    const distancia = Math.abs(n.edad - momento);
+    if (distancia < menor) [menor, cercanas] = [distancia, [n]];
+    else if (distancia === menor) cercanas.push(n);
+  }
   return cercanas[Math.min(cercanas.length - 1, Math.floor(azar() * cercanas.length))].nota;
 }
 
