@@ -1,6 +1,6 @@
 # Nota escrita: unir MI lector con Las notas
 
-> 2026-12-21. Dirección acordada con Juan; el detalle técnico quedó a criterio de Claude. **Nada está programado.** El contrato (§4) es la versión 1 y falta que el chat de Las notas lo revise.
+> 2026-12-21. Dirección acordada con Juan; el detalle técnico quedó a criterio de Claude. **Nada está programado.** El contrato (§4) es la versión 1, con las correcciones que pidió el chat de Las notas.
 
 ## 1. Qué es
 
@@ -35,7 +35,7 @@ guarda la tinta                        guarda una imagen     muestra la imagen
 
 **Peso.** Imagen WebP de 1600 px de ancho: unos 170 KB una página a medio llenar y 430 KB una muy llena. El SVG actual de esa misma página pesa 1,7 MB. Son páginas simuladas; hay que repetirlo con una real. 500 páginas serían entre 85 y 215 MB en Drive. MI lector no crece de forma apreciable: solo muestra imágenes.
 
-La imagen también incluye lo que el SVG no resuelve solo: el fondo de un PDF y las texturas.
+La imagen incluye también el fondo de un PDF, el tipo de hoja y las imágenes o textos añadidos. La forma de la tinta es la misma, pero **el grafito se verá liso, sin grano**, como en el PDF que exporta Las notas.
 
 ## 4. Contrato entre las dos apps, versión 1
 
@@ -50,12 +50,14 @@ Los elige MI lector y no cambian nunca. Los nombres son solo la etiqueta inicial
 | Carpeta «Capítulos» | `milector-capitulos-{libroId}` |
 | Carpeta «Notas sueltas» | `milector-pasajes-{libroId}` |
 | Cuaderno general del libro | `milector-general-{libroId}` |
-| Cuaderno de un capítulo | `milector-capitulo-{notaId}` |
+| Cuaderno de un capítulo | `milector-capitulo-{claveCapitulo}` |
 | Cuaderno de un pasaje | `milector-pasaje-{notaId}` |
 
-- `libroId` es el SHA-256 del EPUB (64 caracteres) y `notaId`, el id de la nota en MI lector. Regla: `[a-z0-9-]{1,100}`.
+- `libroId` es el SHA-256 del EPUB (64 caracteres) y `notaId`, el id de la nota en MI lector. Todo id cumple `[a-z0-9-]{1,100}` con el prefijo incluido; si no, MI lector no lanza la petición.
+- **`claveCapitulo`** es el SHA-256 en hexadecimal de `libroId`, un salto de línea y el CFI de inicio del capítulo. No se usa `notaId` por dos motivos: al borrar la nota de un capítulo y crearla otra vez recibe otro id, y dos dispositivos sin conexión pueden crear una cada uno. Con esta clave, todas llevan a la misma hoja.
+- Un pasaje incluye subrayados, notas al margen y marcadores. El `tipo` de una nota no cambia después de crearla: ninguna función de MI lector lo hace, y debe seguir así.
 - Las carpetas se crean al usarlas por primera vez.
-- Nombre de un capítulo: `03 · Título`, con ceros, porque Las notas ordena alfabéticamente. Nombre de un pasaje: el comienzo de la cita.
+- Nombre de un capítulo: `03 · Título`. El número es su posición en el EPUB, con ceros, porque Las notas ordena alfabéticamente; puede no coincidir con el número del capítulo. Nombre de un pasaje: el comienzo de la cita.
 
 ### 4.2 Ida: abrir o crear
 
@@ -65,22 +67,30 @@ Un `Intent` explícito al paquete `io.github.jgarro123.lasnotas`, acción `io.gi
 |---|---|---|
 | `contrato` | sí | `1`. Si es mayor que el conocido, Las notas pide actualizarse |
 | `tipo` | sí | `general`, `capitulo` o `pasaje` |
-| `libroId`, `notaId` | sí (`notaId` no en `general`) | Forman los identificadores |
+| `cuadernoId` | sí | El de §4.1. Debe corresponder al `tipo` |
+| `libroId` | sí | Forma los ids de las carpetas |
+| `yaVista` | sí | `true` si MI lector ya vio alguna vez esta hoja (regla 3) |
 | `libro`, `nombre` | sí | Etiquetas iniciales, de 1 a 200 caracteres |
 | `cita` | no | Franja sobre la hoja, recortada a 300 caracteres |
 | `portada` | no | `content://` con permiso temporal de lectura. Etapa 3 |
 
 Reglas para Las notas:
-1. **Abrir o crear es una sola operación.** Si el cuaderno existe, no cambia su nombre ni su carpeta: Juan pudo moverlo.
-2. **Si está en la papelera** el cuaderno, su única página o una carpeta que lo contiene, ofrece restaurar. Nunca crea otro.
-3. El rescate de una biblioteca perdida conserva los `cuadernoId` que empiezan por `milector-`.
-4. Si está ocupada, la petición espera; no se descarta. Se atiende una sola vez, aunque gire la pantalla. Una sola pantalla activa (`singleTask` y `onNewIntent`).
-5. El origen se guarda en un campo opcional y prescindible: MI lector lo reenvía cada vez.
-6. Una petición solo puede abrir o crear. Todo texto e identificador se valida.
+1. **Abrir o crear es una sola operación y una sola escritura:** las carpetas que falten, el cuaderno y su primera página. Un corte no puede dejar un cuaderno sin páginas.
+2. **Si el cuaderno existe, no cambia su nombre ni su carpeta:** Juan pudo moverlo.
+3. **Si no existe y `yaVista` es `true`, avisa y pregunta antes de crear.** Es señal de una reinstalación o de datos perdidos; una hoja en blanco sin explicación parecería que la nota se borró.
+4. **Papelera:** ofrece restaurar, nunca crea otro, si está allí el cuaderno, una carpeta de su ruta o todas las páginas que le quedan. También si la nota es nueva y su carpeta de destino está en la papelera.
+5. El rescate de una biblioteca perdida conserva los `cuadernoId` que empiezan por `milector-`.
+6. Si está ocupada, la petición espera; no se descarta. Se atiende una sola vez, aunque gire la pantalla. Una sola pantalla activa (`singleTask` y `onNewIntent`).
+7. El origen se guarda en un campo opcional y prescindible: MI lector lo reenvía cada vez.
+8. Cualquier app instalada podría enviar esta petición. Se acepta el riesgo porque solo puede abrir o crear, con todo texto e id validado.
 
 ### 4.3 Vuelta
 
-«Volver al libro» guarda y lanza un `Intent` explícito a `io.github.jgarro123.milector`, acción `io.github.jgarro123.milector.VER_NOTA`, con `tipo`, `libroId` y `notaId`, que Las notas deduce del id del cuaderno. En el general, `libroId` basta. En un pasaje o capítulo, el id solo contiene `notaId`; si falta el origen, MI lector busca el libro por la nota. Si Android cerró MI lector mientras tanto, este abre el libro en ese pasaje.
+«Volver al libro» guarda y lanza un `Intent` explícito a `io.github.jgarro123.milector`, acción `io.github.jgarro123.milector.VER_NOTA`, con `contrato`, `cuadernoId` y, si conserva el origen, `libroId`.
+
+- **El gesto de atrás hace lo mismo** cuando la hoja se abrió desde MI lector. En los dos casos se guarda antes y, si falla, se pregunta.
+- MI lector busca el `cuadernoId` en su índice (§4.5) y abre el libro en ese pasaje, también si Android lo había cerrado.
+- Si la nota ya no está en MI lector, abre el libro y lo explica. Si tampoco está el libro, lo explica en la biblioteca.
 
 ### 4.4 Lectura directa en la tablet
 
@@ -88,25 +98,40 @@ Las notas ofrece un `ContentProvider` de solo lectura, `io.github.jgarro123.lasn
 
 | Consulta | Devuelve |
 |---|---|
-| `/notas` | Los cuadernos `milector-…`: id, estado (`activa` o `papelera`) y fecha del último cambio |
-| `/notas/{cuadernoId}` | Sus páginas en orden: id, ancho, alto y `versionContenido` |
-| `/paginas/{paginaId}?ancho=1600` | La imagen WebP de la página |
+| `/notas` | `contrato`, `instalacionId` y los cuadernos `milector-…`: id, estado (`activa` o `papelera`) y `marca` |
+| `/notas/{cuadernoId}` | Sus páginas en orden: id, `marca` y `escrita` (`false` si nunca se escribió en ella) |
+| `/paginas/{paginaId}?ancho=1600` | La imagen WebP de la página, u «ocupado, reintenta» |
 
-- Solo expone cuadernos `milector-…`; el resto de las notas de Juan no se puede leer por aquí.
-- **Las dos apps se firman con claves distintas**, así que no sirve un permiso de tipo `signature`. Las notas comprueba en cada consulta el paquete que llama y la huella de su firma, y rechaza a los demás. El APK de pruebas solo se acepta en la versión de pruebas.
-- Dibujar la imagen va en un hilo de fondo y nunca retrasa el lápiz.
+- **`marca`** es un texto opaco en hexadecimal minúsculo que cambia si cambia cualquier cosa visible: tinta, objetos, tipo de hoja o la forma de dibujar de Las notas. Solo se compara por igualdad. `versionContenido` no sirve: no sube al cambiar el tipo de hoja y puede repetirse tras restaurar una copia.
+- Las notas pasa al archivo lo último escrito antes de responder.
+- **Que algo no aparezca no significa que se borró.** Solo `papelera` lo significa (§5).
+- `ancho` es un máximo y hay un tope para páginas muy largas. MI lector lee el tamaño real de la imagen.
+- Una imagen a la vez, en segundo plano. Si Juan está escribiendo, Las notas responde «ocupado» y MI lector muestra la anterior mientras reintenta.
 - MI lector pregunta al volver a primer plano, así también ve lo que se escribió entrando directamente en Las notas.
+
+**Seguridad.** Las dos apps se firman con claves distintas, así que no sirve un permiso de tipo `signature`.
+- Las notas comprueba en cada consulta y en cada imagen el paquete que llama y su certificado. MI lector comprueba el de Las notas antes de enviarle una cita. Cada app declara a la otra en `<queries>`.
+- Una página se autoriza por el cuaderno en el que está en ese momento, no por conocer su id. Fuera de los cuadernos `milector-…` no se puede leer nada.
+- Un APK de pruebas solo se acepta en una versión de pruebas.
+- Huellas SHA-256 de los certificados de publicación. Son públicas: viajan en cada APK.
+
+| App | Huella |
+|---|---|
+| MI lector | `cf53d01fe5ddc81c22d9f437cc2352bbe851280d302d832a9a317623c8e216ae` |
+| Las notas | `f8674dedf1882b5fb0e4ed9b1f3f4fe4b4c9c53f68dfc7114e842a70f6bb5d9d` |
 
 ### 4.5 En el Drive de MI lector
 
 En `appDataFolder`, siguiendo la regla de que cada dispositivo escribe solo sus archivos:
 
 ```
-escritas/{dispositivoId}.json                         índice: cuadernoId → páginas, versiones, estado
-escritas/{dispositivoId}/{paginaId}-{version}.webp    las imágenes
+escritas/{dispositivoId}.json                       índice: cuadernoId → tipo, libro, capítulo o nota, estado y páginas
+escritas/{dispositivoId}/{paginaId}-{marca}.webp    las imágenes
 ```
 
+- El índice existe también en local y se escribe **antes** de abrir Las notas: sirve para la vuelta y para saber si una hoja ya se vio.
 - Primero se suben las imágenes y después el índice, para que no anuncie algo que aún no está.
+- Una nota o página que falta en el proveedor **no se quita del índice**. Lo mismo si cambia `instalacionId`.
 - El PC y el celular descargan una imagen al abrirla y la guardan para verla sin internet.
 - Una versión anterior de MI lector ignora esta carpeta.
 - **No se añade un `tipo` nuevo a las notas:** la app publicada rechaza el archivo completo si encuentra uno desconocido, y dejaría de sincronizar ese libro.
@@ -117,6 +142,8 @@ escritas/{dispositivoId}/{paginaId}-{version}.webp    las imágenes
 |---|---|
 | Se borra el subrayado en MI lector | La tinta sigue en Las notas. MI lector lo avisa antes y «Deshacer» recupera el vínculo, porque el id no cambia |
 | Se borra en Las notas | Va a su papelera. MI lector conserva la última imagen, lo indica y al tocar el lápiz se ofrece restaurar |
+| Se borra la nota de un capítulo y se crea otra | Se abre la misma hoja: su id depende del capítulo, no de la nota |
+| Se reinstala Las notas o se pierden sus datos | MI lector conserva las últimas imágenes, que podrían ser la única copia. Las notas pregunta antes de crear una hoja en blanco |
 | Se renombra o se mueve | Nada: el vínculo es el id |
 | No hay internet | En la tablet todo funciona. Las imágenes se suben después |
 | Las notas no está instalada o es antigua | El lápiz lo explica. Lo demás funciona igual y las imágenes ya guardadas se siguen viendo |
@@ -156,11 +183,11 @@ Lo que sí da casi la misma sensación es ver **el libro a un lado y la hoja al 
 - Botón de lápiz en las tres ventanas que ya existen: nota del pasaje (también la de un marcador), capítulo y cuaderno. Solo aparece en la tablet. Guarda la nota en MI lector **antes** de abrir Las notas.
 - La hoja a mano visible en esas ventanas, y la marca de lápiz en el cajón.
 - Una nota con tinta nunca se trata como vacía: la función común y los lugares de §5, cada uno con su prueba.
-- Pruebas con Las notas simulada: no instalada, nota nueva, existente y en papelera.
+- Pruebas con Las notas simulada: no instalada, nota nueva, existente, en papelera, desaparecida, reinstalada y ocupada.
 
 **Las notas**
 - Ids recibidos de fuera, abrir o crear en una sola operación, papelera y rescate (§4.2).
-- Recibir la petición, franja con la cita y «Volver al libro» (§4.3).
+- Recibir la petición, franja con la cita, «Volver al libro» y gesto de atrás (§4.3).
 - Proveedor de solo lectura con imágenes (§4.4).
 - Empieza cuando estén en `main` las ramas `hoja-objetos` y `gestos-comodidad`, que cambian los mismos archivos.
 
@@ -180,7 +207,7 @@ Lo que sí da casi la misma sensación es ver **el libro a un lado y la hoja al 
 
 ## 9. Por comprobar en la tablet
 
-1. Que el gesto de atrás vuelva al libro cuando Las notas ya estaba abierta.
+1. Que «Volver al libro» y el gesto de atrás regresen al pasaje, también si Las notas ya estaba abierta o Android cerró MI lector.
 2. Que MI lector pueda leer el proveedor si Android cerró Las notas.
 3. El peso y la nitidez de una página real a 1600 px, en el PC y en el celular.
-4. Que pedir la imagen al volver no se note como una espera.
+4. Cuánto tarda la imagen al volver, y que dibujarla no retrase el lápiz en pantalla dividida.
