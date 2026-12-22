@@ -99,32 +99,23 @@ export class Hilera {
   }
 }
 
-const GRADO = Math.PI / 180;
-
 /**
- * Inclina las espinas del libro entero. Cada una se recuesta hacia el lado donde tiene más aire,
- * y las que comparten lugar se abren en abanico a los dos lados de la línea.
+ * Una barra por cada nota del libro entero, en el orden de la lectura. Las que comparten lugar se
+ * ponen una junto a otra, repartidas a los dos lados de su pasaje. El lado de la espina depende
+ * solo del orden: al acercar, las barras se separan pero ninguna salta de arriba abajo.
  */
-export function abanico(ranuras: readonly number[]) {
-  const porRanura = new Map<number, number[]>();
-  ranuras.forEach((r, i) => porRanura.set(r, [...(porRanura.get(r) ?? []), i]));
-  const orden = [...porRanura.keys()].sort((a, b) => a - b);
-  const espinas = ranuras.map(() => ({ lado: 1, angulo: 0, juntas: 1 }));
-  orden.forEach((r, k) => {
-    const antes = k ? r - orden[k - 1] : Infinity;
-    const despues = k + 1 < orden.length ? orden[k + 1] - r : Infinity;
-    // Con el mismo aire a ambos lados se alternan. Entre vecinas muy juntas, apenas se inclinan.
-    const sentido = despues === antes ? (k % 2 ? 1 : -1) : despues > antes ? 1 : -1;
-    const reposo = sentido * Math.min(22, 6 + 2 * Math.max(...[antes, despues].map(d => Math.min(d, 8))));
-    const mitades: number[][] = [[], []];
-    porRanura.get(r)!.forEach((i, j) => mitades[(k + j) % 2].push(i));
-    mitades.forEach((mitad, m) => mitad.forEach((i, j) => {
-      const abertura = Math.min(50, 9 * (mitad.length - 1));
-      const giro = mitad.length > 1 ? -abertura + (2 * abertura * j) / (mitad.length - 1) : reposo;
-      espinas[i] = { lado: m ? 1 : -1, angulo: giro * GRADO, juntas: mitad.length };
-    }));
-  });
-  return espinas;
+export function repartirBarras(xs: readonly number[], lados: readonly number[], paso: number, min: number, max: number) {
+  const barras = xs.map((x, i) => ({ x, lado: lados[i] }));
+  // Si son tantas que no caben a su ancho, se afinan todas por igual y se separan al acercar.
+  const mayor = Math.max(1, ...[1, -1].map(s => lados.filter(l => l === s).length));
+  const cabe = Math.min(paso, (max - min) / mayor);
+  for (const lado of [1, -1]) {
+    const hilera = new Hilera(cabe, 0, min, max);
+    const suyas = barras.filter(b => b.lado === lado);
+    suyas.forEach(b => hilera.poner(b.x - cabe / 2));
+    hilera.posiciones().forEach((x, i) => { suyas[i].x = x + cabe / 2; });
+  }
+  return { barras, paso: cabe };
 }
 
 /** El punto del borde de la ficha más cercano al pasaje: la línea se inclina solo lo necesario. */

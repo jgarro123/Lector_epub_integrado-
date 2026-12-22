@@ -209,7 +209,7 @@ test("al cruzar capítulos los dos tramos abren, editan y borran la misma nota",
   await mostrarBarras(page);
   await page.locator("#btn-notas").tap();
   await page.locator("#btn-espina").tap();
-  await expect(page.locator("#espina .aleta")).toHaveCount(1);
+  await expect(page.locator("#espina .barra-nota")).toHaveCount(1);
   for (const cap of [0, 1]) {
     await page.locator("#espina .vertebra-zona").nth(cap).tap();
     await expect(page.locator("#espina .tramo")).toHaveCount(1);

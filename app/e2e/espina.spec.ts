@@ -34,7 +34,7 @@ test("del pez a la ficha y al pasaje sin perder el punto de lectura", async ({ p
   await espina(page);
   const pez = page.locator("#espina");
   await expect(pez.locator(".cabeza")).toContainText("Lo que queda del viaje");
-  await expect(pez.locator(".aleta")).toHaveCount(2);
+  await expect(pez.locator(".barra-nota")).toHaveCount(2);
   await expect(pez.locator(".cinta")).toHaveCount(1);
   await expect(pez.locator(".aqui")).toHaveText("Estás aquí");
   await expect(pez.locator(".titulo")).toHaveText("Libro de prueba");
@@ -91,7 +91,7 @@ test("gira el libro sin marcas y conserva la búsqueda del cajón", async ({ pag
 });
 
 // Las posiciones pertenecen al segundo capítulo del EPUB de prueba. Varias
-// marcas comparten la misma página para ejercer las aletas y las pistas.
+// marcas comparten la misma página para ejercer las barras y las pistas.
 async function libroDenso(page: Page, cantidad: number) {
   await abrir(page);
   await irACapitulo(page, 2);
@@ -154,7 +154,7 @@ test("fichas largas en los dos ejes sin superposición en celular, tablet y PC",
   for (const [width, height] of [[844, 390], [1133, 744], [1366, 768]]) {
     await page.setViewportSize({ width, height });
     await expect(pez.locator(".pantalla")).toHaveCSS("width", width + "px");
-    await expect(pez.locator(".aleta")).toHaveCount(40);
+    await expect(pez.locator(".barra-nota")).toHaveCount(41);
     await expect(pez.locator(".apilada")).toHaveText("más notas");
     await expect(pez.locator(".pestana-cap")).toBeVisible();
     await page.screenshot({ path: info.outputPath("pez-" + width + ".png") });
@@ -205,7 +205,18 @@ test("300 subrayados conservan todas las fichas y las acciones de teclado", asyn
   await libroDenso(page, 300);
   await espina(page);
   const pez = page.locator("#espina");
-  await expect(pez.locator(".aleta")).toHaveCount(300);
+  // Una barra por nota (y la del margen), cada una en su sitio: ninguna tapa a otra.
+  const barras = pez.locator(".barra-nota");
+  await expect(barras).toHaveCount(301);
+  const sitios = await barras.evaluateAll(els => els.map(el => {
+    const l = el as SVGLineElement;
+    return { x: l.x1.baseVal.value, recta: l.x1.baseVal.value === l.x2.baseVal.value, abajo: l.y2.baseVal.value > l.y1.baseVal.value, w: parseFloat(l.getAttribute("stroke-width")!) };
+  }));
+  expect(sitios.every(s => s.recta)).toBe(true);
+  for (const abajo of [true, false]) {
+    const xs = sitios.filter(s => s.abajo === abajo).map(s => s.x).sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThan(sitios[0].w);
+  }
   // Medir en el navegador incluye la paginación, la lectura y el primer acomodo.
   const ms = await pez.evaluate(async el => {
     const t = performance.now();

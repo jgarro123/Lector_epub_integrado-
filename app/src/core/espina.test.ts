@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abanico, acomodarFichas, amarre, comienzoYFinal, Hilera, PERFIL, repartirPistas, romano } from "./espina";
+import { acomodarFichas, amarre, comienzoYFinal, Hilera, PERFIL, repartirBarras, repartirPistas, romano } from "./espina";
 
 it("corta en palabras completas y conserva ambos extremos sin partir una palabra larga", () => {
   expect(comienzoYFinal("hola mundo", 12)).toEqual(["hola mundo"]);
@@ -57,17 +57,39 @@ describe("las fichas se abren a los dos lados", () => {
     }
   });
 
-  it("las espinas de un mismo lugar forman un abanico y una suelta se recuesta hacia el aire", () => {
-    const juntas = abanico(Array(10).fill(50));
-    expect(juntas.filter(e => e.lado === 1)).toHaveLength(5);
+  it("cada nota tiene su barra: las de un mismo lugar quedan juntas y ninguna encima de otra", () => {
+    const lados = Array.from({ length: 10 }, (_, i) => (i % 2 ? -1 : 1));
+    const { barras, paso } = repartirBarras(Array(10).fill(50), lados, 4, 0, 200);
+    expect(paso).toBe(4);
     for (const lado of [1, -1]) {
-      const angulos = juntas.filter(e => e.lado === lado).map(e => e.angulo);
-      expect(new Set(angulos).size).toBe(5);
-      expect(angulos[0]).toBeCloseTo(-angulos[4]);
+      expect(barras.filter(b => b.lado === lado).map(b => b.x)).toEqual([42, 46, 50, 54, 58]);
     }
-    const [primera, , ultima] = abanico([10, 12, 14]);
-    expect(primera.angulo).toBeLessThan(0);
-    expect(ultima.angulo).toBeGreaterThan(0);
+    expect(repartirBarras([90], [1], 4, 0, 200).barras).toEqual([{ x: 90, lado: 1 }]);
+  });
+
+  it("si no caben a su ancho se afinan, y siguen siendo una por nota", () => {
+    const { barras, paso } = repartirBarras(Array(300).fill(50), Array.from({ length: 300 }, (_, i) => (i % 2 ? -1 : 1)), 4, 0, 300);
+    expect(paso).toBe(2);
+    expect(new Set(barras.map(b => b.lado + ":" + b.x.toFixed(2))).size).toBe(300);
+    expect(Math.min(...barras.map(b => b.x))).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...barras.map(b => b.x))).toBeLessThanOrEqual(300);
+  });
+
+  it("al acercar poco a poco, las barras se deslizan sin saltos ni cruces", () => {
+    const lugares = [0.1, 0.1, 0.11, 0.12, 0.12, 0.3, 0.31, 0.31, 0.32, 0.6, 0.9, 0.9, 0.9, 0.91];
+    const lados = lugares.map((_, i) => (i % 2 ? -1 : 1));
+    const con = (zoom: number) => repartirBarras(lugares.map(f => f * 600 * zoom), lados, 5, 0, 600 * zoom).barras;
+    let antes = con(1);
+    for (let zoom = 1.01; zoom < 4; zoom += 0.01) {
+      const ahora = con(zoom);
+      ahora.forEach((b, i) => {
+        expect(b.lado).toBe(antes[i].lado);
+        expect(Math.abs(b.x - antes[i].x)).toBeLessThan(8); // la espina misma crece 6 px por paso
+        const siguiente = ahora.slice(i + 1).find(o => o.lado === b.lado);
+        if (siguiente) expect(siguiente.x - b.x).toBeGreaterThan(4.99);
+      });
+      antes = ahora;
+    }
   });
 });
 

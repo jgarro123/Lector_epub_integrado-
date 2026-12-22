@@ -347,6 +347,10 @@ test("los botones pequeños se pueden tocar en 48 píxeles", async ({ page }) =>
   for (const s of ["#espina .mini", "#espina [data-ir-capitulo]", "#espina [data-modo-cap=leer]"]) {
     expect(await toque(s), s).toBe("");
   }
+  // Y se ven pequeños, para no tapar las fichas. La espina está girada: su alto es el ancho en pantalla.
+  for (const s of ["#espina [data-ir-capitulo]", "#espina .modo-cap", "#espina .interruptor"]) {
+    expect((await page.locator(s).boundingBox())!.width, s).toBeLessThanOrEqual(28);
+  }
 });
 
 test("el letrero «Gira el teléfono» se va solo", async ({ page }) => {
