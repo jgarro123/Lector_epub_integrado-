@@ -27,7 +27,8 @@ const edades = (notas: Nota[]) => {
     Number(elegirNota(notas, NINGUNA, AHORA, azar, { descansoDias: 0 })!.id));
 };
 
-describe("elegir una nota", () => {
+// Repiten miles de sorteos. Con el PC ocupado pasaban de los 5 segundos que da Vitest sin estar mal.
+describe("elegir una nota", { timeout: 30_000 }, () => {
   it("el primer azar decide entre lo reciente y toda la historia", () => {
     const notas = Array.from({ length: 1001 }, (_, i) => nota(String(i), i));
     expect(elegirNota(notas, NINGUNA, AHORA, serie(0.1, 0.5))!.id).toBe("28");
