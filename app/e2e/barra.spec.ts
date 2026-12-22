@@ -26,10 +26,11 @@ test("teclado: se puede elegir una nota, salir con Escape y abrir los ajustes po
   const cajon = page.locator("#hoja-cajon-libro");
   await notas.press("Enter");
   await expect(page.locator("#btn-cerrar-cajon-libro")).toBeFocused();
+  // Tras la ✕ vienen la búsqueda y «Filtrar»; las acciones están al pie de la hoja.
   await page.keyboard.press("Tab");
-  await expect(page.locator("#btn-cajon-capitulo")).toBeFocused();
+  await expect(page.locator("#buscar-cajon")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.locator("#btn-cajon-cuaderno")).toBeFocused();
+  await expect(page.locator("#btn-filtrar-cajon")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(notas).toBeFocused();
   await expect(notas).toHaveAttribute("aria-expanded", "false");
@@ -41,7 +42,7 @@ test("teclado: se puede elegir una nota, salir con Escape y abrir los ajustes po
   await expect(cajon).toBeHidden();
   await expect(page.locator("#panel-pagina")).toBeVisible();
   await notas.click();
-  await page.getByRole("button", { name: "Nota de este capítulo" }).click();
+  await page.getByRole("button", { name: "+ Nota del capítulo" }).click();
   await expect(page.locator("#panel-pagina")).toBeHidden();
   await expect(page.locator("#editor-capitulo")).toBeFocused();
 });

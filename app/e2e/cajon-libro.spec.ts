@@ -41,11 +41,16 @@ test("el cajón reúne todo, filtra y permite consultar sin perder el punto de l
   await cajon(page);
   const filas = page.locator("#lista-cajon .marca-cajon");
   await expect(filas).toHaveCount(4);
-  await expect(page.locator("#titulo-cajon-libro")).toHaveText("Libro de prueba (4)");
+  // Sin el total de marcas en el título: registrar no es mostrar.
+  await expect(page.locator("#titulo-cajon-libro")).toHaveText("Libro de prueba");
   await expect(page.locator(".capitulo-cajon h3")).toHaveText(["Capítulo 1", "Capítulo 2", "Cuaderno"]);
   await expect(filas.first().locator(".ficha-cita")).toContainText("Párrafo 1");
   await expect(filas.first().locator(".ficha-extracto")).toHaveCount(0);
   await expect(filas.last()).toContainText("Lo que queda del viaje");
+  // Qué, color y orden viven dentro de «Filtrar».
+  await expect(page.locator("#filtros-cajon")).toBeHidden();
+  await page.locator("#btn-filtrar-cajon").click();
+  await expect(page.locator("#btn-filtrar-cajon")).toHaveAttribute("aria-expanded", "true");
   await page.locator('[data-orden="fecha"]').click();
   await expect(page.locator("#lista-cajon > ol time")).toHaveCount(4);
   await expect(page.locator(".capitulo-cajon")).toHaveCount(0);
@@ -54,6 +59,9 @@ test("el cajón reúne todo, filtra y permite consultar sin perder el punto de l
   await marcadores.click();
   await expect(filas).toHaveCount(1);
   await expect(filas).toHaveAttribute("data-tipo", "marcador");
+  // Con un filtro puesto, «Filtrar» lo deja ver y aparece su etiqueta.
+  await expect(page.locator("#btn-filtrar-cajon")).toHaveClass(/con-filtros/);
+  await expect(page.locator(".filtro-activo")).toHaveText(["Marcadores"]);
   const buscar = page.locator("#buscar-cajon");
   await buscar.fill("BRUJULA");
   await expect(page.locator("#cajon-sin-resultados")).toBeVisible();
@@ -205,4 +213,26 @@ test.describe("celular en horizontal", () => {
     await page.touchscreen.tap(330, 180);
     await expect(page.locator("#pie")).toBeHidden();
   });
+});
+
+test("el cajón se abre en el capítulo donde vas y lo señala", async ({ page }) => {
+  await abrir(page);
+  // una esquina doblada en el capítulo 1 y otra en el 2
+  await page.locator("#esquina-pagina").click();
+  await irACapitulo(page, 2);
+  await page.locator("#esquina-pagina").click();
+  await expect(page.locator(".regla-marca")).toHaveCount(2);
+  await cajon(page);
+  await expect(page.locator(".capitulo-cajon h3")).toHaveText(["Capítulo 1", "Capítulo 2"]);
+  await expect(page.locator(".capitulo-cajon.donde-vas h3")).toHaveText("Capítulo 2");
+  await expect(page.locator("#filtros-cajon")).toBeHidden();
+  await expect(page.locator("#filtros-activos-cajon")).toBeHidden();
+
+  // Mientras sigas en el mismo libro, el cajón recuerda el filtro (propuesta 8 de experiencia).
+  await page.locator("#btn-filtrar-cajon").click();
+  await page.locator('.filtro-tipo[data-tipo="marcadores"]').click();
+  await page.locator("#btn-cerrar-cajon-libro").click();
+  await cajon(page);
+  await expect(page.locator(".filtro-activo")).toHaveText(["Marcadores"]);
+  await expect(page.locator("#btn-filtrar-cajon")).toHaveClass(/con-filtros/);
 });

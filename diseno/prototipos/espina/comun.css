@@ -1,0 +1,76 @@
+/* Base común de los prototipos de la espina: tokens Manila, marco de dispositivo y mandos. */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+.escena {
+  --papel: #ebe2cc; --tinta: #262422; --acento: #a53426; --apoyo: #2f5f8f;
+  --superficie: #ded5c1; --hundido: #cec6b3; --borde: #bfb8a6; --tenue: #55514b; --renglon: #acb4b5;
+  --mesa: #bfb8a6; --claude: #706d62; --fuerza: 55%;
+  --letra-archivo: "IBM Plex Mono", ui-monospace, monospace;
+  --letra-pagina: "Newsreader", Georgia, serif;
+  min-height: 100vh; background: var(--mesa); color: var(--tinta);
+  font-family: var(--letra-archivo); font-size: 13px; padding: 22px 26px 40px;
+}
+.escena[data-modo="oscuro"] {
+  --papel: #1e1d1a; --tinta: #e8dfcb; --acento: #e67c64; --apoyo: #86aee0;
+  --superficie: #282723; --hundido: #34322d; --borde: #413e39; --tenue: #9e998d; --renglon: #3b4248;
+  --mesa: #0e0e0c; --claude: #858075; --fuerza: 40%;
+}
+
+/* ---------- Explicación y mandos (no son parte de la app) ---------- */
+.explica { display: grid; grid-template-columns: 1fr 1.25fr; gap: 28px; max-width: 1300px; margin: 0 auto 14px; }
+.explica .sobre { margin: 0 0 4px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); }
+.explica h1 { margin: 0; font-size: 28px; letter-spacing: .03em; text-transform: uppercase; }
+.explica .lema { margin: 8px 0 0; font-family: var(--letra-pagina); font-size: 17px; line-height: 1.4; }
+.balance { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 12px; line-height: 1.45; }
+.balance dt { color: var(--tenue); text-transform: uppercase; letter-spacing: .08em; font-size: 10.5px; padding-top: 2px; }
+.balance dd { margin: 0; }
+.mandos { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; max-width: 1300px; margin: 0 auto 14px; }
+.grupo { display: inline-flex; border: 1px solid var(--borde); background: var(--papel); padding: 2px; }
+.grupo button { font: inherit; font-size: 11.5px; color: var(--tenue); background: none; border: 0; padding: 6px 10px; cursor: pointer; }
+.grupo button.activo { background: var(--tinta); color: var(--papel); }
+.otras { margin-left: auto; color: var(--tenue); font-size: 12px; }
+.otras a { color: var(--apoyo); }
+
+/* ---------- Marco del dispositivo ---------- */
+.mesa { position: relative; max-width: 1480px; margin: 0 auto; }
+.marco {
+  position: relative; transform-origin: top left; background: #111; border-radius: 22px; padding: 0; overflow: hidden;
+  box-shadow: 0 30px 60px -34px rgb(0 0 0 / .7), 0 0 0 10px #161513;
+}
+.marco.es-telefono { border-radius: 30px; }
+.pantalla { position: relative; background: var(--papel); color: var(--tinta); overflow: hidden; display: flex; flex-direction: column; }
+/* Teléfono vertical: la pantalla horizontal girada 90° dentro del marco */
+.marco.es-vertical { border-radius: 34px; }
+.marco.es-vertical .pantalla { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: translateX(390px) rotate(90deg); }
+.girar {
+  position: absolute; left: 50%; top: 18px; transform: translateX(-50%) rotate(-2deg); z-index: 20;
+  background: var(--papel); color: var(--acento); border: 2px solid var(--acento); padding: 6px 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+  box-shadow: 0 10px 20px -12px rgb(0 0 0 / .5);
+}
+.girar span:last-child { font-family: var(--letra-pagina); font-style: italic; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--tenue); }
+.telefono-ico { width: 30px; height: 18px; border: 2px solid var(--acento); border-radius: 4px; margin-bottom: 4px; position: relative; }
+.telefono-ico::after { content: "↻"; position: absolute; right: -16px; top: -8px; font-size: 14px; }
+
+/* ---------- La barra de la espina (dentro de la app) ---------- */
+.barra-espina {
+  flex: none; display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 16px;
+  border-bottom: 2px solid var(--tinta); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+}
+.es-telefono .barra-espina { height: 34px; padding: 0 14px; }
+.barra-espina button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-transform: uppercase; letter-spacing: .06em; }
+.barra-espina .titulo { flex: 1; font-family: var(--letra-pagina); font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.barra-espina .volver-libro { color: var(--apoyo); }
+.interruptor { display: inline-flex; border: 1.5px solid var(--tinta); }
+.interruptor span { padding: 3px 9px; color: var(--tenue); }
+.interruptor span.activo { background: var(--tinta); color: var(--papel); }
+.lienzo { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+
+/* Salto: el aviso que flota tras tocar una fichita */
+.salto:not([hidden]) {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 10;
+  display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; max-width: calc(100% - 28px);
+  background: var(--papel); border: 1.5px solid var(--tinta); box-shadow: 3px 3px 0 var(--tinta); font-size: 11px;
+}
+.salto span { color: var(--tenue); line-height: 1.35; }
+.salto button { flex: none; font: inherit; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; background: var(--acento); color: var(--papel); border: 1.5px solid var(--tinta); padding: 6px 10px; cursor: pointer; }

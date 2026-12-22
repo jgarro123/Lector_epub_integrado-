@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Espina · A · El pez</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="comun.css" />
+<style>
+/* A · El pez. La metáfora al pie de la letra, pero dibujada con pluma, no con caricatura:
+   el cuaderno es la cabeza (una ficha con su opérculo), el libro es la espina, los capítulos
+   son vértebras de largo proporcional, y la cola se abre al final, aún por leer.
+   La densidad se vuelve ALETA: donde subrayaste mucho, las espinas se apilan en abanico. */
+.pez svg { position: absolute; inset: 0; overflow: visible; }
+.vertebra-zona { position: absolute; cursor: zoom-in; }
+.vertebra-zona:hover { background: color-mix(in oklab, var(--apoyo) 7%, transparent); }
+.num { position: absolute; transform: translateX(-50%); font-size: 9.5px; color: var(--tenue); letter-spacing: .04em; pointer-events: none; }
+.tel .num { font-size: 8px; }
+/* La cabeza: el cuaderno del libro, una ficha apilada */
+.cabeza {
+  position: absolute; background: var(--superficie); border: 1px solid var(--borde); padding: 8px 10px 9px; cursor: pointer;
+  box-shadow: 3px -3px 0 -1px var(--papel), 3px -3px 0 0 var(--borde), 6px -6px 0 -1px var(--papel), 6px -6px 0 0 var(--borde);
+}
+.cabeza small { display: block; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; padding-bottom: 5px; margin-bottom: 6px; border-bottom: 1.5px solid var(--acento); }
+.cabeza p { margin: 0; font-family: var(--letra-pagina); font-size: 13px; line-height: 1.3; }
+.cabeza p + p { margin-top: 6px; }
+.cabeza time { font-family: var(--letra-archivo); font-size: 9px; color: var(--apoyo); letter-spacing: .06em; text-transform: uppercase; margin-right: 4px; }
+.tel .cabeza { padding: 6px 8px 7px; }
+.tel .cabeza p { font-size: 11px; }
+/* Fichitas: las notas al final de su espina */
+.fichita {
+  position: absolute; background: var(--superficie); border: 1px solid var(--borde); border-top: 3px solid var(--c, var(--tinta));
+  padding: 4px 6px 5px; font-family: var(--letra-pagina); font-size: 12px; line-height: 1.22; cursor: pointer; overflow: hidden;
+  box-shadow: 0 4px 8px -7px rgb(0 0 0 / .6);
+}
+.fichita:hover { transform: translateY(-1px); border-color: var(--tinta); }
+.tel .fichita { font-size: 10.5px; padding: 3px 5px 4px; }
+.fichita.margen { border-top: 1px solid var(--borde); border-left: 3px solid var(--tinta); font-style: italic; }
+.fichita.marcador { border-top-color: var(--acento); }
+.fichita .cita { display: block; font-style: italic; color: var(--tenue); font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fichita.apilada { box-shadow: 2px 2px 0 -1px var(--papel), 2px 2px 0 0 var(--borde), 4px 4px 0 -1px var(--papel), 4px 4px 0 0 var(--borde); font-family: var(--letra-archivo); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); border-top-color: var(--borde); display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+/* Nota de capítulo: una pestaña de cartón colgada de su vértebra */
+.pestana-cap {
+  position: absolute; transform: translateX(-50%); background: var(--hundido); border: 1px solid var(--borde); border-top: 0;
+  border-radius: 0 0 6px 6px; padding: 3px 7px 4px; font-family: var(--letra-pagina); font-style: italic; font-size: 11px; line-height: 1.2;
+  max-width: 150px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tel .pestana-cap { font-size: 9.5px; max-width: 90px; padding: 2px 5px 3px; }
+.aqui {
+  position: absolute; transform: translateX(-50%) rotate(-4deg); color: var(--acento); border: 2px solid var(--acento); background: var(--papel);
+  font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; padding: 1px 7px; white-space: nowrap; pointer-events: none;
+}
+.tel .aqui { font-size: 8.5px; padding: 0 5px; }
+.vacio-msg { position: absolute; transform: translateX(-50%); font-family: var(--letra-pagina); font-style: italic; font-size: 17px; color: var(--tenue); text-align: center; line-height: 1.35; }
+.tel .vacio-msg { font-size: 14px; }
+
+/* ---------------------------------------------------------------------------------------------
+   Capítulo abierto: un lienzo libre en los dos ejes (como un PDF). La espina va en horizontal;
+   las fichas se acomodan hacia arriba y hacia abajo según el perfil (ver docs/diseno.md).
+   --------------------------------------------------------------------------------------------- */
+.abierto { position: absolute; inset: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--borde) transparent; cursor: grab; }
+.abierto.arrastrando { cursor: grabbing; user-select: none; }
+.abierto .lamina { position: relative; }
+.mini { position: absolute; left: 12px; top: 8px; z-index: 6; background: var(--papel); border: 1px solid var(--borde); padding: 4px 6px; cursor: pointer; }
+.mini small { display: block; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); margin-bottom: 2px; }
+.modo-cap { position: absolute; right: 12px; top: 8px; z-index: 6; display: inline-flex; border: 1.5px solid var(--tinta); background: var(--papel); }
+.modo-cap button { font: inherit; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--tenue); background: none; border: 0; padding: 4px 10px; cursor: pointer; }
+.modo-cap button.activo { background: var(--tinta); color: var(--papel); }
+.titulo-cap { position: absolute; font-family: var(--letra-pagina); font-size: 30px; line-height: 1; color: var(--tinta); pointer-events: none; }
+.titulo-cap small { display: block; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); margin-bottom: 4px; }
+.tel .titulo-cap { font-size: 22px; }
+/* La ficha: comienzo … final del pasaje, marcado como en el libro; la nota debajo */
+.ficha-cita {
+  position: absolute; background: var(--superficie); border: 1px solid var(--borde); padding: 6px 8px 7px;
+  font-family: var(--letra-pagina); font-size: 13px; line-height: 1.3; cursor: pointer; box-shadow: 0 4px 8px -7px rgb(0 0 0 / .6);
+}
+.tel .ficha-cita { font-size: 12px; padding: 5px 7px 6px; }
+.ficha-cita:hover { border-color: var(--tinta); }
+.ficha-cita .q { font-style: italic; }
+.ficha-cita .q.fondo { background: linear-gradient(transparent 10%, color-mix(in oklab, var(--c) var(--fuerza), transparent) 10% 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ficha-cita .q.linea { text-decoration: underline 1.5px; text-decoration-color: var(--t); text-underline-offset: 3px; }
+.ficha-cita .q.ondulado { text-decoration: underline wavy 1.2px; text-decoration-color: var(--t); text-underline-offset: 3px; }
+.ficha-cita .salto-texto { font-style: normal; color: var(--tenue); letter-spacing: .1em; }
+.ficha-cita .n { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--borde); font-style: normal; }
+.ficha-cita .rotulo { display: block; font-family: var(--letra-archivo); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); margin-bottom: 2px; }
+.ficha-cita.margen { border-left: 3px solid var(--tinta); }
+.ficha-cita.margen .q { font-style: normal; }
+.ficha-cita.marcador { border-top: 3px solid var(--acento); }
+/* Desplegada: el pasaje completo, sin salir de la espina */
+.lamina.con-desplegada .ficha-cita:not(.desplegada), .lamina.con-desplegada svg { opacity: .35; }
+.ficha-cita.desplegada { z-index: 5; border: 1.5px solid var(--tinta); box-shadow: 4px 4px 0 var(--tinta); cursor: default; padding: 10px 12px 12px; font-size: 15px; line-height: 1.4; }
+.tel .ficha-cita.desplegada { font-size: 13.5px; }
+.ficha-cita.desplegada .acciones { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--borde); }
+.ficha-cita.desplegada .acciones button { font: inherit; font-family: var(--letra-archivo); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; padding: 6px 10px; }
+.ficha-cita.desplegada .ir { background: var(--acento); color: var(--papel); border: 1.5px solid var(--tinta); box-shadow: 2px 2px 0 var(--tinta); }
+.ficha-cita.desplegada .cerrar { background: none; border: 0; color: var(--tenue); }
+/* Leer: el capítulo como relato, completo y en orden */
+.leer { position: absolute; inset: 0; overflow-y: auto; padding: 48px 0 30px; }
+.leer .col { max-width: 640px; margin: 0 auto; padding: 0 22px; }
+.leer h2 { font-family: var(--letra-pagina); font-weight: 400; font-size: 34px; margin: 0 0 4px; }
+.leer h2 small { display: block; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); }
+.leer .del-cap { font-family: var(--letra-pagina); font-style: italic; font-size: 16px; border-left: 2px solid var(--tinta); padding-left: 10px; margin: 10px 0 22px; }
+.leer .entrada { display: grid; grid-template-columns: 34px 1fr; gap: 10px; margin-bottom: 18px; font-family: var(--letra-pagina); font-size: 16.5px; line-height: 1.5; cursor: pointer; }
+.tel .leer .entrada { font-size: 14.5px; grid-template-columns: 26px 1fr; }
+.leer .pag { font-family: var(--letra-archivo); font-size: 10px; color: var(--tenue); text-align: right; padding-top: 4px; }
+.leer .q { font-style: italic; }
+.leer .q.fondo { background: linear-gradient(transparent 12%, color-mix(in oklab, var(--c) var(--fuerza), transparent) 12% 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.leer .q.linea { text-decoration: underline 1.5px; text-decoration-color: var(--t); text-underline-offset: 3px; }
+.leer .q.ondulado { text-decoration: underline wavy 1.2px; text-decoration-color: var(--t); text-underline-offset: 3px; }
+.leer .n { display: block; margin-top: 4px; padding-left: 12px; border-left: 1.5px solid var(--borde); }
+.leer .margen .cuerpo { border-left: 2px solid var(--tinta); padding-left: 10px; font-style: italic; }
+.leer .rotulo { font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+</style>
+</head>
+<body>
+<script src="comun.js"></script>
+<script>
+// ---------------------------------------------------------------------------------------------
+// Dibujo de la dirección A
+function dibujar(lienzo, libro, o) {
+  lienzo.classList.toggle("tel", o.tel);
+  if (o.abierto !== null) return dibujarCapitulo(lienzo, libro, o);
+  const { W, H, tel, modo } = o;
+  const cabezaW = tel ? 150 : 236;
+  const x0 = cabezaW + (tel ? 24 : 34), x1 = W - (tel ? 46 : 64);
+  const y0 = Math.round(H * 0.53);
+  const X = (f) => x0 + f * (x1 - x0);
+  const xAqui = X(libro.aqui);
+  let svg = "", html = "";
+
+  // Espina: firme en lo leído, punteada en lo que falta
+  svg += `<line x1="${x0}" y1="${y0}" x2="${xAqui}" y2="${y0}" stroke="var(--tinta)" stroke-width="${tel ? 2.6 : 3.4}" stroke-linecap="round"/>`;
+  svg += `<line x1="${xAqui}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="var(--tenue)" stroke-width="1.4" stroke-dasharray="2 5"/>`;
+  // Opérculo: la curva de la cabeza, donde empieza la espina
+  const op = tel ? 26 : 40;
+  svg += `<path d="M${x0 - 4},${y0 - op} Q${x0 + op * 0.55},${y0} ${x0 - 4},${y0 + op}" fill="none" stroke="var(--tinta)" stroke-width="1.6"/>`;
+  // Cola: se abre al final del libro (por leer)
+  const cola = tel ? 20 : 30;
+  svg += `<path d="M${x1},${y0} L${x1 + cola},${y0 - cola * 0.8} M${x1},${y0} L${x1 + cola},${y0 + cola * 0.8}" stroke="var(--tenue)" stroke-width="1.4" stroke-dasharray="2 4" fill="none"/>`;
+
+  // Vértebras: una muesca en cada frontera y el número del capítulo si cabe
+  libro.capitulos.forEach((c, i) => {
+    const a = X(c.desde), b = X(c.hasta), leido = c.desde < libro.aqui;
+    svg += `<line x1="${a}" y1="${y0 - (tel ? 5 : 7)}" x2="${a}" y2="${y0 + (tel ? 5 : 7)}" stroke="${leido ? "var(--tinta)" : "var(--tenue)"}" stroke-width="1.3" opacity="${leido ? 1 : 0.5}"/>`;
+    const ancho = b - a;
+    if (ancho > (tel ? 20 : 24) || i % 2 === 0) html += `<span class="num" style="left:${(a + b) / 2}px; top:${y0 + (tel ? 7 : 10)}px; opacity:${leido ? 1 : 0.5}">${c.romano}</span>`;
+    // zona para abrir la vértebra
+    html += `<span class="vertebra-zona" data-abrir="${i}" title="Abrir el capítulo ${c.romano}" style="left:${a}px; width:${ancho}px; top:${y0 - (tel ? 46 : 70)}px; height:${tel ? 92 : 140}px"></span>`;
+  });
+
+  // Subrayados: espinas que se apilan en ALETA donde hay muchos juntos
+  const ranura = tel ? 3 : 4, base = tel ? 11 : 20, paso = tel ? 3.4 : 6.5, tope = tel ? 38 : 96;
+  const pila = new Map();
+  libro.marcas.filter((m) => m.tipo === "subrayado").forEach((m) => {
+    const r = Math.round(X(m.x) / ranura), k = pila.get(r) ?? 0;
+    pila.set(r, k + 1);
+    const arriba = r % 2 === 0, s = arriba ? -1 : 1;
+    const L = Math.min(tope, base + k * paso) + (k * paso > tope ? (k % 3) * 1.2 : 0);
+    const xs = r * ranura, xe = xs + L * 0.42, ye = y0 + s * L;
+    const ys = y0 + s * (tel ? 2 : 3);
+    if (m.estilo === "fondo") svg += `<line x1="${xs}" y1="${ys}" x2="${xe}" y2="${ye}" stroke="${m.color}" stroke-width="${tel ? 2.4 : 3.2}" stroke-linecap="round" opacity=".9"/>`;
+    else if (m.estilo === "linea") svg += `<line x1="${xs}" y1="${ys}" x2="${xe}" y2="${ye}" stroke="${trazo(m.color, modo)}" stroke-width="1.3" stroke-linecap="round"/>`;
+    else svg += `<path d="${onda(xs, ys, xe, ye, 1.6, 3.2)}" stroke="${trazo(m.color, modo)}" stroke-width="1.2" fill="none"/>`;
+  });
+
+  // Marcadores: cintas que cuelgan de la espina
+  libro.marcas.filter((m) => m.tipo === "marcador").forEach((m) => {
+    const x = X(m.x), h = tel ? 13 : 18, w = tel ? 5 : 7;
+    svg += `<path d="M${x - w / 2},${y0 + 2} h${w} v${h} l${-w / 2},${-w * 0.7} l${-w / 2},${w * 0.7} Z" fill="var(--acento)"/>`;
+  });
+
+  // Fichitas: las notas (subrayado con nota, al margen y marcador con nota), en carriles
+  const cw = tel ? 96 : 140, ch = tel ? 32 : 44, sep = tel ? 4 : 6;
+  const notas = libro.marcas.filter((m) => (m.tipo === "subrayado" && m.nota) || m.tipo === "margen" || (m.tipo === "marcador" && m.nota));
+  const filas = tel ? [[-1, 0], [1, 0]] : [[-1, 0], [1, 0], [-1, 1], [1, 1]]; // [lado, carril]
+  const fin = filas.map(() => -1e9);
+  const sobran = new Map(); // capítulo → notas sin sitio
+  notas.forEach((m, k) => {
+    const x = Math.max(x0, Math.min(W - cw - 8, X(m.x) - 10));
+    const orden = filas.map((f, i) => i).sort((a, b) => (filas[a][1] - filas[b][1]) || ((filas[a][0] === (k % 2 ? 1 : -1) ? -1 : 1) - (filas[b][0] === (k % 2 ? 1 : -1) ? -1 : 1)));
+    const i = orden.find((i) => fin[i] + sep <= x);
+    if (i === undefined) { sobran.set(m.cap, [...(sobran.get(m.cap) ?? []), m]); return; }
+    fin[i] = x + cw;
+    const [lado, carril] = filas[i];
+    const dist = (tel ? 52 : 86) + carril * (ch + (tel ? 8 : 12));
+    const top = lado < 0 ? y0 - dist - ch : y0 + dist;
+    const yAncla = lado < 0 ? top + ch : top;
+    const xm = X(m.x);
+    const c = m.tipo === "margen" ? "var(--tinta)" : m.tipo === "marcador" ? "var(--acento)" : m.color;
+    svg += `<line x1="${xm}" y1="${y0}" x2="${x + 8}" y2="${yAncla}" stroke="${m.tipo === "subrayado" ? trazo(m.color, modo) : c}" stroke-width="1" opacity=".8"/>`;
+    if (m.tipo === "margen") svg += `<circle cx="${xm}" cy="${y0}" r="${tel ? 2.6 : 3.4}" fill="var(--papel)" stroke="var(--tinta)" stroke-width="1.4"/>`;
+    const clase = m.tipo === "margen" ? "margen" : m.tipo === "marcador" ? "marcador" : "";
+    html += `<div class="fichita ${clase}" data-saltar data-cap="${m.cap}" style="left:${x}px; top:${top}px; width:${cw}px; height:${ch}px; --c:${c}">${esc(m.nota)}</div>`;
+  });
+  // Las que no caben: una ficha apilada al pie de su capítulo («más notas», sin número)
+  // Las que no caben: una ficha apilada «más notas» (sin número) sobre su capítulo, solo si hay sitio
+  let finChip = -1e9;
+  const chipW = tel ? 58 : 76;
+  [...sobran.keys()].sort((a, b) => a - b).forEach((ci) => {
+    const c = libro.capitulos[ci], x = Math.max(x0, (X(c.desde) + X(c.hasta)) / 2 - chipW / 2);
+    if (x < finChip + 6) return;
+    finChip = x + chipW;
+    const top = y0 - (tel ? 52 : 86) - (tel ? 1 : 2) * (ch + (tel ? 8 : 12)) - (tel ? 22 : 30);
+    html += `<div class="fichita apilada" data-abrir="${ci}" style="left:${x}px; top:${Math.max(4, top)}px; width:${chipW}px; height:${tel ? 18 : 22}px">más notas</div>`;
+  });
+
+  // Notas de capítulo: pestañas colgadas bajo su vértebra
+  libro.marcas.filter((m) => m.tipo === "capitulo").forEach((m) => {
+    const c = libro.capitulos[m.cap];
+    const ancho = Math.max(tel ? 14 : 18, X(c.hasta) - X(c.desde) - 4);
+    html += `<span class="pestana-cap" data-saltar data-cap="${m.cap}" title="${esc(m.nota)}" style="left:${(X(c.desde) + X(c.hasta)) / 2}px; top:${H - (tel ? 20 : 30)}px; width:${ancho}px">${ancho > 40 ? esc(m.nota) : "&nbsp;"}</span>`;
+    svg += `<line x1="${(X(c.desde) + X(c.hasta)) / 2}" y1="${y0 + (tel ? 18 : 22)}" x2="${(X(c.desde) + X(c.hasta)) / 2}" y2="${H - (tel ? 20 : 30)}" stroke="var(--borde)" stroke-width="1" stroke-dasharray="1 3"/>`;
+  });
+
+  // Estás aquí
+  svg += `<line x1="${xAqui}" y1="${y0 - (tel ? 14 : 20)}" x2="${xAqui}" y2="${y0 + (tel ? 14 : 20)}" stroke="var(--acento)" stroke-width="2"/>`;
+  html += `<span class="aqui" style="left:${xAqui}px; top:${y0 - (tel ? 34 : 46)}px">Estás aquí</span>`;
+
+  // La cabeza: el cuaderno del libro
+  const entradas = libro.cuaderno.slice(-(tel ? 2 : 3)).reverse();
+  const cabH = tel ? 0 : 0;
+  html += `<div class="cabeza" data-saltar data-cap="0" style="left:${tel ? 12 : 18}px; width:${cabezaW}px; top:${y0}px; transform:translateY(-50%)">
+    <small>Cuaderno del libro</small>
+    ${entradas.length ? entradas.map((e) => `<p><time>${e.fecha}</time>${esc(e.texto)}</p>`).join("") : `<p style="font-style:italic;color:var(--tenue)">Aquí irá lo que pienses del libro entero.</p>`}
+  </div>`;
+
+  if (o.vacio) html += `<div class="vacio-msg" style="left:${(xAqui + x1) / 2}px; top:${y0 - (tel ? 70 : 110)}px">La espina crece con lo que subrayes.<br>Cada marca será una espina.</div>`;
+
+  lienzo.innerHTML = `<div class="pez" style="position:absolute;inset:0"><svg width="${W}" height="${H}">${svg}</svg>${html}</div>`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// ---------------------------------------------------------------------------------------------
+// El capítulo abierto. Ver docs/diseno.md, «La espina: el pez», para el método de acomodo.
+let modoCap = "espina"; // «Espina» o «Leer»
+
+// Comienzo … final: un pasaje largo se reconoce por cómo empieza y cómo termina
+function comienzoYFinal(texto, tel) {
+  const max = tel ? 130 : 170;
+  if (texto.length <= max) return esc(texto);
+  const corte = (t, n, alFinal) => {
+    if (!alFinal) { const c = t.slice(0, n); return c.slice(0, c.lastIndexOf(" ")); }
+    const c = t.slice(-n); return c.slice(c.indexOf(" ") + 1);
+  };
+  return `${esc(corte(texto, max * 0.55))} <span class="salto-texto">…</span> ${esc(corte(texto, max * 0.42, true))}`;
+}
+
+function contenidoFicha(m, tel, completo = false) {
+  if (m.tipo === "marcador") return `<span class="rotulo">Esquina doblada</span>${m.nota ? `<span class="q" style="font-style:normal">${esc(m.nota)}</span>` : ""}`;
+  if (m.tipo === "margen") return `<span class="rotulo">Al margen</span><span class="q">${esc(m.nota)}</span>`;
+  return `<span class="q ${m.estilo}">${completo ? esc(m.cita) : comienzoYFinal(m.cita, tel)}</span>${m.nota ? `<span class="n">${esc(m.nota)}</span>` : ""}`;
+}
+
+function dibujarCapitulo(lienzo, libro, o) {
+  const { W, H, tel, modo } = o;
+  const c = libro.capitulos[o.abierto];
+  const marcas = libro.marcas.filter((m) => m.cap === o.abierto && m.tipo !== "capitulo");
+  const notaCap = libro.marcas.find((m) => m.cap === o.abierto && m.tipo === "capitulo");
+  const controles = `<div class="mini" data-volver title="Volver a todo el libro"><small>Todo el libro</small>${miniatura(libro, o.abierto, tel ? 110 : 160)}</div>
+    <div class="modo-cap"><button data-modo-cap="espina" class="${modoCap === "espina" ? "activo" : ""}">Espina</button><button data-modo-cap="leer" class="${modoCap === "leer" ? "activo" : ""}">Leer</button></div>`;
+  const enlazar = () => {
+    lienzo.querySelector("[data-volver]").onclick = () => document.querySelector(".volver-libro").click();
+    lienzo.querySelectorAll("[data-modo-cap]").forEach((b) => (b.onclick = () => { modoCap = b.dataset.modoCap; dibujarCapitulo(lienzo, libro, o); }));
+  };
+
+  // ---- «Leer»: lo que marcaste en el capítulo, completo y en orden
+  if (modoCap === "leer") {
+    const pag = (m) => Math.max(1, Math.round(((m.x - c.desde) / (c.hasta - c.desde)) * c.paginas));
+    lienzo.innerHTML = `<div class="leer"><div class="col">
+      <h2><small>Capítulo</small>${c.romano}</h2>
+      ${notaCap ? `<p class="del-cap">${esc(notaCap.nota)}</p>` : ""}
+      ${marcas.map((m) => `<div class="entrada ${m.tipo}" data-salto-cap="${m.cap}" style="--c:${m.color ?? "transparent"}; --t:${m.color ? trazo(m.color, modo) : "var(--tinta)"}"><span class="pag">${pag(m)}</span><span class="cuerpo">${m.tipo === "subrayado" ? `<span class="q ${m.estilo}">${esc(m.cita)}</span>${m.nota ? `<span class="n">${esc(m.nota)}</span>` : ""}` : m.tipo === "marcador" ? `<span class="rotulo">Esquina doblada</span> ${m.nota ? esc(m.nota) : ""}` : esc(m.nota)}</span></div>`).join("")}
+    </div></div>${controles}`;
+    lienzo.querySelectorAll("[data-salto-cap]").forEach((e) => (e.onclick = () => mostrarSalto(+e.dataset.saltoCap)));
+    return enlazar();
+  }
+
+  // ---- 1. Medir cada ficha: ancho fijo, alto según su texto (se mide de verdad, no se adivina)
+  const cw = tel ? 172 : 218, gap = tel ? 8 : 10;
+  const medidor = document.createElement("div");
+  medidor.className = lienzo.className;
+  medidor.style.cssText = "position:absolute; visibility:hidden; left:-9999px; top:0";
+  lienzo.append(medidor);
+  const fichas = marcas.map((m) => {
+    const el = document.createElement("div");
+    el.className = "ficha-cita " + (m.tipo === "subrayado" ? "" : m.tipo);
+    el.style.cssText = `position:static; width:${cw}px`;
+    el.innerHTML = contenidoFicha(m, tel);
+    medidor.append(el);
+    return { m, h: el.offsetHeight };
+  });
+  medidor.remove();
+
+  // ---- 2. Escala horizontal: el capítulo se estira para que quepan las fichas sin amontonarse
+  const altoTipico = fichas.reduce((s, f) => s + f.h, 0) / Math.max(1, fichas.length) + gap;
+  const filasPorLado = Math.max(2, Math.floor((H / 2 - 60) / altoTipico));
+  const izq = tel ? 160 : 220;
+  const anchoUtil = Math.max(W - izq - 60, Math.ceil(fichas.length / (2 * filasPorLado)) * (cw + gap) * 1.15);
+  const ancho = izq + anchoUtil + 60;
+  const x0 = izq, x1 = izq + anchoUtil;
+  const X = (f) => x0 + ((f - c.desde) / (c.hasta - c.desde)) * (x1 - x0);
+
+  // ---- 3. Tramos: cada subrayado ocupa en la espina de donde empieza a donde termina.
+  //         Los que se pisan van en pistas paralelas, alternando arriba y abajo de la espina.
+  const finPista = [];
+  const pistaDe = new Map();
+  marcas.filter((m) => m.tipo === "subrayado").sort((a, b) => a.x - b.x).forEach((m) => {
+    const a = X(m.x), b = Math.max(X(m.fin), a + 3);
+    let k = finPista.findIndex((f) => f + 2 <= a);
+    if (k < 0) { k = finPista.length; finPista.push(0); }
+    finPista[k] = b;
+    pistaDe.set(m.id, k);
+  });
+  const pasoPista = tel ? 4 : 5;
+  const altoPistas = Math.ceil(finPista.length / 2) * pasoPista + 10;
+  const yPista = (k) => (k % 2 === 0 ? -1 : 1) * (6 + Math.floor(k / 2) * pasoPista); // relativo a la espina
+
+  // ---- 4. Acomodo por perfil («skyline»): para cada ficha, en orden del libro, se prueban
+  //         varias x cerca de su lugar, arriba y abajo; gana la que queda más cerca de la espina
+  //         sin alejarse demasiado de su pasaje. Cada lado guarda su perfil de alturas ocupadas.
+  const celda = 6, nCeldas = Math.ceil(ancho / celda) + 1;
+  const perfil = { arriba: Array(nCeldas).fill(altoPistas), abajo: Array(nCeldas).fill(altoPistas) };
+  const altura = (lado, x) => { let m = 0; for (let i = Math.floor(x / celda); i <= Math.floor((x + cw) / celda); i++) m = Math.max(m, perfil[lado][i] ?? 0); return m; };
+  const PESO_DESVIO = 0.45; // cuánto «cuesta» alejar la ficha de su pasaje, frente a alejarla de la espina
+  const colocadas = [];
+  fichas.map((f) => ({ ...f, centro: f.m.tipo === "subrayado" ? (X(f.m.x) + X(f.m.fin)) / 2 : X(f.m.x) }))
+    .sort((a, b) => a.centro - b.centro)
+    .forEach((f) => {
+      const ideal = f.centro - cw / 2;
+      let mejor = null;
+      for (const d of [0, -0.5, 0.5, -1, 1, -1.5, 1.5, -2, 2, -3, 3]) {
+        const x = Math.min(ancho - cw - 10, Math.max(10, ideal + d * cw));
+        for (const lado of ["arriba", "abajo"]) {
+          const y = altura(lado, x) + gap;
+          const coste = y + PESO_DESVIO * Math.abs(x - ideal);
+          if (!mejor || coste < mejor.coste) mejor = { x, y, lado, coste };
+        }
+      }
+      for (let i = Math.floor(mejor.x / celda); i <= Math.floor((mejor.x + cw) / celda); i++) perfil[mejor.lado][i] = mejor.y + f.h;
+      colocadas.push({ ...f, ...mejor });
+    });
+
+  // ---- 5. El lienzo crece lo que haga falta hacia arriba y hacia abajo
+  const arribaMax = Math.max(...perfil.arriba) + 70, abajoMax = Math.max(...perfil.abajo) + 50;
+  const yE = Math.max(arribaMax, H / 2); // la espina, en coordenadas del lienzo
+  const alto = Math.max(H, yE + abajoMax);
+  let svg = "", html = "";
+  svg += `<line x1="${x0 - 30}" y1="${yE}" x2="${x1 + 30}" y2="${yE}" stroke="var(--tinta)" stroke-width="${tel ? 2.6 : 3.4}"/>`;
+  for (let p = 0; p <= c.paginas; p++) {
+    const x = x0 + (p / c.paginas) * (x1 - x0);
+    svg += `<line x1="${x}" y1="${yE - 3}" x2="${x}" y2="${yE + 3}" stroke="var(--tenue)" stroke-width="1"/>`;
+  }
+  // tramos
+  marcas.filter((m) => m.tipo === "subrayado").forEach((m) => {
+    const y = yE + yPista(pistaDe.get(m.id)), a = X(m.x), b = Math.max(X(m.fin), a + 3);
+    if (m.estilo === "ondulado") svg += `<path d="${onda(a, y, b, y, 1.3, 3)}" stroke="${trazo(m.color, modo)}" stroke-width="1.3" fill="none"/>`;
+    else svg += `<line x1="${a}" y1="${y}" x2="${b}" y2="${y}" stroke="${m.estilo === "fondo" ? m.color : trazo(m.color, modo)}" stroke-width="${m.estilo === "fondo" ? 3.6 : 1.4}" stroke-linecap="round"/>`;
+  });
+  // fichas y sus espinas (curvas suaves desde el centro del tramo)
+  colocadas.forEach((f) => {
+    const m = f.m, top = f.lado === "arriba" ? yE - f.y - f.h : yE + f.y;
+    const yAncla = f.lado === "arriba" ? top + f.h : top;
+    const xa = f.centro, ya = m.tipo === "subrayado" ? yE + yPista(pistaDe.get(m.id)) : yE;
+    const xb = f.x + cw / 2;
+    const color = m.tipo === "subrayado" ? trazo(m.color, modo) : m.tipo === "marcador" ? "var(--acento)" : "var(--tinta)";
+    svg += `<path d="M${xa},${ya} C${xa},${(ya + yAncla) / 2} ${xb},${(ya + yAncla) / 2} ${xb},${yAncla}" stroke="${color}" stroke-width="1" fill="none" opacity=".7"/>`;
+    if (m.tipo === "margen") svg += `<circle cx="${xa}" cy="${yE}" r="${tel ? 3 : 4}" fill="var(--papel)" stroke="var(--tinta)" stroke-width="1.4"/>`;
+    if (m.tipo === "marcador") { const w = tel ? 6 : 8; svg += `<path d="M${xa - w / 2},${yE + 2} h${w} v${w * 2.2} l${-w / 2},${-w * 0.7} l${-w / 2},${w * 0.7} Z" fill="var(--acento)"/>`; }
+    html += `<div class="ficha-cita ${m.tipo === "subrayado" ? "" : m.tipo}" data-ficha="${m.id}" style="left:${f.x}px; top:${top}px; width:${cw}px; --c:${m.color ?? "transparent"}; --t:${m.color ? trazo(m.color, modo) : "var(--tinta)"}">${contenidoFicha(m, tel)}</div>`;
+  });
+  html += `<div class="titulo-cap" style="left:14px; top:${yE - (tel ? 60 : 80)}px"><small>Capítulo</small>${c.romano}</div>`;
+  if (notaCap) html += `<div class="ficha-cita" style="left:12px; top:${yE + (tel ? 14 : 22)}px; width:${izq - 30}px; background:var(--hundido)"><span class="rotulo">Nota del capítulo</span><span class="q">${esc(notaCap.nota)}</span></div>`;
+
+  lienzo.innerHTML = `<div class="abierto"><div class="lamina" style="width:${ancho}px; height:${alto}px"><svg width="${ancho}" height="${alto}" style="position:absolute;inset:0;pointer-events:none">${svg}</svg>${html}</div></div>${controles}`;
+  enlazar();
+
+  // ---- 6. Navegar: arrastrar en los dos ejes (en la tablet, con el dedo; aquí, también con el ratón)
+  const vista = lienzo.querySelector(".abierto");
+  const primera = Math.min(...colocadas.map((f) => f.x));
+  vista.scrollLeft = Math.max(0, primera - (tel ? 150 : 230));
+  vista.scrollTop = Math.max(0, yE - H / 2);
+  let arrastre = null;
+  vista.addEventListener("pointerdown", (e) => { if (!e.target.closest(".ficha-cita")) { arrastre = { x: e.clientX, y: e.clientY, l: vista.scrollLeft, t: vista.scrollTop }; vista.classList.add("arrastrando"); } });
+  addEventListener("pointermove", (e) => { if (arrastre) { vista.scrollLeft = arrastre.l - (e.clientX - arrastre.x); vista.scrollTop = arrastre.t - (e.clientY - arrastre.y); } });
+  addEventListener("pointerup", () => { arrastre = null; vista.classList.remove("arrastrando"); });
+
+  // ---- 7. Tocar una ficha la despliega ahí mismo; «Ir al pasaje» da el salto
+  const lamina = lienzo.querySelector(".lamina");
+  lamina.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-ficha]");
+    if (e.target.closest(".cerrar") || !el) { cerrarDesplegada(); return; }
+    if (e.target.closest(".ir")) return mostrarSalto(c.i);
+    if (el.classList.contains("desplegada")) return;
+    cerrarDesplegada();
+    const m = marcas.find((x) => x.id === +el.dataset.ficha);
+    el.dataset.antes = el.style.cssText;
+    el.classList.add("desplegada");
+    lamina.classList.add("con-desplegada");
+    const w = Math.min(tel ? 360 : 460, W - 40);
+    el.style.width = w + "px";
+    el.style.left = Math.max(10, Math.min(ancho - w - 10, parseFloat(el.style.left) - (w - cw) / 2)) + "px";
+    el.innerHTML = `${contenidoFicha(m, tel, true)}<div class="acciones"><button class="cerrar">Cerrar</button><button class="ir">Ir al pasaje</button></div>`;
+    // si se sale por abajo o por arriba, se corre para que se vea entera
+    const caja = el.getBoundingClientRect(), v = vista.getBoundingClientRect();
+    if (caja.bottom > v.bottom) vista.scrollTop += caja.bottom - v.bottom + 12;
+    if (caja.top < v.top) vista.scrollTop -= v.top - caja.top + 12;
+  });
+  function cerrarDesplegada() {
+    const d = lamina.querySelector(".desplegada");
+    if (!d) return;
+    const m = marcas.find((x) => x.id === +d.dataset.ficha);
+    d.classList.remove("desplegada");
+    d.style.cssText = d.dataset.antes;
+    d.innerHTML = contenidoFicha(m, tel);
+    lamina.classList.remove("con-desplegada");
+  }
+}
+
+// El libro entero en pequeño, con la vértebra abierta resaltada: para no perder el contexto
+function miniatura(libro, abierto, w) {
+  const h = 16;
+  const r = libro.capitulos.map((c) => `<rect x="${c.desde * w}" y="${c.i === abierto ? 2 : 6}" width="${Math.max(1, (c.hasta - c.desde) * w - 1)}" height="${c.i === abierto ? 12 : 4}" fill="${c.i === abierto ? "var(--acento)" : c.desde < libro.aqui ? "var(--tinta)" : "var(--borde)"}"/>`).join("");
+  return `<svg width="${w}" height="${h}">${r}</svg>`;
+}
+
+montar({
+  letra: "A",
+  nombre: "El pez",
+  lema: "La metáfora al pie de la letra, pero dibujada con pluma y no como caricatura. El cuaderno es la cabeza; el libro, la espina; los capítulos, vértebras; y la cola, aún por leer, se abre al final. Donde subrayaste mucho, las espinas se apilan en una aleta.",
+  gana: "Se entiende al primer vistazo y es la más memorable: tu libro tiene forma de pez. La aleta hace de la densidad algo bello: un capítulo con 40 subrayados no es una mancha, es una aleta grande. Abrir una vértebra muestra cada marca con su cita.",
+  cuesta: "Es la más laboriosa de construir. Hay que repartir las fichitas en carriles para que no se monten, y en el teléfono solo caben dos; el resto queda en «más notas» o al abrir el capítulo. Las espinas inclinadas piden SVG y cálculos de posición.",
+  densidad: "Aleta en el libro entero. Al abrir un capítulo, un lienzo libre en los dos ejes (como un PDF): cada subrayado es un tramo sobre la espina; su ficha muestra el comienzo y el final; se acomodan por perfil para no montarse; tocar una ficha la despliega; «Leer» la muestra entera.",
+  dibujar,
+});
+</script>
+</body>
+</html>

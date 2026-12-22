@@ -336,7 +336,9 @@ test("los botones pequeños se pueden tocar en 48 píxeles", async ({ page }) =>
   await page.keyboard.press("Escape");
   await cajon(page);
   await quieta(page, "#hoja-cajon-libro");
-  expect(await toque("#btn-cerrar-cajon-libro")).toBe("");
+  for (const s of ["#btn-cerrar-cajon-libro", "#btn-espina", "#btn-filtrar-cajon", "#btn-cajon-capitulo"]) {
+    expect(await toque(s), s).toBe("");
+  }
   await page.locator("#btn-espina").click();
   await page.locator("#espina .girar").click(); // el letrero se quita al tocarlo
   await expect(page.locator("#espina .girar")).toBeHidden();

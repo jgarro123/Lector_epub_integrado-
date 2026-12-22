@@ -167,6 +167,11 @@ test("arrastrar la regla enseña el capítulo, salta al soltar y se puede cancel
   await page.mouse.down();
   await page.mouse.move(x + width * 0.9, medio, { steps: 5 });
   await expect(aviso).toHaveText("Capítulo 3");
+  // La regla recorta lo que sobresale: se mira que el rótulo esté de verdad encima de la página.
+  expect(await aviso.evaluate(el => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    return document.elementFromPoint(left + width / 2, top + height / 2) === el;
+  })).toBe(true);
   await page.mouse.move(x + width * 0.9, medio - 200, { steps: 3 });
   await expect(aviso).toContainText("Suelta para quedarte");
   await page.mouse.up();

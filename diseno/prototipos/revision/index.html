@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Revisión visual · 21 de diciembre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&display=swap" rel="stylesheet" />
+<style>
+/* Revisión visual de MI lector: antes (capturas de la app de hoy) y después (maquetas). */
+:root {
+  --papel: #ebe2cc; --tinta: #262422; --acento: #a53426; --apoyo: #2f5f8f; --sobre-acento: #ebe2cc;
+  --superficie: #ded5c1; --hundido: #cec6b3; --borde: #bfb8a6; --tenue: #55514b; --renglon: #acb4b5; --acento-suave: #e3c8b2;
+  --archivo: "IBM Plex Mono", monospace; --pagina: "Newsreader", Georgia, serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #cfc6b2; color: var(--tinta); font-family: var(--archivo); font-size: 13px; }
+main { max-width: 1180px; margin: 0 auto; padding: 30px 26px 80px; }
+h1 { margin: 0; font-size: 26px; text-transform: uppercase; letter-spacing: .04em; }
+.lema { font-family: var(--pagina); font-size: 18px; line-height: 1.45; max-width: 75ch; }
+.indice { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 24px; margin: 16px 0 30px; padding: 14px 18px; background: var(--papel); border: 1px solid var(--borde); font-size: 12px; }
+.indice a { color: var(--tinta); }
+.indice b { color: var(--acento); }
+section.mejora { background: var(--papel); border: 1px solid var(--borde); margin: 0 0 26px; box-shadow: 0 18px 30px -26px rgb(0 0 0 / .5); }
+.mejora > header { display: flex; gap: 14px; align-items: baseline; padding: 12px 20px 10px; border-bottom: 1.5px solid var(--acento); }
+.mejora > header .n { font-size: 22px; font-weight: 600; color: var(--acento); }
+.mejora > header h2 { margin: 0; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; flex: 1; }
+.impacto { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; border: 1.5px solid var(--acento); color: var(--acento); padding: 1px 8px; transform: rotate(-2deg); }
+.impacto.medio { border-color: var(--apoyo); color: var(--apoyo); }
+.impacto.bajo { border-color: var(--tenue); color: var(--tenue); }
+.cuerpo { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.col { padding: 14px 20px 18px; min-width: 0; }
+.col + .col { border-left: 1px dashed var(--borde); }
+.col h3 { margin: 0 0 10px; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); }
+.col img { width: 100%; border: 1px solid var(--borde); display: block; }
+.col img.tel { width: 62%; margin: 0 auto; }
+.texto { padding: 0 20px 16px; font-family: var(--pagina); font-size: 15.5px; line-height: 1.45; }
+.texto ul { margin: 6px 0 0; padding-left: 20px; }
+.texto .rec { margin-top: 10px; padding: 8px 12px; background: var(--superficie); border-left: 3px solid var(--acento); font-size: 15px; }
+.texto .quien { font-family: var(--archivo); font-size: 11px; color: var(--tenue); }
+.bien { background: var(--papel); border: 1px dashed var(--tenue); padding: 14px 20px; font-family: var(--pagina); font-size: 15.5px; line-height: 1.45; }
+.bien h2 { font-family: var(--archivo); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; margin: 0 0 6px; }
+
+/* ---------- Maquetas comunes ---------- */
+.tel-marco { width: 300px; margin: 0 auto; border: 9px solid #161513; border-radius: 26px; background: var(--papel); overflow: hidden; }
+.tab-marco { border: 9px solid #161513; border-radius: 16px; background: var(--papel); overflow: hidden; }
+.btn-a { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+
+/* 1 · Cajón compacto */
+.cajon { font-size: 12px; background: var(--superficie); }
+.cajon .cab { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1.5px solid var(--acento); }
+.cajon .cab .rot { font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.cajon .cab i { font-family: var(--pagina); font-size: 13px; color: var(--tenue); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seg { display: inline-flex; border: 1.5px solid var(--tinta); }
+.seg span { padding: 2px 7px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--tenue); }
+.seg span.on { background: var(--tinta); color: var(--papel); }
+.cajon .buscar { margin: 10px 12px 6px; display: flex; align-items: center; gap: 8px; border-bottom: 1.5px solid var(--tinta); padding: 4px 2px; font-family: var(--pagina); font-style: italic; color: var(--tenue); font-size: 14px; }
+.cajon .buscar svg { flex: none; }
+.cajon .filtros { display: flex; align-items: center; gap: 8px; padding: 4px 12px 2px; font-size: 9.5px; letter-spacing: .03em; text-transform: uppercase; color: var(--tenue); flex-wrap: wrap; }
+.cajon .filtros .on { color: var(--tinta); border-bottom: 2px solid var(--acento); }
+.cajon .tampones { display: inline-flex; gap: 4px; margin-left: auto; }
+.cajon .tampones i { width: 13px; height: 13px; border: 1px solid rgb(0 0 0 / .2); }
+.cajon .orden { display: flex; justify-content: space-between; padding: 6px 12px 8px; font-size: 10.5px; letter-spacing: .04em; color: var(--tenue); border-bottom: 1px dashed var(--borde); }
+.cajon .orden b { color: var(--acento); font-weight: 500; }
+.cajon .rotulo-cap { margin: 10px 12px 4px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+.cajon .rotulo-cap::after { content: ""; flex: 1; border-top: 1px solid var(--borde); }
+.cajon .ficha { margin: 0 12px 6px; padding: 7px 10px 8px; background: var(--papel); border: 1px solid var(--borde); border-left: 3px solid var(--c); font-family: var(--pagina); font-size: 13.5px; line-height: 1.32; }
+.cajon .ficha .q { font-style: italic; background: linear-gradient(transparent 12%, color-mix(in oklab, var(--c) 50%, transparent) 12% 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.cajon .ficha .s { color: var(--tenue); font-family: var(--archivo); font-size: 10px; letter-spacing: .08em; }
+.cajon .ficha .n { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--borde); font-style: normal; }
+.cajon .ficha .tipo { display: block; font-family: var(--archivo); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); margin-bottom: 2px; }
+
+/* 2 · Lectura en teléfono */
+.dos-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.pag-tel { width: 100%; padding: 14px 16px; background: var(--papel); border: 1px solid var(--borde); font-family: var(--pagina); font-size: 15px; line-height: 1.55; height: 300px; overflow: hidden; }
+.pag-tel p { margin: 0; }
+.pag-tel p + p { text-indent: 1.5em; }
+.pag-tel small { display: block; font-family: var(--archivo); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); margin-bottom: 6px; }
+
+/* 3 · Barras, regla y esquina */
+.lector-mq { position: relative; height: 330px; background: var(--papel); font-family: var(--pagina); }
+.lector-mq .barra { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 2px solid var(--tinta); background: var(--papel); }
+.lector-mq .barra i { flex: 1; font-size: 15px; }
+.lector-mq .barra .aa { font-size: 19px; }
+.lector-mq .texto-mq { padding: 18px 70px; font-size: 15px; line-height: 1.6; color: color-mix(in oklab, var(--tinta) 55%, var(--papel)); }
+.esquina { position: absolute; top: 0; right: 0; width: 42px; height: 42px; }
+.esquina::before { content: ""; position: absolute; inset: 0; background: var(--superficie); clip-path: polygon(0 0, 100% 100%, 0 100%); box-shadow: none; }
+.esquina::after { content: ""; position: absolute; inset: 0; background: linear-gradient(225deg, #cfc6b2 50%, transparent 50%); }
+.esquina-sombra { position: absolute; top: 46px; right: 0; width: 42px; height: 42px; filter: drop-shadow(-2px 2px 0 var(--tinta)); }
+.esquina-sombra span { position: absolute; inset: 0; background: var(--superficie); clip-path: polygon(0 0, 100% 100%, 0 100%); border: 0; }
+.invita { position: absolute; top: 0; right: 0; width: 30px; height: 30px; background: linear-gradient(225deg, transparent 49%, var(--borde) 49% 51%, transparent 51%); }
+.pie-mq { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; padding: 8px 16px 10px; border-top: 2px solid var(--tinta); background: var(--papel); }
+.pie-mq .flecha { font-family: var(--archivo); font-size: 18px; color: var(--tenue); padding: 0 6px; }
+.regla { position: relative; flex: 1; height: 34px; }
+.regla .linea { position: absolute; left: 0; right: 0; top: 16px; height: 1px; background: var(--tinta); }
+.regla .diez { position: absolute; top: 12px; width: 1px; height: 9px; background: var(--tenue); }
+.regla .leido { position: absolute; left: 0; top: 15px; height: 3px; background: var(--acento); }
+.regla .nota { position: absolute; top: 5px; width: 6px; height: 6px; margin-left: -3px; }
+.regla .sub { position: absolute; top: 19px; width: 1.5px; height: 6px; }
+.regla .aguja { position: absolute; top: 2px; width: 2px; height: 28px; margin-left: -1px; background: var(--acento); }
+.regla .cap { position: absolute; top: -12px; transform: translateX(-50%); font-family: var(--archivo); font-size: 9.5px; color: var(--acento); letter-spacing: .06em; white-space: nowrap; }
+
+/* 4 · Pestañas y sello de Drive */
+.fichero-mq { background: var(--papel); padding: 12px 16px 0; }
+.fichero-mq .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.fichero-mq .marca { font-weight: 600; font-size: 12px; letter-spacing: .06em; }
+.fichero-mq .marca b { background: var(--tinta); color: var(--papel); padding: 1px 5px; margin-right: 3px; }
+.sello { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; padding: 1px 6px; transform: rotate(-3deg); display: inline-block; }
+.sello.dia { color: var(--tenue); }
+.sello.sinc { color: var(--apoyo); border: 1.5px dashed var(--apoyo); }
+.sello.off { color: var(--tenue); border: 1.5px dashed var(--tenue); }
+.sello.rev { color: var(--acento); border: 1.5px solid var(--acento); }
+.mas { margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; border: 1.5px solid var(--tinta); box-shadow: 2px 2px 0 var(--tinta); font-size: 18px; background: var(--papel); }
+.pestanas { display: flex; gap: 4px; align-items: flex-end; }
+.pestanas span { padding: 7px 16px 6px; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; border-radius: 9px 9px 0 0; background: var(--hundido); color: var(--tenue); border: 1px solid var(--borde); border-bottom: 0; }
+.pestanas span.on { background: var(--superficie); color: var(--tinta); padding-bottom: 9px; position: relative; top: 1px; }
+.pestanas span.luego { background: transparent; border-style: dashed; color: var(--borde); }
+.fichero-mq .contenido { background: var(--superficie); border: 1px solid var(--borde); height: 120px; padding: 12px; font-family: var(--pagina); font-style: italic; color: var(--tenue); }
+.estados { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; align-items: center; font-size: 11px; color: var(--tenue); }
+
+/* 5 · Aleta */
+.aleta svg { width: 100%; height: auto; background: var(--papel); border: 1px solid var(--borde); }
+
+/* 6 · Lupa */
+.lupa-mq { background: var(--superficie); padding: 12px; }
+.lupa-mq .campo { display: flex; align-items: center; gap: 8px; border-bottom: 1.5px solid var(--tinta); padding: 4px 2px; font-family: var(--pagina); font-size: 16px; }
+.lupa-mq .campo .x { margin-left: auto; font-family: var(--archivo); color: var(--tenue); font-size: 13px; }
+.lupa-mq .resumen { font-size: 10.5px; color: var(--tenue); margin: 6px 0 10px; letter-spacing: .04em; }
+.lupa-mq .res { background: var(--papel); border: 1px solid var(--borde); padding: 7px 10px; font-family: var(--pagina); font-size: 13.5px; margin-bottom: 5px; }
+.lupa-mq mark { background: var(--acento-suave); color: inherit; border-bottom: 2px solid var(--acento); padding: 0 1px; }
+.en-texto { margin-top: 12px; background: var(--papel); border: 1px solid var(--borde); padding: 10px 14px; font-family: var(--pagina); font-size: 15px; line-height: 1.6; }
+
+/* 7 · La sorpresa */
+.sorpresa { position: relative; margin: 10px 0; padding: 10px 14px 12px; background: var(--superficie); border: 1px solid var(--borde); transform: rotate(-.6deg); box-shadow: 0 10px 18px -14px rgb(0 0 0 / .5); }
+.sorpresa .r { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); display: flex; justify-content: space-between; border-bottom: 1.5px solid var(--acento); padding-bottom: 5px; margin-bottom: 7px; }
+.sorpresa blockquote { margin: 0; font-family: var(--pagina); font-style: italic; font-size: 15px; line-height: 1.4; padding-left: 8px; border-left: 3px solid #f2c94c; }
+.sorpresa .c { margin: 6px 0 0; font-family: var(--pagina); font-size: 12.5px; color: var(--tenue); }
+
+/* 1 · Cajón con «Filtrar» (propuesta 8 de la auditoría de experiencia) */
+.cajon .cab .x { width: 48px; height: 36px; display: grid; place-items: center; margin: -8px -12px -8px 0; font-size: 14px; }
+.cajon .fila-buscar { display: flex; align-items: center; gap: 8px; padding: 8px 12px 6px; }
+.cajon .fila-buscar .buscar { flex: 1; margin: 0; }
+.cajon .filtrar { flex: none; height: 32px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--tinta); background: var(--papel); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+.cajon .filtrar.activo { background: var(--tinta); color: var(--papel); }
+.cajon .filtrar .punto { width: 6px; height: 6px; background: var(--acento); border-radius: 50%; }
+.cajon .activos { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px; border-bottom: 1px dashed var(--borde); }
+.cajon .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 7px; background: var(--papel); border: 1px solid var(--borde); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta); }
+.cajon .chip i { width: 10px; height: 10px; border: 1px solid rgb(0 0 0 / .2); }
+.cajon .chip b { font-weight: 400; color: var(--tenue); padding: 0 3px; }
+.cajon .panel-filtrar { margin: 0 12px 8px; padding: 8px 10px 10px; background: var(--papel); border: 1.5px solid var(--tinta); box-shadow: 3px 3px 0 var(--tinta); font-size: 10.5px; }
+.cajon .panel-filtrar .r { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); margin: 6px 0 4px; }
+.cajon .panel-filtrar .r:first-child { margin-top: 0; }
+.cajon .opciones { display: flex; gap: 6px; flex-wrap: wrap; }
+.cajon .opciones span { padding: 6px 8px; border: 1px solid var(--borde); text-transform: uppercase; letter-spacing: .04em; font-size: 9.5px; }
+.cajon .opciones span.on { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+.cajon .opciones i { width: 24px; height: 24px; border: 1px solid rgb(0 0 0 / .2); }
+.cajon .opciones i.on { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.cajon .pie-cajon { display: flex; border-top: 1.5px solid var(--tinta); background: var(--superficie); }
+.cajon .pie-cajon span { flex: 1; text-align: center; padding: 12px 4px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--acento); }
+.cajon .pie-cajon span + span { border-left: 1px dashed var(--borde); }
+.dos-tel { display: flex; gap: 16px; justify-content: center; }
+.dos-tel .tel-marco { width: 250px; margin: 0; }
+.dos-tel figcaption { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); text-align: center; margin-top: 6px; }
+.dos-tel figure { margin: 0; }
+.depende { margin: 0 0 22px; padding: 10px 16px; background: var(--papel); border: 1.5px dashed var(--apoyo); font-family: var(--pagina); font-size: 15px; line-height: 1.45; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Revisión visual · 21 de diciembre</h1>
+  <p class="lema">Recorrí la app de hoy (<i>main</i> con la navegación, el cajón, la espina y la lupa de Codex) en teléfono vertical, tablet horizontal y PC, con un libro de prueba de 24 capítulos y 40 marcas. A la izquierda, la captura de hoy; a la derecha, la propuesta. Están en orden de impacto. Nada está aplicado: espero tu visto bueno.</p>
+
+  <div class="indice">
+    <a href="#m1"><b>1</b> · El cajón del libro: menos muro de botones</a>
+    <a href="#m2"><b>2</b> · Leer en el teléfono: justificado sin ríos</a>
+    <a href="#m3"><b>3</b> · Barras, regla del pie y esquina doblada</a>
+    <a href="#m4"><b>4</b> · Pestañas de cartón y sello de Drive</a>
+    <a href="#m5"><b>5</b> · La espina: aletas en abanico</a>
+    <a href="#m6"><b>6</b> · La lupa con los colores de la casa</a>
+    <a href="#m7"><b>7</b> · La sorpresa diaria en LIBROS</a>
+    <a href="#m8"><b>8</b> · Propuestas 10, 11 y 13 de la auditoría</a>
+    <a href="#bien"><b>✓</b> · Lo que está bien y no tocaría</a>
+  </div>
+
+  <p class="depende"><b style="font-family:var(--archivo);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--apoyo)">Depende de la auditoría de experiencia</b><br>
+  Varias mejoras dependen de propuestas de la sesión de experiencia de usuario que aún no has aprobado (<i>docs/ux/auditoria-experiencia.md</i>): la 1 sigue su <b>propuesta 8</b> (el cajón muestra notas, no controles); las cifras siguen su <b>propuesta 15</b>; y al final dejo cómo vestiría sus propuestas <b>10</b> (el panel no tapa lo que lees), <b>11</b> («Aa» corto) y <b>13</b> (espina con menos botones). Si cambias algo de esas propuestas, ajusto el diseño.</p>
+
+  <!-- ===================================================== 1 -->
+  <section class="mejora" id="m1">
+    <header><span class="n">1</span><h2>El cajón del libro: menos muro de botones</h2><span class="impacto">Alto</span></header>
+    <div class="cuerpo">
+      <div class="col"><h3>Hoy · teléfono</h3><img class="tel" src="antes/cajon-telefono.jpg" alt="Cajón del libro hoy en el teléfono"></div>
+      <div class="col"><h3>Propuesta · teléfono</h3>
+        <div class="dos-tel">
+          <figure><div class="tel-marco"><div class="cajon">
+            <div class="cab"><span class="rot">Notas</span><i>Don Quijote</i><span class="seg"><span class="on">Lista</span><span>Espina</span></span><span class="x">✕</span></div>
+            <div class="fila-buscar"><div class="buscar"><svg width="14" height="14" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2"/></svg>Buscar</div><span class="filtrar activo"><span class="punto"></span>Filtrar</span></div>
+            <div class="activos"><span class="chip"><i style="background:#f2c94c"></i>Amarillo<b>✕</b></span><span class="chip">Notas<b>✕</b></span></div>
+            <div class="rotulo-cap">Capítulo VII · donde vas</div>
+          <div class="ficha" style="--c:#7fb8e6"><span class="q">Mire vuestra merced, respondió Sancho, que aquellos</span> <span class="s">…</span> <span class="q">leyendo de claro en claro</span></div>
+          <div class="ficha" style="--c:#f2c94c"><span class="q">no quiero acordarme, no ha mucho tiempo que vivía</span> <span class="s">…</span> <span class="q">adarga antigua, rocín flaco</span><span class="n">Sancho tiene más razón que él.</span></div>
+          <div class="ficha" style="--c:var(--tinta)"><span class="tipo">Al margen</span>Aquí cambia el tono.</div>
+          <div class="ficha" style="--c:#f2c94c"><span class="q">sobre el agua. Una olla de algo más vaca que carnero</span></div>
+            <div class="pie-cajon"><span>+ Nota del capítulo</span><span>+ Cuaderno</span></div>
+          </div></div><figcaption>Con un filtro puesto</figcaption></figure>
+          <figure><div class="tel-marco"><div class="cajon">
+            <div class="cab"><span class="rot">Notas</span><i>Don Quijote</i><span class="seg"><span class="on">Lista</span><span>Espina</span></span><span class="x">✕</span></div>
+            <div class="fila-buscar"><div class="buscar"><svg width="14" height="14" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2"/></svg>Buscar</div><span class="filtrar activo"><span class="punto"></span>Filtrar</span></div>
+            <div class="panel-filtrar">
+              <p class="r">Qué</p><div class="opciones"><span>Subrayados</span><span class="on">Notas</span><span>Marcadores</span><span>Cuaderno</span></div>
+              <p class="r">Color</p><div class="opciones"><i class="on" style="background:#f2c94c"></i><i style="background:#8fcf7a"></i><i style="background:#7fb8e6"></i><i style="background:#f19a8e"></i><i style="background:#bb9be6"></i></div>
+              <p class="r">Orden</p><div class="opciones"><span class="on">Por posición</span><span>Por fecha</span></div>
+            </div>
+            <div class="rotulo-cap">Capítulo VII · donde vas</div>
+          <div class="ficha" style="--c:#7fb8e6"><span class="q">Mire vuestra merced, respondió Sancho, que aquellos</span> <span class="s">…</span> <span class="q">leyendo de claro en claro</span></div>
+          <div class="ficha" style="--c:#f2c94c"><span class="q">no quiero acordarme, no ha mucho tiempo que vivía</span> <span class="s">…</span> <span class="q">adarga antigua, rocín flaco</span><span class="n">Sancho tiene más razón que él.</span></div>
+          <div class="ficha" style="--c:var(--tinta)"><span class="tipo">Al margen</span>Aquí cambia el tono.</div>
+          <div class="ficha" style="--c:#f2c94c"><span class="q">sobre el agua. Una olla de algo más vaca que carnero</span></div>
+          </div></div><figcaption>«Filtrar» abierto</figcaption></figure>
+        </div>
+      </div>
+    </div>
+    <div class="texto">
+      En el teléfono, los controles ocupan 282 de los 407 px de la hoja y se ve una nota y media. Todos los botones pesan igual (caja, borde, sombra), y «Posición» y «Lista» activos en rojo lleno gritan más que las notas. Diseño sobre la <b>propuesta 8</b> de la auditoría de experiencia:
+      <ul>
+        <li><b>Cabecera de ficha</b>: «Notas» a máquina, el título en cursiva, «Lista | Espina» y la ✕ con su zona de toque de 48 px. <b>Sin el «(40)»</b> (propuesta 15).</li>
+        <li><b>Siempre a la vista</b>: la búsqueda como un renglón con su lupa, en la letra del libro, y el botón «Filtrar».</li>
+        <li><b>Dentro de «Filtrar»</b>: qué (subrayados, notas, marcadores, cuaderno), color y orden. Es una ficha que cae bajo el botón, con sombra dura.</li>
+        <li><b>Si hay un filtro puesto</b> se nota con el panel cerrado: «Filtrar» queda en negativo con un punto rojo, y debajo van los filtros activos como etiquetas con su ✕ para quitarlos de un toque.</li>
+        <li><b>Las dos acciones</b> («+ Nota del capítulo», «+ Cuaderno») bajan al pie de la hoja, siempre a mano pero fuera del camino de la lectura.</li>
+        <li><b>Fichas</b> sin el rótulo «Subrayado» (es lo normal; el rótulo queda para al margen, esquina y cuaderno). La cita va marcada como en el libro, con <b>comienzo … final</b>, como en la espina. El cajón se abre en el capítulo donde vas («Capítulo VII · donde vas»).</li>
+      </ul>
+      Resultado: los controles bajan a menos de un tercio de la hoja y se ven cuatro o cinco notas.
+      <div class="rec">Recomiendo hacerla primero: es lo que más se usa y donde más se nota.</div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 2 -->
+  <section class="mejora" id="m2">
+    <header><span class="n">2</span><h2>Leer en el teléfono: justificado sin ríos</h2><span class="impacto">Alto</span></header>
+    <div class="cuerpo">
+      <div class="col"><h3>Hoy · teléfono vertical</h3><img class="tel" src="antes/lectura-telefono.jpg" alt="Lectura hoy en el teléfono"></div>
+      <div class="col"><h3>Propuesta</h3>
+        <div class="dos-col">
+          <div class="pag-tel" style="text-align:justify"><small>Justificado, sin guiones (hoy)</small><p>Frisaba la edad de nuestro hidalgo con los cincuenta años; era de complexión recia, seco de carnes, enjuto de rostro, gran madrugador y amigo de la caza.</p><p>Llaneza, muchacho, no te encumbres, que toda afectación es mala. El que lee mucho y anda mucho, ve mucho y sabe mucho.</p></div>
+          <div class="pag-tel" style="text-align:left"><small>En bandera (propuesta en pantallas estrechas)</small><p>Frisaba la edad de nuestro hidalgo con los cincuenta años; era de complexión recia, seco de carnes, enjuto de rostro, gran madrugador y amigo de la caza.</p><p>Llaneza, muchacho, no te encumbres, que toda afectación es mala. El que lee mucho y anda mucho, ve mucho y sabe mucho.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="texto">
+      En una columna de unas 40 letras, el justificado sin partir palabras abre huecos grandes («Llaneza, &nbsp;&nbsp;&nbsp;muchacho, &nbsp;&nbsp;&nbsp;no &nbsp;&nbsp;&nbsp;te»). Se nota en la captura: son ríos blancos que cortan la lectura. Dos arreglos, que se pueden sumar:
+      <ul>
+        <li><b>Por defecto en bandera en pantallas estrechas</b> (menos de unos 480 px). Es lo que hacen los buenos lectores en el teléfono. Se sigue pudiendo elegir «Justificada» en Aa.</li>
+        <li><b>Guiones de verdad:</b> empaquetar un diccionario de guiones en español (Hyphenopoly, unos 30 KB) para que el justificado funcione donde el navegador no parte palabras.</li>
+      </ul>
+      <div class="rec">Recomiendo el primero ya (es un valor de partida) y el segundo cuando se pruebe en tu tablet si su navegador parte o no.</div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 3 -->
+  <section class="mejora" id="m3">
+    <header><span class="n">3</span><h2>Barras, regla del pie y esquina doblada (encargo 002)</h2><span class="impacto">Alto</span></header>
+    <div class="cuerpo">
+      <div class="col"><h3>Hoy · tablet, al tocar el centro</h3><img src="antes/barras-tablet.jpg" alt="Barras hoy"></div>
+      <div class="col"><h3>Propuesta</h3>
+        <div class="tab-marco"><div class="lector-mq">
+          <div class="barra"><span class="btn-a">←</span><i>Don Quijote de la Mancha</i>
+            <svg width="17" height="17" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2"/></svg>
+            <svg width="17" height="17" viewBox="0 0 24 24"><path d="M4 3.5h16v10.5L14 20.5H4Z M14 20.5V14h6.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+            <span class="aa">Aa</span></div>
+          <div class="esquina-sombra"><span></span></div>
+          <div class="texto-mq">Frisaba la edad de nuestro hidalgo con los cincuenta años; era de complexión recia, seco de carnes, enjuto de rostro, gran madrugador y amigo de la caza…</div>
+          <div class="pie-mq"><span class="flecha">‹</span>
+            <div class="regla">
+              <span class="linea"></span><span class="leido" style="width:21%"></span>
+              <span class="diez" style="left:10%"></span><span class="diez" style="left:20%"></span><span class="diez" style="left:30%"></span><span class="diez" style="left:40%"></span><span class="diez" style="left:50%"></span><span class="diez" style="left:60%"></span><span class="diez" style="left:70%"></span><span class="diez" style="left:80%"></span><span class="diez" style="left:90%"></span>
+              <i class="nota" style="left:3%;background:#f2c94c"></i><i class="nota" style="left:7%;background:#f19a8e"></i><i class="nota" style="left:15%;background:#8fcf7a"></i><i class="nota" style="left:19%;border:1.5px solid var(--tinta)"></i>
+              <i class="sub" style="left:2%;background:#f2c94c"></i><i class="sub" style="left:2.6%;background:#f19a8e"></i><i class="sub" style="left:4%;background:#8fcf7a"></i><i class="sub" style="left:6%;background:#7fb8e6"></i><i class="sub" style="left:6.5%;background:#f2c94c"></i><i class="sub" style="left:11%;background:#f2c94c"></i><i class="sub" style="left:12%;background:#bb9be6"></i><i class="sub" style="left:12.6%;background:#f2c94c"></i><i class="sub" style="left:16%;background:#7fb8e6"></i><i class="sub" style="left:18%;background:#f19a8e"></i>
+              <span class="aguja" style="left:21%"></span><span class="cap" style="left:21%">cap. VII <span style="color:var(--tenue)">· 21 %</span></span>
+            </div><span class="flecha">›</span></div>
+        </div></div>
+        <div class="estados" style="margin-top:10px"><span>Esquina de una página marcada (con sombra dura de tinta). Cuando no está marcada, solo una diagonal tenue con las barras a la vista:</span><span style="position:relative;display:inline-block;width:30px;height:30px;background:var(--papel);border:1px solid var(--borde)"><span class="invita"></span></span></div>
+      </div>
+    </div>
+    <div class="texto">
+      <ul>
+        <li><b>Esquina doblada:</b> hoy es un triángulo gris cortado que casi no se ve y no parece papel. Propuesta: la esquina se dobla de verdad (cartulina más oscura y una sombra dura de tinta, sin brillos). Sin marcar, una diagonal tenue que solo aparece con las barras, para invitar sin distraer.</li>
+        <li><b>Regla del pie:</b> hoy son rayitas sueltas sobre una línea gris. Propuesta: la regla que aprobaste en el prototipo, con marcas cada 10 %, las notas como cuadritos arriba y los subrayados como rayitas finas de su color abajo, lo leído en rojo y una aguja con el capítulo. El porcentaje se queda en el pie, en texto secundario («cap. VII · 21 %»), como decidió la propuesta 15: orienta y solo se ve con las barras.</li>
+        <li><b>Ajustes:</b> el engranaje es el icono más genérico que hay. «Aa», en la letra del libro, dice lo que hace y es de la casa (coincide con la propuesta 11).</li>
+        <li><b>Flechas del pie:</b> ahora que tocar los lados ya no pasa de hoja, las flechas son el camino en el PC; en la tablet se desliza. Las dejo, más discretas (sin caja), para que no compitan con la regla.</li>
+      </ul>
+      <div class="rec">Recomiendo hacer las tres piezas juntas: son lo que ves cada vez que tocas el centro.</div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 4 -->
+  <section class="mejora" id="m4">
+    <header><span class="n">4</span><h2>Pestañas de cartón y sello de Drive (encargo 002)</h2><span class="impacto medio">Medio</span></header>
+    <div class="cuerpo">
+      <div class="col"><h3>Hoy · tablet</h3><img src="antes/biblioteca-tablet.jpg" alt="Biblioteca hoy"></div>
+      <div class="col"><h3>Propuesta</h3>
+        <div class="tab-marco"><div class="fichero-mq">
+          <div class="top"><span class="marca"><b>MI</b>LECTOR</span><span class="sello dia">al día ✓</span><span class="mas">+</span></div>
+          <div class="pestanas"><span class="on">Libros</span><span>Notas</span><span class="luego">Registro</span></div>
+          <div class="contenido">el fichero de libros, como hoy…</div>
+        </div></div>
+        <div class="estados"><span>El sello en sus cuatro estados:</span><span class="sello dia">al día ✓</span><span class="sello sinc">sincronizando</span><span class="sello off">sin conexión</span><span class="sello rev">revisar</span></div>
+      </div>
+    </div>
+    <div class="texto">
+      <ul>
+        <li><b>LIBROS · NOTAS</b> hoy son dos botones con caja y sombra. Propuesta: pestañas de cartón de un fichero, con la activa unida a la ficha que tiene debajo y las demás detrás, más oscuras. REGISTRO queda prevista como una pestaña punteada, sin función, hasta que exista. Dentro de LIBROS, «Leyendo ahora» y «Biblioteca» bajan a rótulos pequeños para no hacer dos niveles de pestañas.</li>
+        <li><b>El sello de Drive</b> hoy es un botón grande («SIN CONEXIÓN»). Propuesta: un sello pequeño y girado. Cuando todo va bien casi no se nota («al día ✓», sin borde); «sincronizando» con borde discontinuo en azul; «sin conexión» punteado tenue; «revisar» en rojo, que es el único que pide atención.</li>
+        <li>El <b>+</b> de añadir libro, más pequeño: hoy es el botón más fuerte de la pantalla y se usa poco.</li>
+        <li>En cada ficha, el <b>porcentaje</b> («21 %») cambia por el lugar («Capítulo VII», en la letra del libro); la línea de avance se queda, sin número (propuesta 15).</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===================================================== 5 -->
+  <section class="mejora" id="m5">
+    <header><span class="n">5</span><h2>La espina: aletas en abanico</h2><span class="impacto medio">Medio</span></header>
+    <div class="cuerpo">
+      <div class="col"><h3>Hoy · espina construida</h3><img src="antes/espina-tablet.jpg" alt="Espina hoy"></div>
+      <div class="col aleta"><h3>Propuesta · el mismo lugar, diez subrayados</h3>
+        <svg viewBox="0 0 420 170">
+          <text x="10" y="18" font-family="IBM Plex Mono" font-size="9" fill="#55514b" letter-spacing="1">HOY: SE TAPAN EN UNA SOLA LÍNEA</text>
+          <line x1="20" y1="110" x2="200" y2="110" stroke="#262422" stroke-width="3"/>
+          <g stroke-width="3.2" stroke-linecap="round">
+            <line x1="80" y1="107" x2="98" y2="62" stroke="#f2c94c"/><line x1="80" y1="107" x2="95" y2="70" stroke="#f19a8e"/><line x1="80" y1="107" x2="92" y2="78" stroke="#8fcf7a"/><line x1="80" y1="107" x2="89" y2="86" stroke="#7fb8e6"/><line x1="80" y1="107" x2="86" y2="93" stroke="#bb9be6"/>
+          </g>
+          <text x="230" y="18" font-family="IBM Plex Mono" font-size="9" fill="#55514b" letter-spacing="1">PROPUESTA: ABANICO</text>
+          <line x1="230" y1="110" x2="410" y2="110" stroke="#262422" stroke-width="3"/>
+          <g stroke-width="3.2" stroke-linecap="round">
+            <line x1="300" y1="107" x2="300" y2="58" stroke="#f2c94c"/><line x1="300" y1="107" x2="314" y2="60" stroke="#f19a8e"/><line x1="300" y1="107" x2="327" y2="66" stroke="#8fcf7a"/><line x1="300" y1="107" x2="338" y2="75" stroke="#7fb8e6"/><line x1="300" y1="107" x2="346" y2="86" stroke="#bb9be6"/>
+            <line x1="303" y1="113" x2="303" y2="160" stroke="#f2c94c"/><line x1="303" y1="113" x2="318" y2="158" stroke="#7fb8e6"/><line x1="303" y1="113" x2="331" y2="151" stroke="#f2c94c"/><line x1="303" y1="113" x2="341" y2="141" stroke="#f19a8e"/><line x1="303" y1="113" x2="348" y2="131" stroke="#8fcf7a"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+    <div class="texto">
+      La espina construida es fiel al prototipo en lo esencial: la cabeza con el cuaderno, la cola punteada, las vértebras proporcionales, las fichas en carriles y «más notas». Las diferencias que Codex explicó en su informe (margen izquierdo reservado, un carril en ventanas bajas, fechas con letras) son razonables y las dejaría. La que importa: <b>las espinas de un mismo lugar salen todas en la misma línea</b> y se tapan; diez subrayados se ven como una sola espina punteada. Es un fallo de mi especificación («cada una un poco más larga»). Propuesta: que se abran en <b>abanico</b>, cada una unos 7° más inclinada que la anterior, como los radios de una aleta. Así lo denso se ve denso.
+      <p class="quien">Ya está encargado en la 012 que el sello «Estás aquí» no quede tapado al comienzo del libro.</p>
+    </div>
+  </section>
+
+  <!-- ===================================================== 6 -->
+  <section class="mejora" id="m6">
+    <header><span class="n">6</span><h2>La lupa con los colores de la casa</h2><span class="impacto bajo">Bajo</span></header>
+    <div class="cuerpo">
+      <div class="col"><h3>Hoy · tablet</h3><img src="antes/lupa-tablet.jpg" alt="Lupa hoy"></div>
+      <div class="col"><h3>Propuesta</h3>
+        <div class="lupa-mq">
+          <div class="campo"><svg width="14" height="14" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2"/></svg>Sancho<span class="x">✕</span></div>
+          <p class="resumen">642 coincidencias en 24 capítulos</p>
+          <div class="res">La libertad, <mark>Sancho</mark>, es uno de los más preciosos dones…</div>
+          <div class="res">…respondió <mark>Sancho</mark>, que aquellos que allí se parecen no son gigantes…</div>
+        </div>
+        <div class="en-texto">Mire vuestra merced, respondió <mark style="background:var(--acento-suave);border-bottom:2px solid var(--acento)">Sancho</mark>, que aquellos que allí se parecen…</div>
+      </div>
+    </div>
+    <div class="texto">
+      La lista está bien resuelta. Tres detalles desentonan: la ✕ azul del buscador (la del sistema), el recuadro azul alrededor de la palabra encontrada en el libro (parece el foco de un botón, no un hallazgo) y la caja del campo. Propuesta: un renglón con su lupa y una ✕ de la casa; la palabra encontrada, marcada como un subrayado en rojo suave. El número de coincidencias se queda en texto secundario, como decidió la propuesta 15: ayuda a decidir si afinas la búsqueda.
+    </div>
+  </section>
+
+  <!-- ===================================================== 7 -->
+  <section class="mejora" id="m7">
+    <header><span class="n">7</span><h2>La sorpresa diaria en LIBROS (encargo 002, tarea 010)</h2><span class="impacto bajo">Cuando llegue la 010</span></header>
+    <div class="cuerpo">
+      <div class="col"><h3>Hoy</h3><p class="texto" style="padding:0">Todavía no existe.</p></div>
+      <div class="col"><h3>Propuesta</h3>
+        <div class="sorpresa"><div class="r"><span>Una nota te encontró</span><span>✕</span></div>
+          <blockquote>La libertad, Sancho, es uno de los más preciosos dones que a los hombres dieron los cielos</blockquote>
+          <p class="c">Don Quijote · cap. LVIII · la subrayaste en marzo, en la tablet</p></div>
+      </div>
+    </div>
+    <div class="texto">Una fichita un poco girada, arriba del fichero, una vez al día, que se descarta con la ✕. Es la misma ficha de <i>d-notas.html</i>, en pequeño, con el relato («la subrayaste en marzo, en la tablet») en vez de cifras.</div>
+  </section>
+
+  <section class="mejora" id="m8">
+    <header><span class="n">8</span><h2>Cómo vestiría las propuestas 10, 11 y 13 de la auditoría</h2><span class="impacto medio">Si las apruebas</span></header>
+    <div class="texto" style="padding-top:14px">
+      <ul>
+        <li><b>10 · El panel no tapa lo que lees.</b> En la tablet horizontal y el PC, al abrir el cajón, la lupa o «Aa», la página se corre a la izquierda con un desplazamiento corto (0,25 s, sin rebote) y el panel queda como una ficha de borde a borde, unida a la página por la línea de tinta de la barra. Lo que estás leyendo sigue a la vista. En el teléfono girado, la nota sale del lado contrario al pasaje.</li>
+        <li><b>11 · «Aa» corto.</b> Arriba, lo que se toca a diario: Tamaño (la regla de imprenta), Letra (la fila de fichitas), Márgenes, Tema y Modo. Debajo, un renglón «Más ajustes ›» a máquina que despliega interlineado, letras por línea, columnas, alineación, párrafos y grosor con el mismo aspecto. En el teléfono, todo lo de arriba cabe en una pantalla.</li>
+        <li><b>13 · Espina con menos botones.</b> La barra queda en el título y «Lista | Espina»; la miniatura «Todo el libro» hace de volver. Zonas de toque de 48 px. El sello «Gira el teléfono» se va solo a los pocos segundos con un leve desvanecido, o al tocarlo.</li>
+      </ul>
+      Los dibujo en detalle cuando decidas sobre ellas.
+    </div>
+  </section>
+
+  <div class="bien" id="bien">
+    <h2>✓ Lo que está bien y no tocaría</h2>
+    La página de lectura en la tablet: limpia, con buena medida y los subrayados bien integrados. El globo de las notas y las hojas de capítulo y cuaderno. Las fichas de la biblioteca, el panel «Aa» y los estados vacío y de error. La estructura de la espina (cabeza, cola, vértebras y fichas). El modo oscuro no lo revisé a fondo porque no es prioridad.
+  </div>
+</main>
+</body>
+</html>

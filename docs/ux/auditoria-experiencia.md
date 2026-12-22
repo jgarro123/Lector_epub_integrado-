@@ -129,7 +129,7 @@ Esfuerzo: **pequeño** (un arreglo), **mediano** (una tarea completa de Codex), 
 
 ### 8. El cajón muestra notas, no controles
 
-**Repartida.** Volver al cajón al cerrar una nota está hecho en la tarea 014. El panel «Filtrar» está en la rama de diseño, sin integrar.
+**Hecha el 2026-12-21** entre la tarea 014 (volver al cajón al cerrar una nota) y la sesión de diseño (el panel «Filtrar» y lo que recuerda).
 
 - **Problema:**
   - en el teléfono, los controles ocupan 282 de 407 píxeles y se ve una nota y media;
@@ -164,7 +164,7 @@ Esfuerzo: **pequeño** (un arreglo), **mediano** (una tarea completa de Codex), 
 
 ### 11. «Aa» corto, y con su nombre
 
-**Hecha el 2026-12-21** en la tarea 014. El icono «Aa» está en la rama de diseño, sin integrar.
+**Hecha el 2026-12-21** en la tarea 014. El icono «Aa» lo hizo la sesión de diseño.
 
 - **Problema:** el botón decidido era «Aa», pero hoy es un engranaje. El panel tiene 11 secciones y 45 botones; en el teléfono hay que desplazarse más de dos pantallas del panel.
 - **Propuesta:** volver al icono «Aa». A la vista quedan **Tamaño, Letra, Márgenes, Tema y Modo**. Interlineado, letras por línea, columnas, alineación, párrafos y grosor van en «Más ajustes». Nada se elimina.
@@ -198,7 +198,7 @@ Esfuerzo: **pequeño** (un arreglo), **mediano** (una tarea completa de Codex), 
 
 ### 15. Menos cifras a la vista
 
-**En la rama de diseño**, sin integrar en `main`.
+**Hecha el 2026-12-21** por la sesión de diseño.
 
 Lo señaló la sesión de diseño visual. Aplico una distinción: hay cifras que te ayudan a orientarte y otras que te miden.
 

@@ -30,15 +30,21 @@ export const retornoVentana: ObtenerRetorno = (urlPara) =>
       terminar();
       resolver({ redirectUri, urlRetorno: ev.data.url });
     };
-    // Si la persona cierra la ventana sin terminar, dejamos de esperar.
+    // Si la persona cierra la ventana sin terminar, dejamos de esperar. La ventana también se
+    // cierra sola al responder, y con el equipo ocupado su mensaje llega un poco después:
+    // por eso se le da un segundo antes de darla por abandonada.
+    let gracia: ReturnType<typeof setTimeout> | undefined;
     const vigilancia = setInterval(() => {
-      if (ventana.closed) {
+      if (!ventana.closed) return;
+      clearInterval(vigilancia);
+      gracia = setTimeout(() => {
         terminar();
         rechazar(new Error("Se cerró la ventana de Google antes de terminar."));
-      }
+      }, 1000);
     }, 500);
     const terminar = () => {
       clearInterval(vigilancia);
+      clearTimeout(gracia);
       window.removeEventListener("message", alRecibir);
     };
     window.addEventListener("message", alRecibir);

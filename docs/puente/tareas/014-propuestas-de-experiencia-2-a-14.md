@@ -13,7 +13,7 @@ cambios». El problema, la propuesta y las reglas que cambian están en ese docu
 
 ## Reparto con la sesión de diseño
 - **Aquí:** 2 a 7 y 9 a 14, y de la 8 solo «al cerrar una nota se vuelve al cajón».
-- **En `claude/diseno-visual-f41873`, sin integrar:** el resto de la 8 (panel «Filtrar»), la 15 (menos cifras) y el
+- **En `claude/diseno-visual-f41873`, unida a `main` antes de publicar la 0.5.0:** el resto de la 8 (panel «Filtrar»), la 15 (menos cifras) y el
   icono «Aa» de la 11.
 
 ## Criterios de aceptación

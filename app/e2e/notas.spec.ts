@@ -368,6 +368,7 @@ test("capítulo solo crea al escribir, conserva una única nota y se borra con u
   await page.locator("#btn-notas").click();
   await expect(abrir).toBeDisabled();
   await expect(page.locator("#esquina-pagina")).toBeDisabled();
+  await page.locator("#btn-filtrar-cajon").click();
   await expect(page.locator('.filtro-tipo[data-tipo="marcadores"]')).toBeDisabled();
   await page.evaluate(() => window.dispatchEvent(new Event("terminar-reapertura")));
   await expect(abrir).toBeEnabled();
@@ -547,6 +548,7 @@ test.describe("marcadores del libro", () => {
   const verMarcadores = async (page: Page) => {
     await mostrarBarras(page);
     await page.locator("#btn-notas").tap();
+    await page.locator("#btn-filtrar-cajon").tap();
     await page.locator('.filtro-tipo[data-tipo="marcadores"]').tap();
   };
 

@@ -43,6 +43,8 @@ export async function cajon(page: Page) {
   const hoja = page.locator("#hoja-cajon-libro");
   // Al cerrar una nota abierta desde el cajón ya se ha vuelto a él.
   if (await hoja.isVisible()) return;
+  // Mientras se guarda un subrayado el texto sigue seleccionado, y tocar la página no hace nada.
+  await expect(page.locator("#barra-seleccion")).toBeHidden();
   await mostrarBarras(page);
   await page.locator("#btn-notas").click();
   await expect(hoja).toBeVisible();
