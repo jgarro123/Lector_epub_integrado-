@@ -205,6 +205,8 @@ test("Aa y las notas comparten la posición al girar, y Esc guarda antes de cerr
   // Se abrió desde el cajón: el primer Esc vuelve a él y el segundo lo cierra.
   await expect(page.locator("#hoja-cajon-libro")).toBeVisible();
   await page.locator("#btn-cajon-capitulo").click();
+  // El campo conserva su texto mientras está oculto: solo el foco dice que la hoja ya se abrió.
+  await expect(editor).toBeFocused();
   await expect(editor).toHaveValue("Una nota");
   await page.keyboard.press("Escape");
   await expect(editor).toBeHidden();

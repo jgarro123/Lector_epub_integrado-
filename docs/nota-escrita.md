@@ -102,6 +102,17 @@ Las notas ofrece un `ContentProvider` de solo lectura, `io.github.jgarro123.lasn
 | `/notas/{cuadernoId}` | Sus páginas en orden: id, `marca` y `escrita` (`false` si nunca se escribió en ella) |
 | `/paginas/{paginaId}?ancho=1600` | La imagen WebP de la página, u «ocupado, reintenta» |
 
+**Nombres exactos.** Un nombre distinto no daría error: MI lector solo dejaría de ver las hojas.
+
+| Consulta | Columnas del cursor |
+|---|---|
+| `/notas` | `cuadernoId`, `estado`, `marca`. En los extras del cursor (`setExtras`): `contrato` (entero) e `instalacionId` |
+| `/notas/{cuadernoId}` | `paginaId`, `marca`, `escrita` (`0` o `1`), `estado` (`activa` o `papelera`) |
+
+- La imagen se pide con `openInputStream`. «Ocupado» es una `FileNotFoundException` cuyo mensaje es exactamente `ocupada`: Android solo deja pasar entre apps algunos tipos de error, y este conserva el mensaje.
+- El filtro de `ABRIR_NOTA` en Las notas y el de `VER_NOTA` en MI lector llevan la categoría `DEFAULT`; sin ella Android no encuentra la pantalla.
+- MI lector lee esto al arrancar, al volver a primer plano y al recuperar el foco, y reintenta hasta seis veces si está ocupada.
+
 - **`marca`** es un texto opaco en hexadecimal minúsculo que cambia si cambia cualquier cosa visible: tinta, objetos, tipo de hoja o la forma de dibujar de Las notas. Solo se compara por igualdad. `versionContenido` no sirve: no sube al cambiar el tipo de hoja y puede repetirse tras restaurar una copia.
 - Las notas pasa al archivo lo último escrito antes de responder.
 - **Que algo no aparezca no significa que se borró.** Solo `papelera` lo significa (§5).
@@ -140,7 +151,7 @@ escritas/{dispositivoId}/{paginaId}-{marca}.webp    las imágenes
 
 | Situación | Qué ocurre |
 |---|---|
-| Se borra el subrayado en MI lector | La tinta sigue en Las notas. MI lector lo avisa antes y «Deshacer» recupera el vínculo, porque el id no cambia |
+| Se borra el subrayado en MI lector | La tinta sigue en Las notas. MI lector lo dice al borrar («La hoja sigue en Las notas») y «Deshacer» recupera el vínculo, porque el id no cambia |
 | Se borra en Las notas | Va a su papelera. MI lector conserva la última imagen, lo indica y al tocar el lápiz se ofrece restaurar |
 | Se borra la nota de un capítulo y se crea otra | Se abre la misma hoja: su id depende del capítulo, no de la nota |
 | Se reinstala Las notas o se pierden sus datos | MI lector conserva las últimas imágenes, que podrían ser la única copia. Las notas pregunta antes de crear una hoja en blanco |
@@ -177,6 +188,14 @@ Lo que sí da casi la misma sensación es ver **el libro a un lado y la hoja al 
 ## 8. Qué construye cada proyecto
 
 ### Etapa 1: el puente en la tablet
+
+**Estado (2026-12-22):** la parte de MI lector está programada en la rama `claude/nota-escrita-1ec964` y probada con Las notas simulada. Falta la parte de Las notas y la prueba real en la tablet.
+
+Decisiones tomadas al programar:
+- **El cuaderno a mano aparece en MI lector cuando ya tiene tinta**, como una entrada con id `general-{libroId}`. Antes solo está en el índice: así, abrirlo y no escribir no deja una entrada en blanco en todos los dispositivos.
+- El índice y las imágenes van en la tabla `datos` de IndexedDB, sin subir la versión de la base de datos. Así se puede volver a una versión anterior de la app.
+- Si MI lector se reinstala, vuelve a unir las hojas de Las notas con sus notas por el id.
+- Hasta la etapa 2, el PC y el celular no saben qué pasajes tienen tinta. Quitar allí un marcador sin texto lo quita también en la tablet; la hoja sigue en Las notas.
 
 **MI lector**
 - Complemento de Android (Kotlin) que abre una nota, recibe la vuelta y lee el proveedor. Declara el paquete de Las notas en `<queries>`.

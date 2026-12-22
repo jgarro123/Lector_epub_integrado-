@@ -15,4 +15,10 @@ describe("textoDeBorrado", () => {
     expect(textoDeBorrado(crearMarcador({ ...datos, ancla, capitulo: "I" }))).toBe("Marcador quitado");
     expect(textoDeBorrado(crearEntradaCuaderno(datos))).toBe("Entrada borrada");
   });
+
+  it("si tenía algo escrito a mano, dice dónde sigue la hoja", () => {
+    for (const nota of [crearSubrayado({ ...datos, ancla, color: "#abcdef" }), crearMarcador({ ...datos, ancla, capitulo: "I" })]) {
+      expect(textoDeBorrado(nota, true)).toBe("Nota borrada. La hoja sigue en Las notas");
+    }
+  });
 });

@@ -97,4 +97,11 @@ describe("fin del tramo", () => {
     expect(finDeTramo({ ...ancla, cita: "x".repeat(750) }, 1000)).toBeCloseTo(0.95);
     expect(finDeTramo({ ...ancla, cita: "x".repeat(900) }, 1000)).toBe(1);
   });
+
+  it("una nota solo con tinta cuenta como nota y se señala", () => {
+    const n = { ...notas.find(x => x.tipo === "subrayado")!, contenido: "" };
+    const marca = (conTinta: boolean) => construirMapa([n], [], undefined, () => conTinta).capitulos[0].marcas[0];
+    expect(marca(false)).toMatchObject({ tieneNota: false, aMano: false });
+    expect(marca(true)).toMatchObject({ tieneNota: true, aMano: true });
+  });
 });

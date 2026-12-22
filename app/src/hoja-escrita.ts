@@ -17,7 +17,8 @@ export class HojaEscrita {
     this.explicacion.className = "explicacion-escrita";
     this.lapiz.className = "btn-lapiz";
     this.lapiz.onclick = alEscribir;
-    this.caja.append(this.hojas, this.explicacion, this.lapiz);
+    // El lápiz va antes: una hoja llena ocupa toda la ventana y lo dejaría fuera de la vista.
+    this.caja.append(this.lapiz, this.explicacion, this.hojas);
     this.mostrar(undefined);
   }
 
