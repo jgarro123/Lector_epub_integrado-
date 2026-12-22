@@ -47,11 +47,13 @@ test("al recargar, reabre el último libro en la misma posición", async ({ page
   await sinVersionesPublicadas(page);
   await page.goto("/");
   await abrirLibro(page);
-  await mostrarBarras(page);
-  await page.locator("#btn-siguiente").click();
-  await mostrarBarras(page);
-  await page.locator("#btn-siguiente").click();
-  await expect(page.locator("#progreso")).toContainText("%");
+  // La página se desliza hasta su sitio: se espera a que llegue cada una antes de pedir la siguiente.
+  for (let i = 0; i < 2; i++) {
+    const anterior = await page.locator("#progreso").textContent();
+    await mostrarBarras(page);
+    await page.locator("#btn-siguiente").click();
+    await expect(page.locator("#progreso")).not.toHaveText(anterior ?? "");
+  }
   await page.waitForTimeout(500); // deja que se guarde la posición
   const posicion = await page.locator("#progreso").textContent();
 
