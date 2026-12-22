@@ -3,6 +3,7 @@ import { construirMapa, filtrarMapa, marcasDeRegla, ordenarPorFecha,
 import type { Nota } from "./core/notas";
 import { Espina } from "./espina";
 import type { Lector } from "./lector";
+import type { FuenteEscrita } from "./letra-a-mano";
 import { abrirHoja } from "./hojas";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -44,8 +45,8 @@ export class CajonLibro {
 
   constructor(abrir: (origen: HTMLElement) => void, elegir: (id: string) => void,
     lector: Lector, cuaderno: () => void, irACapitulo: (fraccion: number) => void,
-    private conTinta: (nota: Nota) => boolean) {
-    this.espina = new Espina(lector, elegir, cuaderno, irACapitulo);
+    private escritas: FuenteEscrita) {
+    this.espina = new Espina(lector, elegir, cuaderno, irACapitulo, escritas);
     $("btn-espina").onclick = () => this.espina.abrir(this.titulo, this.mapa, this.notas);
     const boton = $("btn-notas");
     boton.onclick = () => abrir(boton);
@@ -116,7 +117,7 @@ export class CajonLibro {
 
   /** También la llama PantallaNotas cuando llega tinta nueva de Las notas. */
   reconstruir() {
-    this.mapa = construirMapa([...this.notas.values()], this.capitulos, undefined, this.conTinta);
+    this.mapa = construirMapa([...this.notas.values()], this.capitulos, undefined, n => this.escritas.conTinta(n));
     const marcas = marcasDeRegla(this.mapa);
     this.regla.querySelectorAll(".regla-marca").forEach(el => el.remove());
     const grupo = document.createDocumentFragment();

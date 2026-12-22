@@ -3,6 +3,7 @@
 import { sinMarkdown, type Mapa } from "./core/mapa";
 import type { Nota } from "./core/notas";
 import { type acomodarFichas, amarre, comienzoYFinal, Hilera, PERFIL, repartirBarras, romano } from "./core/espina";
+import type { NombreCorte } from "./core/recorte";
 import { colorDeTrazo } from "./tema-libro";
 
 // La cabeza conserva el día y el mes sin sumar cifras al mapa.
@@ -23,7 +24,7 @@ export function prepararPez(mapa: Mapa, notas: ReadonlyMap<string, Nota>, aqui: 
     return {
       id: m.notaId, cap, x: m.fraccion, tipo, color, trazo: colorDeTrazo(color),
       estilo: m.estilo === "linea" || m.estilo === "ondulado" ? m.estilo : "fondo",
-      cita: original.ancla!.cita, nota: sinMarkdown(original.contenido), original,
+      cita: original.ancla!.cita, nota: sinMarkdown(original.contenido), aMano: m.aMano, original,
     };
   }));
   const cuaderno = mapa.cuaderno.slice(0, 3).map(m => {
@@ -31,7 +32,7 @@ export function prepararPez(mapa: Mapa, notas: ReadonlyMap<string, Nota>, aqui: 
     return {
       iso: m.creadoEn, completa: fecha.toLocaleDateString("es-CO"),
       fecha: dias[fecha.getDate() - 1] + " " + fecha.toLocaleDateString("es-CO", { month: "short" }),
-      texto: m.extracto ?? (m.aMano ? "Nota a mano" : ""),
+      id: m.notaId, texto: m.extracto ?? "", aMano: m.aMano,
     };
   });
   return { capitulos, marcas, aqui, cuaderno };
@@ -45,6 +46,10 @@ export type MarcaPez = LibroPez["marcas"][number];
 export function esc(t: string) {
   return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
+
+// El hueco donde LetraAMano pone el recorte de la hoja. El texto queda si la hoja no está aquí.
+const letra = (id: string, corte: NombreCorte) =>
+  `<span class="a-mano corte-${corte}" data-hoja="${esc(id)}" data-corte="${corte}">Escrita a mano</span>`;
 
 function onda(x1: number, y1: number, x2: number, y2: number, amp = 2, paso = 4) {
   const dx = x2 - x1, dy = y2 - y1, largo = Math.hypot(dx, dy), n = Math.max(2, Math.round(largo / paso));
@@ -90,7 +95,7 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, 
   // Una barra por nota. Las que llevan ficha se alternan entre sí, para que las fichas también se
   // repartan arriba y abajo. Los marcadores cuelgan siempre.
   const largoBarra = tel ? 23 : 34;
-  const conFicha = (m: MarcaPez) => m.tipo === "margen" || !!m.nota;
+  const conFicha = (m: MarcaPez) => m.tipo === "margen" || !!m.nota || m.aMano;
   const conBarra = libro.marcas.filter((m) => m.tipo !== "capitulo").sort((a, b) => a.x - b.x);
   const turnos = [0, 0];
   const lados = conBarra.map((m) => m.tipo === "marcador" ? 1 : turnos[+conFicha(m)]++ % 2 ? 1 : -1);
@@ -129,13 +134,15 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, 
   const vivo = (m: MarcaPez) => `color-mix(in oklab, ${m.color} 65%, ${m.trazo})`;
   const barras = conBarra.map((m) => {
     const { x, lado } = barraDe.get(m)!;
+    // Lo escrito a mano termina en una gota de tinta, como cuando se levanta la pluma.
+    const gota = m.aMano ? `<circle class="gota" cx="${x}" cy="${y0 + lado * largoBarra}" r="${tel ? 2 : 2.8}" fill="var(--tinta)"/>` : "";
     if (m.tipo === "marcador") { // una cinta que cuelga de la espina
       const w = grueso + (tel ? 2 : 3), h = largoBarra - 1;
-      return `<path class="cinta" d="M${x - w / 2},${y0 + 1} h${w} v${h} l${-w / 2},${-w * 0.7} l${-w / 2},${w * 0.7} Z" fill="var(--acento)"/>`;
+      return `<path class="cinta" d="M${x - w / 2},${y0 + 1} h${w} v${h} l${-w / 2},${-w * 0.7} l${-w / 2},${w * 0.7} Z" fill="var(--acento)"/>` + gota;
     }
     const margen = m.tipo === "margen";
     return `<line class="barra-nota" x1="${x}" y1="${y0 + lado * (tel ? 2 : 3)}" x2="${x}" y2="${y0 + lado * largoBarra}" stroke="${margen ? "var(--tinta)" : vivo(m)}" stroke-width="${grueso}" stroke-linecap="round"/>` +
-      (margen ? `<circle cx="${x}" cy="${y0}" r="${tel ? 2.6 : 3.4}" fill="var(--papel)" stroke="var(--tinta)" stroke-width="1.4"/>` : "");
+      (margen ? `<circle cx="${x}" cy="${y0}" r="${tel ? 2.6 : 3.4}" fill="var(--papel)" stroke="var(--tinta)" stroke-width="1.4"/>` : "") + gota;
   }).join("");
 
   // Fichitas: las notas (subrayado con nota, al margen y marcador con nota), en carriles
@@ -146,7 +153,7 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, 
   const libre = (Math.min(y0 - (tel ? 26 : 40), H - y0 - (tel ? 26 : 40)) - lejos) / carriles - entre;
   const crecer = (de: number, a: number) => Math.round(de + (Math.max(de, a) - de) * cerca);
   const cw = crecer(tel ? 96 : 140, tel ? 168 : 210), ch = crecer(tel ? 32 : 44, Math.min(libre, tel ? 92 : 120));
-  const letra = crecer(tel ? 105 : 120, tel ? 125 : 135) / 10;
+  const cuerpo = crecer(tel ? 105 : 120, tel ? 125 : 135) / 10;
   const notas = conBarra.filter(conFicha);
   const filas = Array.from({ length: carriles * 2 }, (_, i) => ({
     lado: i % 2 ? 1 : -1, carril: i >> 1, notas: [] as MarcaPez[],
@@ -181,8 +188,13 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, 
     const c = m.tipo === "margen" ? "var(--tinta)" : m.tipo === "marcador" ? "var(--acento)" : m.color;
     svg += `<path class="hilo-nota" d="${hilo(xm, ym, amarre(xm, x, cw, 8), yAncla)}" stroke="${m.tipo === "subrayado" ? m.trazo : c}" stroke-width="1" fill="none" opacity=".8"/>`;
 
-    const clase = m.tipo === "margen" ? "margen" : m.tipo === "marcador" ? "marcador" : "";
-    html += `<button class="fichita ${clase}" data-saltar="${esc(m.id)}" style="left:${x}px; top:${top}px; width:${cw}px; height:${ch}px; font-size:${letra}px; --c:${c}">${esc(m.nota)}</button>`;
+    const clase = (m.tipo === "margen" ? "margen" : m.tipo === "marcador" ? "marcador" : "") + (m.aMano ? " manuscrita" : "");
+    // Con letra a mano, la ficha enseña la letra. Si además hay texto, los dos solo caben al acercar:
+    // apretados no se leería ninguno, y la gota de la barra ya dice que hay algo más.
+    const texto = !m.aMano ? esc(m.nota)
+      : !m.nota ? letra(m.id, "trozo")
+      : `<span class="texto">${esc(m.nota)}</span>` + (ch >= (tel ? 52 : 66) ? letra(m.id, "trozo") : "");
+    html += `<button class="fichita ${clase}" data-saltar="${esc(m.id)}" style="left:${x}px; top:${top}px; width:${cw}px; height:${ch}px; font-size:${cuerpo}px; --c:${c}">${texto}</button>`;
   }));
   svg += barras; // sobre los hilos, para que cada barra se vea entera
   // Las que no caben: una ficha apilada «más notas» (sin número) sobre su capítulo, solo si hay sitio
@@ -200,7 +212,8 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, 
   libro.marcas.filter((m) => m.tipo === "capitulo").forEach((m) => {
     const c = libro.capitulos[m.cap];
     const ancho = Math.max(tel ? 14 : 18, X(c.hasta) - X(c.desde) - 4);
-    html += `<button class="pestana-cap" data-saltar="${esc(m.id)}" title="${esc(m.nota)}" style="left:${(X(c.desde) + X(c.hasta)) / 2}px; top:${H - (tel ? 20 : 30)}px; width:${ancho}px">${ancho > 40 ? esc(m.nota) : "&nbsp;"}</button>`;
+    const texto = esc(m.nota || (m.aMano ? "Escrita a mano" : ""));
+    html += `<button class="pestana-cap" data-saltar="${esc(m.id)}" title="${texto}" style="left:${(X(c.desde) + X(c.hasta)) / 2}px; top:${H - (tel ? 20 : 30)}px; width:${ancho}px">${ancho > 40 ? texto : "&nbsp;"}</button>`;
     svg += `<line x1="${(X(c.desde) + X(c.hasta)) / 2}" y1="${y0 + (tel ? 18 : 22)}" x2="${(X(c.desde) + X(c.hasta)) / 2}" y2="${H - (tel ? 20 : 30)}" stroke="var(--borde)" stroke-width="1" stroke-dasharray="1 3"/>`;
   });
 
@@ -212,7 +225,7 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, 
   const entradas = libro.cuaderno.slice(0, tel ? 2 : 3);
   html += `<div class="cabeza" role="button" tabindex="0" data-cuaderno style="left:${tel ? 12 : 18}px; width:${cabezaW}px; top:${y0}px; transform:translateY(-50%)">
     <small>Cuaderno del libro</small>
-    ${entradas.length ? entradas.map((e) => `<p><time datetime="${esc(e.iso)}" title="${esc(e.completa)}">${e.fecha}</time>${esc(e.texto)}</p>`).join("") : `<p style="font-style:italic;color:var(--tenue)">Aquí irá lo que pienses del libro entero.</p>`}
+    ${entradas.length ? entradas.map((e) => `<p><time datetime="${esc(e.iso)}" title="${esc(e.completa)}">${e.fecha}</time>${esc(e.texto)}${e.aMano && !e.texto ? letra(e.id, "trozo") : ""}</p>`).join("") : `<p style="font-style:italic;color:var(--tenue)">Aquí irá lo que pienses del libro entero.</p>`}
   </div>`;
 
   if (!libro.marcas.length) html += `<div class="vacio-msg" style="left:${(x0 + x1) / 2}px;width:${x1 - x0}px; top:${y0 - (tel ? 90 : 110)}px">La espina crece con lo que subrayes.<br>Cada nota será una barra.</div>`;
@@ -220,13 +233,17 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, 
   return `<div class="pez" style="position:relative;width:${anchoPez}px;height:${H}px"><svg aria-hidden="true" width="${anchoPez}" height="${H}">${svg}</svg>${html}</div>`;
 }
 
-export function contenidoFicha(m: MarcaPez, tel: boolean, completo = false) {
-  if (m.tipo === "capitulo") return `<span class="rotulo">Nota del capítulo</span><span class="q">${esc(m.nota)}</span>`;
-  if (m.tipo === "marcador") return `<span class="rotulo">Esquina doblada</span>${m.nota ? `<span class="q" style="font-style:normal">${esc(m.nota)}</span>` : ""}`;
-  if (m.tipo === "margen") return `<span class="rotulo">Al margen</span><span class="q">${esc(m.nota)}</span>`;
+/** `corte`: «ficha» resume; «leer» y «hoja» llevan la cita completa y todas las páginas a mano. */
+export function contenidoFicha(m: MarcaPez, tel: boolean, corte: "ficha" | "leer" | "hoja" = "ficha") {
+  const completo = corte !== "ficha";
+  const hoja = m.aMano ? letra(m.id, corte) : "";
+  const q = m.nota && `<span class="q">${esc(m.nota)}</span>`;
+  if (m.tipo === "capitulo") return `<span class="rotulo">Nota del capítulo</span>${q}${hoja}`;
+  if (m.tipo === "marcador") return `<span class="rotulo">Esquina doblada</span>${q}${hoja}`;
+  if (m.tipo === "margen") return `<span class="rotulo">Al margen</span>${q}${hoja}`;
   const limite = tel ? PERFIL.telefono.corte : PERFIL.grande.corte;
   const cita = completo ? esc(m.cita) : comienzoYFinal(m.cita, limite).map(esc).join(' <span class="salto-texto">…</span> ');
-  return `<span class="q ${m.estilo}">${cita}</span>${m.nota ? `<span class="n">${esc(m.nota)}</span>` : ""}`;
+  return `<span class="q ${m.estilo}">${cita}</span>${m.nota ? `<span class="n">${esc(m.nota)}</span>` : ""}${hoja}`;
 }
 
 

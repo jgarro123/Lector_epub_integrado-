@@ -88,7 +88,7 @@ export class PantallaNotas {
         await this.cerrarEditores();
         await this.lector.saltarACapitulo(fraccion);
       }),
-      conTinta,
+      escritas,
     );
     // La misma confirmación de IndexedDB cubre los cambios de todas las hojas.
     alGuardarCambio(cambio => {

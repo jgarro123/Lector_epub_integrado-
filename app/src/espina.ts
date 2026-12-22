@@ -2,6 +2,7 @@ import { acomodarFichas, PERFIL } from "./core/espina";
 import { finDeTramo, type Mapa } from "./core/mapa";
 import type { Nota } from "./core/notas";
 import type { Lector } from "./lector";
+import { LetraAMano, type FuenteEscrita } from "./letra-a-mano";
 import { lienzoLibre } from "./lienzo-libre";
 import { contenidoFicha, dibujarPez, esc, medidasPez, miniatura, prepararPez, trazosCapitulo,
   type LibroPez, type MarcaPez } from "./pez";
@@ -42,9 +43,13 @@ export class Espina {
   // se aparta de ella. No son píxeles, así que valen aunque gire la pantalla o llegue una nota.
   private sitioLibro = { zoom: 1, x: 0 };
   private sitioCapitulo?: { i: number; zoom: number; x: number; y: number };
+  private letra: LetraAMano;
+  private notas: ReadonlyMap<string, Nota> = new Map();
+  private nota = (id: string) => this.notas.get(id);
 
   constructor(private lector: Lector, private elegir: (id: string) => void, private cuaderno: () => void,
-    private irACapitulo: (fraccion: number) => void) {
+    private irACapitulo: (fraccion: number) => void, escritas: FuenteEscrita) {
+    this.letra = new LetraAMano(escritas);
     // El diálogo deja el cajón intacto debajo. Sus teclas no deben pasar
     // páginas ni los gestos activar el libro de fondo.
     this.dialogo.onkeydown = ev => {
@@ -94,6 +99,7 @@ export class Espina {
 
   actualizar(mapa: Mapa, notas: ReadonlyMap<string, Nota>) {
     if (!this.dialogo.open) return;
+    this.notas = notas;
     this.libro = prepararPez(mapa, notas, this.lector.fraccionActual);
     if (this.capitulo) this.capitulo = this.libro.capitulos[this.capitulo.i];
     this.reiniciarMedidas();
@@ -122,6 +128,7 @@ export class Espina {
     this.libro = this.capitulo = this.vista = this.sitioCapitulo = undefined;
     this.sitioLibro = { zoom: 1, x: 0 };
     this.lienzo.replaceChildren();
+    this.letra.vaciar();
     this.dialogo.close();
   }
 
@@ -238,7 +245,8 @@ export class Espina {
     }
     // Si se giró la pantalla, llegó una nota o se salió del capítulo,
     // la medición anterior no puede sustituir la vista nueva.
-    void Promise.all([this.medidas, document.fonts.ready]).then(([[longitud, paginas]]) => {
+    const aMano = this.letra.preparar(marcas.filter(m => m.aMano).map(m => m.original), this.relato ? "leer" : "ficha");
+    void Promise.all([this.medidas, document.fonts.ready, aMano]).then(([[longitud, paginas]]) => {
       if (!espera.isConnected) return;
       espera.remove();
       if (this.relato) this.leer(c, marcas, paginas);
@@ -257,6 +265,7 @@ export class Espina {
       // Se cambia el dibujo entero. Si el foco estaba dentro, se queda en el lienzo y las teclas siguen valiendo.
       const conFoco = el.contains(document.activeElement);
       el.innerHTML = dibujarPez(libro, W, H, tel, zoom);
+      void this.letra.colocar(el, this.nota);
       if (conFoco) el.focus({ preventScroll: true });
     };
     const enEspina = (x: number) => {
@@ -288,16 +297,17 @@ export class Espina {
     const nombre = esc(c.etiqueta || c.romano);
     const titulo = /^cap[ií]tulo\s/i.test(nombre) ? nombre : `<small>Capítulo ${c.romano}</small>${nombre}`;
     const nota = marcas.filter(m => m.tipo === "capitulo").map(m =>
-      `<p class="del-cap" role="button" tabindex="0" data-saltar="${esc(m.id)}">${esc(m.nota)}</p>`).join("");
+      `<p class="del-cap" role="button" tabindex="0" data-saltar="${esc(m.id)}">${contenidoFicha(m, this.tel, "leer")}</p>`).join("");
     const entradas = marcas.filter(m => m.tipo !== "capitulo").map(m => {
       const relativa = (m.x - c.desde) / (c.hasta - c.desde);
       const pagina = paginas.get(m.id) ?? (total ? Math.max(1, Math.round(relativa * total)) : "");
       return `<button class="entrada ${m.tipo}" data-saltar="${esc(m.id)}" style="--c:${m.color};--t:${m.trazo}">
-        <span class="pag">${pagina}</span><span class="cuerpo">${contenidoFicha(m, this.tel, true)}</span>
+        <span class="pag">${pagina}</span><span class="cuerpo">${contenidoFicha(m, this.tel, "leer")}</span>
       </button>`;
     }).join("");
     this.lienzo.insertAdjacentHTML("afterbegin", `<div class="leer" tabindex="0"><div class="col">
       <h2>${titulo}</h2>${nota}${entradas}</div></div>`);
+    void this.letra.colocar(this.lienzo, this.nota);
   }
 
   private acomodar(c: Capitulo, marcas: MarcaPez[], paginacion: Paginacion, longitud: number, W: number, H: number) {
@@ -330,6 +340,8 @@ export class Espina {
     mesa.append(lamina);
     vista.append(mesa);
     this.lienzo.prepend(vista);
+    // Ya están preparados: entran en el acto y cuentan en el alto que se mide a continuación.
+    void this.letra.colocar(lamina, this.nota);
     const elementos = new Map(fichas.map(({ el, m }) => [m.id, el]));
     const notas = fichas.filter(f => f.m.tipo === "capitulo").map(({ el }) => ({ el, alto: el.offsetHeight + 8 }));
     const relativo = (f: number) => Math.min(1, Math.max(0, (f - c.desde) / (c.hasta - c.desde)));
@@ -412,7 +424,7 @@ export class Espina {
     const zoom = this.vista?.zoom() ?? 1;
     const real = Math.max(1, zoom);
     const antes = el.style.cssText;
-    const contenido = el.innerHTML;
+    const contenido = [...el.childNodes]; // los propios nodos: la letra a mano está dibujada en ellos
     const ancho = Math.min(this.tel ? 360 : 460, (vista.clientWidth - 40) / real);
     // Las cuentas van en el lienzo ya ampliado, que es lo que se ve. offset* se mide sin el giro
     // del teléfono. Al final se pasa a las medidas de la lámina.
@@ -429,23 +441,28 @@ export class Espina {
     el.style.left = (izquierda - margenX) / zoom + "px";
     el.style.maxHeight = Math.max(112, (vista.clientHeight - 86) / real) + "px";
     el.removeAttribute("role");
-    el.innerHTML = contenidoFicha(marca, this.tel, true) +
+    el.innerHTML = contenidoFicha(marca, this.tel, "hoja") +
       `<div class="acciones"><button class="cerrar">Cerrar</button><button class="ir" data-saltar="${esc(marca.id)}">Ir al pasaje</button></div>`;
     // Dejamos a la vista las acciones y la miniatura.
-    const alto = el.offsetHeight * real;
-    const arriba = entre(66, arribaFicha, mesa.clientHeight - alto - 12);
-    el.style.top = (arriba - margenY) / zoom + "px";
-    vista.scrollLeft = Math.min(izquierda - 12, Math.max(vista.scrollLeft, izquierda + ancho * real + 12 - vista.clientWidth));
-    vista.scrollTop = Math.min(arriba - 66, Math.max(vista.scrollTop, arriba + alto + 12 - vista.clientHeight));
+    const situar = () => {
+      const alto = el.offsetHeight * real;
+      const arriba = entre(66, arribaFicha, mesa.clientHeight - alto - 12);
+      el.style.top = (arriba - margenY) / zoom + "px";
+      vista.scrollLeft = Math.min(izquierda - 12, Math.max(vista.scrollLeft, izquierda + ancho * real + 12 - vista.clientWidth));
+      vista.scrollTop = Math.min(arriba - 66, Math.max(vista.scrollTop, arriba + alto + 12 - vista.clientHeight));
+    };
+    situar();
     el.querySelector("button")!.focus({ preventScroll: true });
-    this.cerrarFicha = () => {
+    const cerrar = this.cerrarFicha = () => {
       this.cerrarFicha = undefined;
       el.classList.remove("desplegada");
       lamina.classList.remove("con-desplegada");
       el.style.cssText = antes;
       el.setAttribute("role", "button");
-      el.innerHTML = contenido;
+      el.replaceChildren(...contenido);
       el.focus({ preventScroll: true });
     };
+    // La hoja completa llega un instante después y la ficha crece: se vuelve a acomodar.
+    if (marca.aMano) void this.letra.colocar(el, this.nota).then(() => { if (this.cerrarFicha === cerrar) situar(); });
   }
 }
