@@ -2133,3 +2133,78 @@ body[data-vista="lector"] #estado-libro { display: none; }
   box-shadow: 2px 2px 0 var(--tinta);
   font-size: 14px;
 }
+
+/* =============================================================================================
+   PROVISIONAL · Foto de un libro físico (docs/foto-subrayado.md). Sigue los patrones de la lupa y de
+   las hojas; el acabado es de la sesión de diseño.
+   ============================================================================================= */
+#btn-foto { flex: none; min-width: 48px; padding: 0; display: grid; place-items: center; }
+#btn-foto[hidden] { display: none; }
+#btn-foto svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+
+#pantalla-foto {
+  position: fixed; inset: 0; margin: 0; border: 0; max-width: none; max-height: none;
+  width: 100dvw; height: 100dvh; overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--papel); color: var(--tinta); font: 14px var(--letra-archivo);
+}
+#pantalla-foto[open] { display: flex; flex-direction: column; }
+#pantalla-foto::backdrop { background: var(--papel); }
+#pantalla-foto header { display: flex; align-items: center; padding-left: var(--e4); border-bottom: 2px solid var(--tinta); }
+#pantalla-foto h2 { flex: 1; margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+#btn-cerrar-foto { min-width: 48px; min-height: 48px; border: 0; box-shadow: none; }
+#lienzo-foto {
+  position: relative; flex: 1; min-height: 0; overflow: hidden;
+  background: var(--hundido); touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#hoja-foto { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#hoja-foto > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+#imagen-foto:not([src]) { visibility: hidden; }
+/* Cada palabra reconocida lleva una raya fina; las señaladas, el color del resaltador. */
+#palabras-foto rect { fill: none; stroke: #2f5f8f; stroke-opacity: 0.35; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+#palabras-foto rect.elegida { fill: #f2c94c; fill-opacity: 0.45; stroke: none; }
+#pantalla-foto footer {
+  flex: none; display: flex; flex-direction: column; gap: var(--e2);
+  max-height: 55%; padding: var(--e3) var(--e4); border-top: 2px solid var(--tinta); background: var(--superficie);
+}
+#pantalla-foto footer > * { width: 100%; max-width: 720px; margin-inline: auto; }
+#pantalla-foto footer p { margin-block: 0; line-height: 1.4; }
+#leido-foto { font: italic 16px/1.35 var(--letra-pagina); }
+#leido-foto:empty, #estado-foto:empty, #opciones-foto:empty { display: none; }
+#opciones-foto { list-style: none; padding: 0; margin-block: 0; overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--borde); }
+#opciones-foto button {
+  display: block; width: 100%; min-height: 48px; padding: var(--e2); border: 0; border-bottom: 1px solid var(--borde); box-shadow: none;
+  background: none; white-space: normal; overflow-wrap: anywhere; text-align: left; text-transform: none; letter-spacing: normal;
+  font: 16px/1.35 var(--letra-pagina);
+}
+#opciones-foto small { display: block; font: 11.5px var(--letra-archivo); color: var(--tenue); }
+#opciones-foto mark { background: var(--acento-suave); color: var(--tinta); font-weight: 600; }
+#pantalla-foto .acciones { display: flex; justify-content: space-between; gap: var(--e3); }
+#pantalla-foto .acciones button { min-height: 48px; }
+#btn-buscar-foto { background: var(--acento); color: var(--sobre-acento); }
+
+/* En horizontal la foto queda a un lado y los botones al otro: así no se queda sin alto. */
+@media (max-height: 540px) and (orientation: landscape) {
+  #pantalla-foto[open] { display: grid; grid-template: auto 1fr / 1fr minmax(240px, 38%); }
+  #pantalla-foto header { grid-column: 1 / -1; }
+  #pantalla-foto footer { max-height: none; min-height: 0; border-top: 0; border-left: 2px solid var(--tinta); }
+  #pantalla-foto .acciones { margin-top: auto; flex-wrap: wrap; }
+  #pantalla-foto .acciones button { padding-inline: var(--e2); }
+}
+
+/* Los tiradores: una gota que cuelga bajo la palabra, con 48 px para el dedo. */
+.tirador-foto, .tirador { position: absolute; width: 48px; height: 48px; margin-left: -24px; touch-action: none; cursor: grab; }
+.tirador-foto[hidden], .tirador[hidden] { display: none; }
+.tirador-foto::after, .tirador::after {
+  content: ""; position: absolute; top: 0; width: 18px; height: 18px; background: var(--acento); border: 1.5px solid var(--papel);
+}
+:is(.tirador-foto, .tirador)[data-extremo="inicio"]::after { right: 24px; border-radius: 50% 0 50% 50%; }
+:is(.tirador-foto, .tirador)[data-extremo="fin"]::after { left: 24px; border-radius: 0 50% 50% 50%; }
+/* En el libro llevan además una raya a lo alto del renglón. Quedan bajo la barra de selección. */
+.tirador { position: fixed; z-index: 13; padding-top: var(--linea); box-sizing: content-box; }
+.tirador::after { top: var(--linea); }
+.tirador::before { content: ""; position: absolute; left: 23px; top: 0; width: 2px; height: var(--linea); background: var(--acento); }
+
+/* «Foto», junto a «Volver», mientras el pasaje propuesto no se haya subrayado. */
+body:not([data-foto]) #btn-volver-foto { display: none; }
+#volver-salto #btn-volver-foto { border-left: 1px solid var(--borde); }

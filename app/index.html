@@ -196,6 +196,10 @@
       <div class="campo-busqueda">
         <input id="texto-busqueda" type="search" aria-label="Buscar en el libro" placeholder="Buscar en el libro"
           enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <!-- Solo donde hay cámara (Android). Lo muestra pantalla-foto.ts -->
+        <button id="btn-foto" aria-label="Buscar con una foto" title="Buscar con una foto" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h4l1.5-3h6l1.5 3h4v12h-17Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </button>
         <button id="btn-cerrar-busqueda" aria-label="Cerrar búsqueda">✕</button>
       </div>
       <p id="resumen-busqueda" role="status"></p>
@@ -208,6 +212,31 @@
       <button id="btn-lista-busqueda">Lista</button>
       <button id="btn-salir-busqueda" aria-label="Cerrar búsqueda">✕</button>
     </nav>
+
+    <!-- Foto de una página de papel: se señalan las palabras y se buscan en el libro (pantalla-foto.ts) -->
+    <dialog id="pantalla-foto" aria-labelledby="titulo-foto">
+      <header>
+        <h2 id="titulo-foto">Buscar con una foto</h2>
+        <button id="btn-cerrar-foto" aria-label="Cerrar la foto">✕</button>
+      </header>
+      <div id="lienzo-foto">
+        <div id="hoja-foto">
+          <img id="imagen-foto" alt="La página fotografiada" draggable="false" />
+          <svg id="palabras-foto" aria-hidden="true"></svg>
+        </div>
+        <span class="tirador-foto" data-extremo="inicio" hidden></span>
+        <span class="tirador-foto" data-extremo="fin" hidden></span>
+      </div>
+      <footer>
+        <p id="leido-foto" aria-live="polite"></p>
+        <p id="estado-foto" role="status"></p>
+        <ol id="opciones-foto"></ol>
+        <div class="acciones">
+          <button id="btn-repetir-foto">Repetir foto</button>
+          <button id="btn-buscar-foto" disabled>Buscar en el libro</button>
+        </div>
+      </footer>
+    </dialog>
 
     <section id="hoja-cajon-libro" class="hoja hoja-notas" aria-labelledby="titulo-cajon-libro" hidden>
       <header>
@@ -268,6 +297,7 @@
     <!-- Recién saltado flota; tras pasar una página espera junto a las barras. -->
     <div id="volver-salto" hidden>
       <button id="btn-volver-salto">← Volver a donde ibas</button>
+      <button id="btn-volver-foto" aria-label="Volver a la foto" title="Volver a la foto">Foto</button>
       <button id="btn-quedarse" aria-label="Quedarme en esta página" title="Quedarme en esta página">✕</button>
     </div>
     <div id="aviso-avance" hidden>

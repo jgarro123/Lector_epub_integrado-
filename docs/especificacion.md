@@ -503,6 +503,7 @@ que también pueda aparecer una nota de hace unas semanas. Así se elige la nota
 - **Antispoiler:** los resultados más allá de donde vas leyendo (no de la página consultada tras un salto) muestran el capítulo, pero el extracto se ve tapado hasta
   tocarlo.
 - La hace foliate (`view.search`, con opciones de tildes y mayúsculas). No hace falta un índice propio.
+- **Buscar con una foto** (Android, 2026-12-22): en la misma hoja, una cámara para fotografiar una página del libro de papel, señalar unas palabras y dejar ese pasaje listo para subrayar. Ver [`foto-subrayado.md`](foto-subrayado.md).
 
 *F. La biblioteca: encontrar libros sin saturar.*
 - Una sola caja de búsqueda, que busca en el título y el autor.
