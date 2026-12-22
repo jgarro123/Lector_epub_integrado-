@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { mostrarBarras } from "./barras";
 import { crearDrive } from "./drive-simulado";
-import { abrir, cajon, guardado, irACapitulo, seleccionar, type Vista } from "./ayudas-cajon";
+import { abrir, cajon, guardado, guardadoQuieto, irACapitulo, paginaLimpia, seleccionar, type Vista } from "./ayudas-cajon";
 
-test("la regla reúne todo, filtra y permite consultar sin perder el punto de lectura", async ({ page }) => {
+test("el cajón reúne todo, filtra y permite consultar sin perder el punto de lectura", async ({ page }) => {
   test.setTimeout(60000);
   await page.clock.setFixedTime(new Date("2026-01-10T17:00:00Z"));
   await abrir(page);
@@ -18,6 +18,8 @@ test("la regla reúne todo, filtra y permite consultar sin perder el punto de le
   await seleccionar(page);
   await page.locator("#btn-nota-seleccion").click();
   await page.locator("#editor-nota").fill("El árbol y la **brújula**");
+  // «Nota» usa el último color. Se cambia para poder filtrar por dos.
+  await page.locator("#colores-globo button").first().click();
   await page.locator("#btn-cerrar-globo").click();
   await expect(page.locator('.regla-marca[data-con-nota="true"]')).toHaveCount(1);
   await irACapitulo(page, 1);
@@ -28,13 +30,15 @@ test("la regla reúne todo, filtra y permite consultar sin perder el punto de le
   await page.locator("#lista-cuaderno textarea").fill("Lo que queda del viaje");
   await page.locator("#btn-cerrar-cuaderno").click();
   await expect(page.locator("#hoja-cuaderno")).toBeHidden();
+  // El cuaderno se abrió desde el cajón: al cerrarlo se vuelve a él.
+  await expect(page.locator("#hoja-cajon-libro")).toBeVisible();
 
-  const regla = page.getByRole("button", { name: "Ver todas tus marcas" });
+  const regla = page.locator("#regla-lectura");
   await expect(regla.locator(".regla-decena")).toHaveCount(9);
   await expect(regla.locator(".regla-marca")).toHaveCount(3);
   const actual = regla.locator(".regla-actual");
   const origen = await actual.getAttribute("style");
-  await cajon(page, true);
+  await cajon(page);
   const filas = page.locator("#lista-cajon .marca-cajon");
   await expect(filas).toHaveCount(4);
   await expect(page.locator("#titulo-cajon-libro")).toHaveText("Libro de prueba (4)");
@@ -64,7 +68,7 @@ test("la regla reúne todo, filtra y permite consultar sin perder el punto de le
   await expect(filas).toHaveCount(1);
   await expect(page.locator(".regla-marca")).toHaveCount(3);
 
-  const antes = await guardado(page);
+  const antes = await guardadoQuieto(page);
   expect(antes.progreso.capitulo).toBe("Capítulo 1");
   expect(antes.dias).toHaveLength(1);
   await page.clock.setFixedTime(new Date("2026-01-11T17:00:00Z"));
@@ -82,8 +86,11 @@ test("la regla reúne todo, filtra y permite consultar sin perder el punto de le
   await page.locator(".ficha-cajon").filter({ hasText: "brújula" }).click();
   await expect(page.locator("#btn-volver-salto")).toBeVisible();
   await page.locator("#btn-cerrar-globo").click();
+  await expect(page.locator("#hoja-cajon-libro")).toBeVisible();
+  await paginaLimpia(page);
   expect(await guardado(page)).toEqual(antes);
   await page.keyboard.press("PageDown");
+  // Deja de flotar sobre el texto, pero no se pierde: espera junto a las barras.
   await expect(page.locator("#btn-volver-salto")).toBeHidden();
   await expect.poll(async () => (await guardado(page)).dias.length).toBe(2);
   const despues = await guardado(page);
@@ -98,13 +105,15 @@ test("dos saltos guardan el primer origen, incluso al girar y al editar la nota 
   await page.locator("#btn-cajon-capitulo").click();
   await page.locator("#editor-capitulo").fill("Mi capítulo");
   await page.keyboard.press("Escape");
+  await expect(page.locator("#hoja-cajon-libro")).toBeVisible();
+  await paginaLimpia(page);
   await expect(page.locator(".regla-marca")).toHaveCount(1);
   await irACapitulo(page, 2);
   await page.locator("#esquina-pagina").click();
   await expect(page.locator(".regla-marca")).toHaveCount(2);
   await irACapitulo(page, 3);
   await cajon(page);
-  const origen = await guardado(page);
+  const origen = await guardadoQuieto(page);
   await page.locator('.marca-cajon[data-tipo="marcador"] button').click();
   await expect(page.locator("#progreso")).toContainText("Capítulo 2");
   await expect(page.locator("#editor-nota")).toBeVisible();
@@ -137,8 +146,6 @@ test("el cajón abierto recibe las marcas de otro dispositivo y conserva la bús
   await page.locator("#btn-biblioteca").click();
   await page.locator("#sello-drive").click();
   await page.locator("#btn-conectar").click();
-  await expect(page.locator("#btn-sincronizar")).toHaveText("Activar sincronización");
-  await page.locator("#btn-sincronizar").click();
   await expect(page.locator("#drive-estado")).toHaveText("Sincronización completada.");
   await page.locator("#btn-cerrar-drive").click();
   await page.locator(".libro-abrir").click();
@@ -187,7 +194,7 @@ test.describe("celular en horizontal", () => {
     await irACapitulo(page, 2);
     await page.locator("#esquina-pagina").tap();
     await expect(page.locator(".regla-marca")).toHaveCount(2);
-    await cajon(page, true);
+    await cajon(page);
     await expect(page.locator(".capitulo-cajon h3")).toHaveText(["Capítulo 1", "Capítulo 2"]);
     const hoja = page.locator("#hoja-cajon-libro");
     await hoja.evaluate(el => { el.scrollTop = el.scrollHeight; });
@@ -195,7 +202,7 @@ test.describe("celular en horizontal", () => {
     await expect(page.locator(".ficha-cajon").last()).toBeInViewport();
     await page.locator("#btn-cerrar-cajon-libro").tap();
     await expect(hoja).toBeHidden();
-    await page.touchscreen.tap(370, 180);
+    await page.touchscreen.tap(330, 180);
     await expect(page.locator("#pie")).toBeHidden();
   });
 });

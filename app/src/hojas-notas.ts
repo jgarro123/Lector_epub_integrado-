@@ -24,15 +24,22 @@ export class HojasNotas {
   private borrar = $("btn-borrar-capitulo");
   private edicion?: Edicion;
   private cfiCapitulo?: string;
-  private desarmar: () => void;
 
-  constructor(private dispositivo: Promise<string>, private enOrden: EnOrden) {
-    this.desarmar = confirmarBorrado(this.borrar, () => void enOrden(async () => {
+  constructor(
+    private dispositivo: Promise<string>,
+    private enOrden: EnOrden,
+    private alBorrar: (nota: Nota) => void, // ofrece «Deshacer»
+  ) {
+    this.borrar.onclick = () => void enOrden(async () => {
       if (!this.edicion?.nota || this.capitulo.hidden) return;
-      await quitarNota((await this.edicion.nota).id);
+      // Las últimas letras pueden no estar guardadas todavía, y «Deshacer» debe devolverlas también.
+      // Si se acaba de vaciar el texto, mejor recuperar lo que había.
+      if (this.editorCapitulo.value.trim()) await this.guardar();
+      const borrada = await quitarNota((await this.edicion.nota).id);
       this.edicion = undefined;
       await this.cerrar();
-    }));
+      if (borrada) this.alBorrar(borrada);
+    });
   }
 
   get visible() {
@@ -84,6 +91,24 @@ export class HojasNotas {
     this.editarEntrada(fila, nota);
   }
 
+  /** Vuelve a mostrar una nota recuperada si su hoja está abierta. No abre ninguna. */
+  reponer(nota: Nota) {
+    if (nota.tipo === "nota_libro" && !this.cuaderno.hidden) {
+      const fila = this.crearFila(nota);
+      // La lista va de la más reciente a la más antigua.
+      const siguiente = Array.from(this.lista.children)
+        .find(li => (li.querySelector("time")?.dateTime ?? "") < nota.creadoEn);
+      this.lista.insertBefore(fila, siguiente ?? null);
+      $("cuaderno-vacio").hidden = true;
+    } else if (nota.tipo === "nota_capitulo" && !this.capitulo.hidden && this.cfiCapitulo === nota.ancla?.cfi &&
+        this.edicion && !this.edicion.nota) {
+      // Sin esto, la hoja seguiría en blanco y lo que se escribiera crearía una segunda nota.
+      this.edicion.nota = Promise.resolve(nota);
+      this.editorCapitulo.value = nota.contenido;
+      this.borrar.hidden = false;
+    }
+  }
+
   private crearFila(nota: Nota) {
     const fila = document.createElement("li");
     fila.className = "entrada-cuaderno";
@@ -128,8 +153,10 @@ export class HojasNotas {
       fila.replaceWith(this.crearFila(await this.edicion.nota));
     } else {
       // Mientras escribe puede vaciarla para empezar de nuevo. Solo cerrar confirma el borrado.
-      await quitarNota((await this.edicion.nota).id);
+      const borrada = await quitarNota((await this.edicion.nota).id);
       fila.remove();
+      // Conserva el último texto guardado. Una entrada que nunca tuvo texto no es una pérdida.
+      if (borrada?.contenido) this.alBorrar(borrada);
       $("cuaderno-vacio").hidden = this.lista.childElementCount > 0;
     }
     this.edicion = undefined;
@@ -153,32 +180,9 @@ export class HojasNotas {
   async cerrar() {
     if (this.edicion?.fila) await this.terminarEntrada();
     else await this.guardar();
-    this.desarmar();
     this.edicion = undefined;
     this.cfiCapitulo = undefined;
     this.editorCapitulo.oninput = null;
     if (this.visible) cerrarHoja();
   }
-}
-
-// Devuelve la función que cancela la confirmación al cambiar de nota o cerrar.
-export function confirmarBorrado(boton: HTMLElement, borrar: () => void, etiqueta = () => "Borrar") {
-  let armado: ReturnType<typeof setTimeout> | undefined;
-  function desarmar() {
-    clearTimeout(armado);
-    armado = undefined;
-    boton.classList.remove("armado");
-    boton.textContent = etiqueta();
-  }
-  boton.onclick = () => {
-    if (armado) {
-      desarmar();
-      borrar();
-    } else {
-      boton.textContent = `¿${etiqueta()}? Toca otra vez`;
-      boton.classList.add("armado");
-      armado = setTimeout(desarmar, 4000);
-    }
-  };
-  return desarmar;
 }

@@ -6,7 +6,7 @@ import { mostrarBarras } from "./barras";
 const libro = fileURLToPath(new URL("./fixtures/prueba.epub", import.meta.url));
 type Vista = HTMLElement & {
   lastLocation: { cfi: string; range: Range };
-  renderer: { page: number; getContents(): { doc: Document; overlayer: { element: SVGElement } }[] };
+  renderer: { page: number; start: number; size: number; getContents(): { doc: Document; overlayer: { element: SVGElement } }[] };
 };
 
 async function abrir(page: Page) {
@@ -19,7 +19,11 @@ async function abrir(page: Page) {
   });
 }
 
-const numero = (page: Page) => page.locator("foliate-view").evaluate(el => (el as Vista).renderer.page);
+// Mientras la página se desliza todavía no está en ninguna de las dos.
+const numero = (page: Page) => page.locator("foliate-view").evaluate(el => {
+  const { page, start, size } = (el as Vista).renderer;
+  return Math.abs(start / size - page) < 0.01 ? page : -1;
+});
 
 async function deslizar(page: Page, hacia: "adelante" | "atrás") {
   const sesion = await page.context().newCDPSession(page);
@@ -73,7 +77,7 @@ test.describe("lectura táctil", () => {
     await expect.poll(() => numero(page)).toBe(1);
   });
 
-  test("la esquina recuerda su página y el segundo toque borra el marcador de forma lógica", async ({ page }) => {
+  test("la esquina recuerda su página y el segundo toque quita un marcador vacío de forma lógica", async ({ page }) => {
     await abrir(page);
     const esquina = page.locator("#esquina-pagina");
     await expect(esquina).not.toHaveAttribute("data-doblada");
@@ -147,21 +151,24 @@ test.describe("lectura táctil", () => {
   });
 });
 
-test("en tablet se ocultan a los cinco segundos, salvo mientras se usa una hoja", async ({ page }) => {
+test("las barras no se esconden solas: solo con el toque central o al pasar página", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 1280 });
   await page.clock.install();
   await abrir(page);
   await expect(page.locator("#barra")).toBeHidden();
   await mostrarBarras(page);
-  await page.clock.fastForward(4000);
-  await page.locator("#btn-aa").click();
-  await page.clock.fastForward(6000);
+  await page.clock.fastForward(60_000);
   await expect(page.locator("#barra")).toBeVisible();
+  // Aa sigue en su sitio: antes, un toque tardío caía en la esquina y marcaba la página.
+  await page.locator("#btn-aa").click();
   await page.keyboard.press("Escape");
   await expect(page.locator("#panel-pagina")).toBeHidden();
-  await page.clock.fastForward(4000);
+  await page.clock.fastForward(60_000);
   await expect(page.locator("#barra")).toBeVisible();
-  await page.clock.fastForward(1100);
+  await page.mouse.click(336, 400);
+  await expect(page.locator("#barra")).toBeHidden();
+  await mostrarBarras(page);
+  await page.locator("#btn-siguiente").click();
   await expect(page.locator("#barra")).toBeHidden();
 });
 
@@ -186,6 +193,8 @@ test("Aa y las notas comparten la posición al girar, y Esc guarda antes de cerr
   await page.locator("#btn-cajon-capitulo").click();
   await expect(panel).toBeHidden();
   const editor = page.locator("#editor-capitulo");
+  // Antes de tener el foco, la «n» sería el atajo del cajón.
+  await expect(editor).toBeFocused();
   await editor.pressSequentially("Una nota");
   await editor.press("PageDown");
   await editor.press("ArrowRight");
@@ -193,9 +202,12 @@ test("Aa y las notas comparten la posición al girar, y Esc guarda antes de cerr
   await expect(page.locator("#hoja-cajon-libro")).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(editor).toBeHidden();
-  await page.keyboard.press("n");
+  // Se abrió desde el cajón: el primer Esc vuelve a él y el segundo lo cierra.
+  await expect(page.locator("#hoja-cajon-libro")).toBeVisible();
   await page.locator("#btn-cajon-capitulo").click();
   await expect(editor).toHaveValue("Una nota");
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(page.locator(".hoja:visible")).toHaveCount(0);
 });
@@ -242,8 +254,22 @@ test("si falla la apertura no se queda atrapado en el lector sin barras", async 
   await expect(page.locator(".libro-abrir")).toBeVisible();
 });
 
+test("la pestaña Notas espera a tener contenido, aunque fuera la última elegida", async ({ page }) => {
+  await page.route("https://api.github.com/**", r => r.fulfill({ status: 404, body: "{}" }));
+  await page.addInitScript(() => localStorage.setItem("mi-lector.pestana", "pestana-notas"));
+  await page.goto("/");
+  await expect(page.getByRole("tab")).toHaveText(["Libros"]);
+  await expect(page.locator("#biblioteca")).toBeVisible();
+  await expect(page.locator("#vista-notas")).toBeHidden();
+});
+
+// El mecanismo ya está listo para la tarea 010, que solo tendrá que quitar `hidden`.
 test("el fichero conserva la pestaña al reabrir y al volver del libro", async ({ page }) => {
   await page.route("https://api.github.com/**", r => r.fulfill({ status: 404, body: "{}" }));
+  await page.route(/localhost:\d+\/$/, async ruta => {
+    const respuesta = await ruta.fetch();
+    await ruta.fulfill({ response: respuesta, body: (await respuesta.text()).replace('tabindex="-1" hidden>', 'tabindex="-1">') });
+  });
   await page.goto("/");
   const tabs = page.getByRole("tab");
   await expect(tabs).toHaveText(["Libros", "Notas"]);
@@ -270,7 +296,8 @@ test("el sello abre Drive y refleja la activación, los avisos y la pérdida de 
   await expect(sello).toHaveAttribute("data-estado", "sin-conexion");
   await sello.click();
   await page.locator("#btn-conectar").click();
-  await expect(page.locator("#btn-sincronizar")).toHaveText("Activar sincronización");
+  // Conectar ya activa la sincronización.
+  await expect(sello).toHaveAttribute("data-estado", "al-dia");
   let soltar!: () => void;
   const espera = new Promise<void>(resolver => { soltar = resolver; });
   await page.route("**/drive/v3/about?*", async ruta => {

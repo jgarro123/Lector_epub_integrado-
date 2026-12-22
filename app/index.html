@@ -59,11 +59,9 @@
         <div class="acciones">
           <button id="btn-conectar">Conectar con Google</button>
           <button id="btn-sincronizar" hidden>Sincronizar ahora</button>
-          <button id="btn-probar">Probar Drive</button>
           <button id="btn-desconectar">Desconectar</button>
           <button id="btn-cerrar-drive">Cerrar</button>
         </div>
-        <ul id="drive-resultado"></ul>
         <div id="drive-conflictos"></div>
         <p class="tenue">MI lector solo ve los archivos que crea él mismo, nunca el resto de tu Drive.</p>
       </div>
@@ -71,8 +69,9 @@
 
     <nav id="pestanas" role="tablist" aria-label="Biblioteca">
       <button id="pestana-libros" role="tab" aria-selected="true" aria-controls="biblioteca">Libros</button>
-      <button id="pestana-notas" role="tab" aria-selected="false" aria-controls="vista-notas" tabindex="-1">Notas</button>
+      <button id="pestana-notas" role="tab" aria-selected="false" aria-controls="vista-notas" tabindex="-1" hidden>Notas</button>
     </nav>
+    <!-- La pestaña Notas espera a la tarea 010: para mostrarla basta con quitarle «hidden». -->
     <main id="vista-notas" role="tabpanel" aria-labelledby="pestana-notas" hidden>Pronto</main>
 
     <!-- Biblioteca: los libros de este dispositivo, el último leído primero -->
@@ -92,6 +91,11 @@
 
     <button id="esquina-pagina" aria-label="Marcar página" aria-pressed="false" disabled></button>
     <button id="btn-anotar-marcador" hidden>Página marcada <strong>Añadir nota</strong></button>
+    <!-- Al borrar una nota: unos segundos para arrepentirse. -->
+    <div id="aviso-deshacer" hidden>
+      <span id="texto-deshacer" role="status"></span>
+      <button id="btn-deshacer">Deshacer</button>
+    </div>
 
     <!-- Al seleccionar, las herramientas se apartan de la manija activa. -->
     <section id="barra-seleccion" aria-label="Subrayar la selección" hidden>
@@ -209,9 +213,7 @@
     <dialog id="espina" aria-label="Espina del libro">
       <div class="pantalla">
         <div class="barra-espina">
-          <button class="volver-cajon">‹ Cajón</button>
           <i class="titulo"></i>
-          <button class="volver-libro" hidden>← Todo el libro</button>
           <div class="interruptor" role="group" aria-label="Vista">
             <button class="volver-cajon" aria-pressed="false">Lista</button>
             <button class="activo" aria-pressed="true">Espina</button>
@@ -222,7 +224,34 @@
       <div class="girar"><span class="telefono-ico"></span><b>Gira el teléfono</b><span>la espina se lee a lo largo</span></div>
     </dialog>
 
-    <button id="btn-volver-salto" hidden>← Volver a donde ibas</button>
+    <!-- Recién saltado flota; tras pasar una página espera junto a las barras. -->
+    <div id="volver-salto" hidden>
+      <button id="btn-volver-salto">← Volver a donde ibas</button>
+      <button id="btn-quedarse" aria-label="Quedarme en esta página" title="Quedarme en esta página">✕</button>
+    </div>
+    <div id="aviso-avance" hidden>
+      <span id="texto-avance" role="status"></span>
+      <button id="btn-ir-avance">Ir allí</button>
+      <button id="btn-cerrar-avance" aria-label="Seguir donde estoy">✕</button>
+    </div>
+
+    <section id="hoja-indice" class="hoja hoja-notas" aria-labelledby="titulo-indice" hidden>
+      <header>
+        <h2 id="titulo-indice">Índice</h2>
+        <button id="btn-cerrar-indice" aria-label="Cerrar el índice">✕</button>
+      </header>
+      <p id="indice-vacio" class="tenue" hidden>Este libro no trae índice. Arrastra la regla del pie para moverte.</p>
+      <ol id="lista-indice"></ol>
+    </section>
+
+    <section id="hoja-nota-pie" class="hoja hoja-notas" aria-labelledby="titulo-nota-pie" hidden>
+      <header>
+        <h2 id="titulo-nota-pie">Nota al pie</h2>
+        <button id="btn-cerrar-nota-pie" aria-label="Cerrar la nota al pie">✕</button>
+      </header>
+      <div id="texto-nota-pie"></div>
+      <button id="btn-ir-nota-pie">Ver en su página</button>
+    </section>
 
     <!-- Panel «Aa»: la página a tu medida (letra, tamaño, márgenes, tema). Lo llena pantalla-pagina.ts -->
     <section id="panel-pagina" class="hoja" aria-label="La página" hidden></section>
@@ -230,7 +259,8 @@
     <!-- Barra inferior: pasar página, progreso y versión instalada -->
     <footer id="pie">
       <button id="btn-anterior" aria-label="Página anterior">‹</button>
-      <div id="regla-lectura" role="button" tabindex="0" aria-label="Ver todas tus marcas" aria-controls="hoja-cajon-libro">
+      <div id="regla-lectura" role="button" tabindex="0" aria-label="Índice del libro. Arrastra para moverte" aria-controls="hoja-indice" aria-expanded="false">
+        <span id="aviso-regla" hidden></span>
         <span id="progreso"></span>
       </div>
       <button id="btn-siguiente" aria-label="Página siguiente">›</button>

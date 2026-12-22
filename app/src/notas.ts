@@ -3,7 +3,7 @@
 // borrado lógico, paleta estable) viven en el núcleo y están probadas allí.
 import {
   borrarNota, crearEntradaCuaderno, crearMarcador, crearNotaCapitulo, crearNotaMargen, crearSubrayado,
-  cuadernoDelLibro, editarNota, notasDelLibro, type Ancla, type CambiosNota, type EstiloMarca, type Nota,
+  cuadernoDelLibro, editarNota, notasDelLibro, restaurarNota, type Ancla, type CambiosNota, type EstiloMarca, type Nota,
 } from "./core/notas";
 import { PALETA_INICIAL, usarColor } from "./core/paleta";
 import { cargarNota, cargarPaleta, guardarSiFalta, guardarNota, guardarPaleta, listarNotasDeLibro } from "./almacen";
@@ -68,10 +68,29 @@ export async function cambiarNota(id: string, cambios: CambiosNota, ahora = new 
   return editada;
 }
 
-/** Borra una nota (borrado lógico: queda marcada para que el borrado se sincronice). */
-export async function quitarNota(id: string, ahora = new Date()): Promise<void> {
+/**
+ * Borra una nota (borrado lógico: queda marcada para que el borrado se sincronice).
+ * Devuelve la nota borrada para poder ofrecer «Deshacer», o nada si ya lo estaba.
+ */
+export async function quitarNota(id: string, ahora = new Date()): Promise<Nota | undefined> {
   const nota = await cargarNota(id);
-  if (nota && !nota.borrado) await guardarNota(borrarNota(nota, ahora));
+  if (!nota || nota.borrado) return;
+  const borrada = borrarNota(nota, ahora);
+  await guardarNota(borrada);
+  return borrada;
+}
+
+/**
+ * Recupera una nota borrada, con su texto, su color y su fecha de creación. Parte de lo que hay
+ * guardado ahora, no de una copia: entre el borrado y «Deshacer» pudo pasar una sincronización.
+ */
+export async function recuperarNota(id: string, ahora = new Date()): Promise<Nota> {
+  const nota = await cargarNota(id);
+  if (!nota) throw new Error("Esa nota ya no existe.");
+  if (!nota.borrado) return nota;
+  const recuperada = restaurarNota(nota, ahora);
+  await guardarNota(recuperada);
+  return recuperada;
 }
 
 async function recordarColor(libroId: string, color: string, ahora: Date) {

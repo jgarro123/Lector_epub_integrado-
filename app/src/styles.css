@@ -576,8 +576,6 @@ body[data-vista="biblioteca"] #pie { border-top-width: 1px; border-top-color: va
 }
 #drive-estado { font-family: var(--letra-pagina); font-size: 17px; line-height: 1.4; margin: 0 0 var(--e3); }
 #panel-drive .acciones { display: flex; flex-wrap: wrap; gap: var(--e3); margin: var(--e4) 0; }
-#drive-resultado { padding-left: var(--e5); font-size: 12.5px; line-height: 1.6; }
-#drive-resultado li { margin: var(--e1) 0; }
 #panel-drive .tenue { font-size: 12px; line-height: 1.5; }
 
 /* =============================================================================================
@@ -846,8 +844,6 @@ body[data-vista="lector"] #barra-seleccion:not([hidden]) {
 #globo-nota .color-amplio { width: 30px; height: 30px; }
 #globo-nota .estilo-marca { min-height: 30px; font-size: 14px; padding: 0 var(--e2); }
 #btn-borrar-nota { margin-left: auto; border-color: transparent; box-shadow: none; background: transparent; color: var(--tenue); }
-/* Al primer toque, «Borrar» se vuelve un sello de advertencia */
-#btn-borrar-nota.armado { color: var(--acento); border: 1.5px solid var(--acento); background: var(--superficie); transform: rotate(-2deg); }
 /* Cerrar: en la esquina de la ficha */
 #btn-cerrar-globo {
   position: absolute;
@@ -1032,7 +1028,21 @@ html[data-modo="oscuro"] foliate-view { --overlayer-highlight-opacity: 0.3; --ov
   border-left: 2px solid var(--acento);
 }
 #btn-borrar-capitulo { align-self: flex-end; }
-#btn-borrar-capitulo.armado, #error-notas { color: var(--acento); }
+/* Flota: si ocupara sitio, el libro se recolocaría y ese movimiento borraría el mensaje al instante. */
+#error-notas {
+  position: fixed;
+  z-index: 25;
+  top: 30dvh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--e4));
+  margin: 0;
+  padding: var(--e3);
+  color: var(--acento);
+  background: var(--papel);
+  border: 1px solid var(--acento);
+}
 #lista-cuaderno { list-style: none; margin: 0; padding: 0; overflow: auto; }
 .entrada-cuaderno {
   display: flex;
@@ -1105,6 +1115,45 @@ body[data-vista="lector"] #aviso-version { top: calc(env(safe-area-inset-top) + 
 #btn-anotar-marcador strong { color: var(--acento); }
 body.barras-visibles :is(#esquina-pagina, #btn-anotar-marcador),
 body[data-vista="lector"]:has(#barra-seleccion:not([hidden])) :is(#barra, #aviso-version, #esquina-pagina) { visibility: hidden; }
+
+/* PROVISIONAL · 013. El aviso de «Deshacer» va abajo, sobre lo que esté flotando ahí. */
+#aviso-deshacer:not([hidden]) {
+  --piso: var(--e2);
+  position: fixed;
+  z-index: 25; /* por encima de las hojas: también se deshace con el cuaderno o el cajón abiertos */
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + var(--piso));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  padding-left: var(--e3);
+  background: var(--papel);
+  border: 1px solid var(--tinta);
+  box-shadow: 2px 2px 0 var(--tinta);
+  font-size: 14px;
+  white-space: nowrap;
+}
+#btn-deshacer { min-height: 48px; border: 0; box-shadow: none; color: var(--acento); }
+body.barras-visibles #aviso-deshacer { --piso: calc(var(--alto-controles) + var(--e2)); }
+/* Encima de «Volver a donde ibas» y de las flechas de la lupa. */
+body:has(#volver-salto:not([hidden])) #aviso-deshacer {
+  --piso: calc(var(--alto-controles) + 50px + var(--e4));
+}
+body.barras-visibles:has(#navegar-busqueda:not([hidden])) #aviso-deshacer {
+  --piso: calc(var(--alto-controles) + var(--toque) + 50px + var(--e4) + var(--e2));
+}
+/* Si abajo hay una hoja o la barra de selección, sube para no tapar sus botones. */
+body[data-hojas="abajo"]:has(.hoja:not([hidden])) #aviso-deshacer,
+body:has(#barra-seleccion:not(.arriba):not([hidden])) #aviso-deshacer {
+  --techo: var(--e2);
+  top: calc(env(safe-area-inset-top) + var(--techo));
+  bottom: auto;
+}
+body.barras-visibles[data-hojas="abajo"]:has(.hoja:not([hidden])) #aviso-deshacer { --techo: 58px; }
+body.barras-visibles[data-hojas="abajo"]:has(.hoja:not([hidden])):has(#volver-salto:not([hidden])) #aviso-deshacer {
+  --techo: calc(58px + 50px + var(--e2));
+}
 
 /* También en vertical dejamos libre el extremo que se está moviendo. */
 body[data-vista="lector"] #barra-seleccion.arriba:not([hidden]) {
@@ -1244,17 +1293,17 @@ body[data-vista="biblioteca"] #regla-lectura { visibility: hidden; }
 .regla-marca { width: 3px; height: 10px; background: var(--color); }
 .regla-marca[data-con-nota="true"] { height: 15px; }
 .regla-actual { width: 4px; height: 18px; background: var(--tinta); }
-#btn-volver-salto {
+#volver-salto {
   position: fixed;
   z-index: 16;
   left: calc(env(safe-area-inset-left) + var(--e2));
   bottom: calc(env(safe-area-inset-bottom) + var(--alto-controles) + var(--e2));
 }
-body[data-hojas="abajo"]:has(.hoja:not([hidden])) #btn-volver-salto {
+body[data-hojas="abajo"]:has(.hoja:not([hidden])) #volver-salto {
   top: calc(env(safe-area-inset-top) + 58px);
   bottom: auto;
 }
-body:has(#barra-seleccion:not([hidden]), #hoja-cajon-libro:not([hidden])) #btn-volver-salto { visibility: hidden; }
+body:has(#barra-seleccion:not([hidden]), #hoja-cajon-libro:not([hidden])) #volver-salto { visibility: hidden; }
 
 /* PROVISIONAL · 007. La lupa comparte la hoja del cajón. Solo la lista se desplaza. */
 #hoja-busqueda {
@@ -1320,11 +1369,11 @@ body[data-hojas="abajo"] #hoja-busqueda {
 body.barras-visibles #navegar-busqueda:not([hidden]) {
   bottom: calc(env(safe-area-inset-bottom) + var(--alto-controles) + var(--e2));
 }
-body.barras-visibles:has(#navegar-busqueda:not([hidden])) #btn-volver-salto {
+body.barras-visibles:has(#navegar-busqueda:not([hidden])) #volver-salto {
   bottom: calc(env(safe-area-inset-bottom) + var(--alto-controles) + var(--toque) + var(--e4));
 }
 body:has(.hoja:not([hidden])) #navegar-busqueda:not([hidden]),
-body:has(#hoja-busqueda:not([hidden])) #btn-volver-salto { visibility: hidden; }
+body:has(#hoja-busqueda:not([hidden])) #volver-salto { visibility: hidden; }
 
 /* ESPINA (tarea 011) */
 /* Medidas y trazos del prototipo A, aislados de las hojas y botones del lector. */
@@ -1345,7 +1394,8 @@ body:has(#hoja-busqueda:not([hidden])) #btn-volver-salto { visibility: hidden; }
 #espina button:focus-visible, #espina [role="button"]:focus-visible { outline-offset: -2px; }
 #espina:not(.vertical) .girar { display: none; }
 #espina.vertical .pantalla { transform-origin: 0 0; transform: translateX(var(--ancho)) rotate(90deg); }
-#espina .girar { pointer-events: none; white-space: nowrap; }
+#espina .girar { white-space: nowrap; }
+#espina .girar[hidden] { display: none; }
 #espina .pantalla { position: relative; background: var(--papel); color: var(--tinta); overflow: hidden; display: flex; flex-direction: column; }
 #espina .girar {
   position: absolute; left: 50%; top: 18px; transform: translateX(-50%) rotate(-2deg); z-index: 20;
@@ -1365,7 +1415,6 @@ body:has(#hoja-busqueda:not([hidden])) #btn-volver-salto { visibility: hidden; }
 #espina .tel .barra-espina { height: 34px; padding: 0 14px; }
 #espina .barra-espina button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-transform: uppercase; letter-spacing: .06em; }
 #espina .barra-espina .titulo { flex: 1; font-family: var(--letra-pagina); font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#espina .barra-espina .volver-libro { color: var(--apoyo); }
 #espina .interruptor { display: inline-flex; border: 1.5px solid var(--tinta); }
 #espina .interruptor button { padding: 3px 9px; color: var(--tenue); }
 #espina .interruptor button.activo { background: var(--tinta); color: var(--papel); }
@@ -1428,7 +1477,8 @@ body:has(#hoja-busqueda:not([hidden])) #btn-volver-salto { visibility: hidden; }
 #espina .abierto .lamina { position: relative; }
 #espina .mini { position: absolute; left: 12px; top: 8px; z-index: 6; background: var(--papel); border: 1px solid var(--borde); padding: 4px 6px; cursor: pointer; }
 #espina .mini small { display: block; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); margin-bottom: 2px; }
-#espina .modo-cap { position: absolute; right: 12px; top: 8px; z-index: 6; display: inline-flex; border: 1.5px solid var(--tinta); background: var(--papel); }
+#espina .acciones-cap { position: absolute; right: 12px; top: 8px; z-index: 6; display: flex; gap: 8px; }
+#espina .modo-cap { display: inline-flex; border: 1.5px solid var(--tinta); background: var(--papel); }
 #espina .modo-cap button { font: inherit; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--tenue); background: none; border: 0; padding: 4px 10px; cursor: pointer; }
 #espina .modo-cap button.activo { background: var(--tinta); color: var(--papel); }
 #espina .titulo-cap { position: absolute; font-family: var(--letra-pagina); font-size: 30px; line-height: 1; color: var(--tinta); pointer-events: none; }
@@ -1460,7 +1510,7 @@ body:has(#hoja-busqueda:not([hidden])) #btn-volver-salto { visibility: hidden; }
 #espina .ficha-cita.desplegada .ir { background: var(--acento); color: var(--papel); border: 1.5px solid var(--tinta); box-shadow: 2px 2px 0 var(--tinta); }
 #espina .ficha-cita.desplegada .cerrar { background: none; border: 0; color: var(--tenue); }
 /* Leer: el capítulo como relato, completo y en orden */
-#espina .leer { position: absolute; inset: 0; overflow-y: auto; padding: 48px 0 30px; }
+#espina .leer { position: absolute; inset: 0; overflow-y: auto; padding: 62px 0 30px; }
 #espina .leer .col { max-width: 640px; margin: 0 auto; padding: 0 22px; }
 #espina .leer h2 { font-family: var(--letra-pagina); font-weight: 400; font-size: 34px; margin: 0 0 4px; }
 #espina .leer h2 small { display: block; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); }
@@ -1476,7 +1526,6 @@ body:has(#hoja-busqueda:not([hidden])) #btn-volver-salto { visibility: hidden; }
 #espina .leer .margen .cuerpo { border-left: 2px solid var(--tinta); padding-left: 10px; font-style: italic; }
 #espina .leer .rotulo { margin-right: 6px; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
 #espina .barra-espina button { white-space: nowrap; min-height: 28px; }
-#espina .barra-espina .interruptor button { min-height: 22px; padding: 3px 9px; }
 #espina .pestana-cap:active { transform: translateX(-50%); }
 #espina .cabeza, #espina .ficha-cita, #espina .leer { overflow-wrap: anywhere; }
 #espina .cabeza p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1496,3 +1545,157 @@ body:has(#hoja-busqueda:not([hidden])) #btn-volver-salto { visibility: hidden; }
 #espina .ficha-cita .acciones button { min-height: 34px; }
 #espina .entrada:focus-visible { outline-offset: 2px; }
 #espina .preparando { margin-top: 72px; text-align: center; color: var(--tenue); }
+
+/* =============================================================================================
+   PROVISIONAL · 014. Comportamiento de las propuestas de experiencia 2 a 14 (docs/ux/).
+   Solo lo necesario para usarlas; el acabado es de la sesión de diseño.
+   ============================================================================================= */
+#zona-lectura { transition: transform 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { #zona-lectura { transition: none; } }
+
+/* Volver: flota recién saltado. Después de leer allí, solo acompaña a las barras. */
+#volver-salto:not([hidden]) {
+  display: flex;
+  background: var(--papel);
+  border: 1px solid var(--tinta);
+  box-shadow: 2px 2px 0 var(--tinta);
+}
+#volver-salto button { min-height: 48px; border: 0; box-shadow: none; }
+#btn-quedarse, #btn-cerrar-avance { min-width: 48px; padding: 0; }
+body:not(.barras-visibles) #volver-salto[data-estado="guardado"] { display: none; }
+body:has(.hoja:not([hidden])) #volver-salto[data-estado="guardado"] { visibility: hidden; }
+
+#aviso-avance:not([hidden]) {
+  position: fixed;
+  z-index: 14;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + var(--alto-controles) + var(--e2));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--e2));
+  padding-left: var(--e3);
+  background: var(--papel);
+  border: 1px solid var(--tinta);
+  box-shadow: 2px 2px 0 var(--tinta);
+  font-size: 14px;
+}
+#aviso-avance button { min-height: 48px; border: 0; box-shadow: none; white-space: nowrap; }
+#btn-ir-avance { color: var(--acento); }
+body[data-vista="biblioteca"] #aviso-avance,
+body:has(.hoja:not([hidden]), #barra-seleccion:not([hidden]), #volver-salto:not([hidden])) #aviso-avance { display: none; }
+
+/* Índice */
+#lista-indice { list-style: none; margin: 0; padding: 0; }
+#lista-indice li { padding-left: calc(var(--nivel) * var(--e4)); border-bottom: 1px solid var(--borde); }
+.linea-indice {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--e3) var(--e2);
+  text-align: left;
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: normal;
+  font: 17px/1.3 var(--letra-pagina);
+  border: 0;
+  border-left: 3px solid transparent;
+  box-shadow: none;
+  background: transparent;
+}
+span.linea-indice { color: var(--tenue); font-style: italic; }
+.linea-indice[aria-current] { border-left-color: var(--acento); color: var(--acento); font-weight: 600; }
+#hoja-indice > header {
+  position: sticky;
+  top: calc(-1 * var(--e3));
+  z-index: 1;
+  background: var(--superficie);
+}
+
+/* La regla se arrastra: el gesto es suyo y no del navegador. */
+#regla-lectura { touch-action: none; user-select: none; }
+#regla-lectura.arrastrando::after {
+  content: "";
+  position: absolute;
+  left: calc(100% * var(--arrastre, 0));
+  top: 30%;
+  width: 6px;
+  height: 26px;
+  background: var(--acento);
+  transform: translate(-50%, -50%);
+}
+#aviso-regla:not([hidden]) {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + var(--e4));
+  transform: translateX(-50%);
+  max-width: min(80vw, 420px);
+  padding: var(--e2) var(--e3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--papel);
+  border: 1px solid var(--tinta);
+  box-shadow: 2px 2px 0 var(--tinta);
+  font: 16px var(--letra-pagina);
+}
+
+/* Nota al pie: del tamaño de su texto */
+#texto-nota-pie { font: 17px/1.45 var(--letra-pagina); overflow-wrap: anywhere; }
+#texto-nota-pie > :first-child { margin-top: 0; }
+#btn-ir-nota-pie { align-self: flex-end; min-height: 48px; }
+
+/* Con el teléfono girado, la nota ocupa el lado contrario al pasaje. */
+@media (max-height: 540px) and (orientation: landscape) {
+  body[data-hojas="abajo"] :is(#globo-nota, #hoja-nota-pie):not([hidden]) {
+    top: env(safe-area-inset-top);
+    bottom: env(safe-area-inset-bottom);
+    width: 50vw;
+    max-height: none;
+    margin: 0;
+  }
+  body[data-hojas="abajo"][data-lado="izquierda"] :is(#globo-nota, #hoja-nota-pie):not([hidden]) { left: 0; right: auto; }
+  body[data-hojas="abajo"][data-lado="derecha"] :is(#globo-nota, #hoja-nota-pie):not([hidden]) { left: auto; right: 0; }
+  body.barras-visibles[data-hojas="abajo"] :is(#globo-nota, #hoja-nota-pie):not([hidden]) {
+    top: calc(env(safe-area-inset-top) + 54px);
+    bottom: calc(env(safe-area-inset-bottom) + var(--alto-controles));
+  }
+}
+
+/* Aa: lo de todos los días a la vista y el resto plegado */
+body[data-hojas="lateral"] #panel-pagina:not([hidden]) { max-height: none; }
+#mas-ajustes > summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-size: 13px; }
+#mas-ajustes > summary::before { content: "+"; width: 1.5em; font-size: 18px; color: var(--acento); }
+#mas-ajustes[open] > summary::before { content: "−"; }
+
+/* Drive */
+.muestra-color {
+  display: inline-block;
+  width: 28px;
+  height: 18px;
+  margin-right: var(--e2);
+  vertical-align: middle;
+  background: var(--color);
+  border: 1px solid var(--borde);
+}
+#btn-desconectar { white-space: normal; }
+
+/* Zonas de toque de 48 px (accesibilidad de Android). El dibujo puede ser más pequeño. */
+.hoja > header > button[aria-label], .hoja-notas > header > button[aria-label],
+#btn-cerrar-pagina, #btn-cerrar-globo, #btn-cerrar-busqueda { min-width: 48px; min-height: 48px; }
+#hoja-cajon-libro > header > button { min-width: 48px; min-height: 48px; }
+#globo-nota { padding-right: max(var(--e5), 0px); }
+#globo-nota .color-paleta, #globo-nota .color-amplio { position: relative; width: 36px; height: 36px; margin: 6px 2px; }
+#globo-nota .color-paleta::before { content: ""; position: absolute; inset: -7px; } /* 6 px y el borde */
+#globo-nota .estilo-marca, #btn-borrar-nota { min-height: 48px; }
+.libro-quitar { min-height: 48px; bottom: 0; }
+#espina .barra-espina, #espina .tel .barra-espina { height: 50px; }
+#espina .barra-espina .interruptor button { min-height: 47px; min-width: 64px; padding: 3px 12px; }
+#espina .modo-cap button, #espina .acciones-cap > button { min-height: 47px; padding: 4px 12px; cursor: pointer; }
+#espina .acciones-cap > button {
+  background: var(--papel); border: 1.5px solid var(--tinta);
+  font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase;
+}
+#espina .mini { min-height: 50px; }
+#espina .ficha-cita.desplegada .acciones button { min-height: 48px; }

@@ -11,6 +11,9 @@ import { ArrastreSeleccion, primeraPalabra, seleccionarRango, PULSACION_MS, TOLE
 import { grupoDeSeccion, masAdelante, type Coincidencia, type GrupoBusqueda } from "./core/busqueda";
 import type { CapituloLibro } from "./core/mapa";
 import type { Ancla, EstiloMarca, Nota } from "./core/notas";
+import { RuedaPagina } from "./core/rueda";
+import { Saltos, type EstadoSalto, type Partida } from "./core/saltos";
+import { leerNotaAlPie } from "./nota-al-pie";
 
 // foliate-js está escrito en JavaScript y no trae "tipos" de TypeScript.
 // Aquí describimos solo la parte que usamos, para que TypeScript nos ayude a no equivocarnos.
@@ -18,7 +21,7 @@ export interface Ubicacion {
   fraction?: number; // avance en el libro, de 0 a 1
   cfi?: string; // posición exacta en formato estándar EPUB (CFI)
   range?: Range; // texto visible de esta página
-  tocItem?: { label?: string }; // capítulo actual según el índice
+  tocItem?: { label?: string; href?: string }; // capítulo actual según el índice
   section?: { current: number }; // índice del documento en el EPUB
 }
 
@@ -32,6 +35,14 @@ interface EntradaIndice {
   subitems?: EntradaIndice[];
 }
 
+/** Una línea del índice que se muestra en pantalla. */
+export interface LineaIndice {
+  etiqueta: string;
+  href?: string; // las entradas sin destino solo agrupan a las que llevan debajo
+  nivel: number;
+  actual: boolean;
+}
+
 interface VistaFoliate extends HTMLElement {
   open(libro: Blob): Promise<void>;
   init(opciones: { lastLocation?: string; showTextStart?: boolean }): Promise<void>;
@@ -41,6 +52,7 @@ interface VistaFoliate extends HTMLElement {
   next(): Promise<void>;
   prev(): Promise<void>;
   goTo(destino: string | number): Promise<unknown>;
+  goToFraction(fraccion: number): Promise<void>;
   resolveCFI(cfi: string): { index: number; anchor?: (doc: Document) => Range };
   lastLocation?: Ubicacion;
   getCFI(index: number, range?: Range): string;
@@ -57,7 +69,7 @@ interface VistaFoliate extends HTMLElement {
     metadata?: { title?: string | Record<string, string> };
     toc?: EntradaIndice[];
     sections: { createDocument?(): Promise<Document>; linear?: string }[];
-    resolveHref(href: string): { index: number } | null;
+    resolveHref(href: string): { index: number; anchor?(doc: Document): unknown } | null;
   };
   renderer: HTMLElement & {
     getContents(): { doc: Document; index: number; overlayer?: {
@@ -85,11 +97,28 @@ export interface EventosLector {
   alSeleccionar?(seleccion: Seleccion | null): void; // null = ya no hay nada seleccionado
   alTocarMarca?(cfi: string): void;
   alTocarCentro?(): void;
-  alPasarPagina?(): void;
-  alCambiarSalto?(activo: boolean): void;
+  alTocarLado?(): void;
+  /** Se pidió otra página con un botón, una tecla o la rueda, y todavía no ha terminado de llegar. */
+  alEmpezarPagina?(): void;
+  /**
+   * `manual`: la pasó la persona. También cambia al girar, al saltar o al cambiar la letra.
+   * `avisada`: antes hubo un alEmpezarPagina.
+   */
+  alPasarPagina?(manual: boolean, avisada: boolean): void;
+  alCambiarSalto?(estado: EstadoSalto): void;
+  /** Se volvió de un salto después de haber leído allí: el avance regresa a donde iba. */
+  alRecuperarLectura?(partida: Partida): void;
+  alAbrirNotaAlPie?(nota: DocumentFragment, irAlli: () => Promise<void>): void;
   alPedirNotas?(): void;
   alPedirBusqueda?(): void;
   alPulsarEscape?(): boolean;
+  hayPanel?(): boolean;
+}
+
+// Las páginas sin un rango de texto solo proporcionan el CFI de su sección.
+function destinoDe(vista: VistaFoliate, destino: string | number) {
+  const soloSeccion = typeof destino === "string" && destino.startsWith("epubcfi(") && !destino.includes("!");
+  return soloSeccion ? vista.resolveCFI(destino).index : destino;
 }
 
 // Cuántos caracteres de contexto se guardan antes y después de la cita (prefijo y sufijo).
@@ -102,7 +131,8 @@ export class Lector {
   // Márgenes, separación, ancho de columna y columnas (los da el panel «Aa», ver tipografia.ts).
   private disposicion: Record<string, string> = { margin: "40px", gap: "6%", "max-inline-size": "720px" };
   private marcas = new Map<string, Marca>(); // por cfi
-  private origenSalto?: string;
+  private saltos = new Saltos();
+  private rueda = new RuedaPagina();
   private pausaLectura = false;
   private fracciones: number[] = [];
   private longitud?: Promise<number>;
@@ -113,6 +143,7 @@ export class Lector {
   private tramos: Ancla[] = [];
   private avanzando = false;
   private pasando: Promise<void> = Promise.resolve();
+  private girando = false; // entre pedir una página y verla en su sitio
   private esperaSeleccion?: ReturnType<typeof setTimeout>;
   private arrastre = new ArrastreSeleccion(
     () => this.avanzando ? undefined : this.vista?.lastLocation?.range,
@@ -153,13 +184,15 @@ export class Lector {
       const seccion = ubicacion.section?.current;
       if (this.vista === vista && (pagina !== paginaAnterior || seccion !== seccionAnterior)) {
         // La navegación, el cambio de fuente y el giro también emiten relocate.
-        // Solo una página pedida por la persona termina la consulta.
-        if (this.pausaLectura && !this.avanzando && (motivo === "page" || motivo === "snap")) {
+        // Solo una página pedida por la persona termina la consulta. Desde ahí
+        // vuelve a contar la lectura, pero «Volver» sigue disponible.
+        const manual = !this.avanzando && (motivo === "page" || motivo === "snap");
+        if (this.pausaLectura && manual) {
           this.pausaLectura = false;
-          this.origenSalto = undefined;
-          this.eventos.alCambiarSalto?.(false);
+          this.saltos.leer();
+          this.eventos.alCambiarSalto?.(this.saltos.estado);
         }
-        this.eventos.alPasarPagina?.();
+        this.eventos.alPasarPagina?.(manual, this.girando);
       }
       paginaAnterior = pagina;
       seccionAnterior = seccion;
@@ -173,10 +206,21 @@ export class Lector {
       this.escucharToques(doc, vista);
       this.escucharSeleccion(doc, index);
       this.arrastre.escuchar(doc);
+      doc.addEventListener("wheel", ev => this.girarRueda(ev), { passive: true });
     });
+    // El iframe no comparte sus eventos: los márgenes de la página se escuchan aparte.
+    vista.addEventListener("wheel", ev => this.girarRueda(ev), { passive: true });
     // Los márgenes y la separación entre columnas quedan fuera del iframe.
     vista.addEventListener("click", ev => {
       if (!ev.defaultPrevented && !this.docSeleccion && ev.detail) this.tocar(vista, ev.clientX);
+    });
+    // Foliate iría directamente al destino y ese movimiento contaría como lectura.
+    // Un enlace interno es una consulta: se abre como nota al pie o como un salto.
+    vista.addEventListener("link", ev => {
+      if (ev.defaultPrevented) return;
+      ev.preventDefault();
+      const { a, href } = (ev as CustomEvent<{ a: Element; href: string }>).detail;
+      void this.abrirEnlace(vista, a, href);
     });
     // foliate pide las marcas de cada capítulo cuando lo dibuja: se las damos todas y él
     // pinta solo las que caen en ese capítulo.
@@ -213,6 +257,8 @@ export class Lector {
       motivo = (ev as CustomEvent<{ reason: string }>).detail.reason;
     }, true);
     vista.renderer.setAttribute("flow", "paginated");
+    // La página termina de deslizarse en vez de saltar al soltar el dedo.
+    vista.renderer.toggleAttribute("animated", !matchMedia("(prefers-reduced-motion: reduce)").matches);
     for (const [nombre, valor] of Object.entries(this.disposicion)) vista.renderer.setAttribute(nombre, valor);
     vista.renderer.setStyles?.(this.estilos);
     await vista.init({ lastLocation: posicion, showTextStart: !posicion });
@@ -252,6 +298,21 @@ export class Lector {
     };
     recorrer(vista.book.toc ?? []);
     return [...porInicio.values()].sort((a, b) => a.fraccion - b.fraccion);
+  }
+
+  /** El índice del EPUB tal como viene, con sus niveles y el capítulo actual señalado. */
+  indice(): LineaIndice[] {
+    const actual = this.vista?.lastLocation?.tocItem;
+    const lineas: LineaIndice[] = [];
+    const recorrer = (entradas: EntradaIndice[], nivel: number) => {
+      for (const entrada of entradas) {
+        const etiqueta = entrada.label?.trim();
+        if (etiqueta) lineas.push({ etiqueta, href: entrada.href, nivel, actual: !!actual && entrada === actual });
+        if (entrada.subitems) recorrer(entrada.subitems, etiqueta ? nivel + 1 : nivel);
+      }
+    };
+    recorrer(this.vista?.book.toc ?? [], 0);
+    return lineas;
   }
 
   /** Foliate da el final de la página. En el límite exacto manda la sección
@@ -361,8 +422,11 @@ export class Lector {
     if (!vista) return;
     const turno = this.consulta = Symbol();
     const capitulos = this.capitulos();
-    const actual = this.fraccionActual;
-    const pagina = this.ubicacionActual();
+    // Mientras se pueda «Volver», el límite es el sitio de lectura y no la página
+    // consultada: saltar adelante no debe destapar lo que aún no se ha leído.
+    const partida = this.saltos.primera;
+    const actual = partida?.fraccion ?? this.fraccionActual;
+    const pagina = partida ? partida.pagina : this.ubicacionActual();
     const iterador = vista.search({
       query: texto, matchCase: false, matchDiacritics: false, matchWholeWords: false,
       drawOptions: { color: "var(--apoyo)", width: 1.4 },
@@ -434,32 +498,94 @@ export class Lector {
     await this.saltarAUbicacion(nota.tipo === "nota_capitulo" ? this.vista.resolveCFI(cfi).index : cfi);
   }
 
-  // También sirve para la lupa y la espina. Ningún salto sustituye el origen del primero.
-  async saltarAUbicacion(destino: string | number) {
+  // También sirve para la lupa, la espina, el índice y los enlaces del libro.
+  saltarAUbicacion(destino: string | number) {
+    return this.saltar(vista => vista.goTo(destinoDe(vista, destino)));
+  }
+
+  /** Al soltar la regla del pie: un punto cualquiera del libro, de 0 a 1. */
+  saltarAFraccion(fraccion: number) {
+    return this.saltar(async vista => {
+      await vista.goToFraction(fraccionValida(fraccion));
+      return true;
+    });
+  }
+
+  /** El comienzo de un capítulo de la espina, que solo conoce su fracción. */
+  saltarACapitulo(fraccion: number) {
+    const seccion = this.fracciones.indexOf(fraccion);
+    return seccion < 0 ? this.saltarAFraccion(fraccion) : this.saltarAUbicacion(seccion);
+  }
+
+  private async saltar(mover: (vista: VistaFoliate) => Promise<unknown>) {
     const vista = this.vista;
     await this.pasando;
     if (!vista || vista !== this.vista) return;
-    const origen = this.origenSalto ?? this.paginaActual()?.ancla.cfi;
-    if (!origen) throw new Error("No se pudo recordar la página de partida.");
+    const partida = this.partidaActual();
+    if (!partida) throw new Error("No se pudo recordar la página de partida.");
     const pausaAnterior = this.pausaLectura;
     this.pausaLectura = true;
     try {
-      if (!await vista.goTo(destino)) throw new Error("No se encontró la posición de la nota.");
+      if (!await mover(vista)) throw new Error("No se encontró esa posición en el libro.");
       if (this.vista !== vista) return;
-      this.origenSalto = origen;
-      this.eventos.alCambiarSalto?.(true);
+      this.saltos.saltar(partida);
+      this.eventos.alCambiarSalto?.(this.saltos.estado);
     } catch (error) {
       if (this.vista === vista) this.pausaLectura = pausaAnterior;
       throw error;
     }
   }
 
+  private partidaActual(): Partida | undefined {
+    const pagina = this.paginaActual();
+    return pagina ? {
+      cfi: pagina.ancla.cfi, pagina: this.ubicacionActual(), fraccion: pagina.ancla.fraccion,
+      capitulo: this.vista?.lastLocation?.tocItem?.label,
+    } : undefined;
+  }
+
   async volverDelSalto() {
-    if (!this.origenSalto) return;
-    await this.irAMarcador(this.origenSalto);
-    this.origenSalto = undefined;
+    const partida = this.saltos.ultima;
+    if (!partida) return;
+    const pausaAnterior = this.pausaLectura;
     // Seguir sin registrar los avisos tardíos de paginación hasta el próximo paso manual.
-    this.eventos.alCambiarSalto?.(false);
+    this.pausaLectura = true;
+    try {
+      await this.irAMarcador(partida.cfi);
+    } catch (error) {
+      this.pausaLectura = pausaAnterior;
+      throw error;
+    }
+    const seLeyoAlli = this.saltos.volver();
+    this.eventos.alCambiarSalto?.(this.saltos.estado);
+    if (seLeyoAlli) this.eventos.alRecuperarLectura?.(partida);
+  }
+
+  /** «Me quedo aquí»: se olvida el camino de vuelta y esta página ya cuenta como lectura. */
+  quedarseAqui() {
+    if (!this.saltos.ultima) return;
+    this.saltos.olvidar();
+    this.pausaLectura = false;
+    this.eventos.alCambiarSalto?.(null);
+    const ubicacion = this.vista?.lastLocation;
+    if (ubicacion) this.eventos.alMoverse(ubicacion);
+  }
+
+  /** Por dónde va la lectura, aunque se esté consultando otra página. */
+  get fraccionDeLectura() {
+    return this.saltos.primera?.fraccion ?? this.ultimaFraccion;
+  }
+
+  private async abrirEnlace(vista: VistaFoliate, enlace: Element, href: string) {
+    try {
+      const nota = await leerNotaAlPie(vista.book, enlace, href);
+      if (vista !== this.vista) return;
+      const ir = () => this.saltarAUbicacion(href);
+      if (nota && this.eventos.alAbrirNotaAlPie) this.eventos.alAbrirNotaAlPie(nota, ir);
+      else await ir();
+    } catch (error) {
+      console.error("No se pudo seguir el enlace del libro", error);
+    }
   }
 
   /** El CFI sin rango identifica la sección aunque cambie la página o el tamaño de letra. */
@@ -501,9 +627,46 @@ export class Lector {
   async irAMarcador(cfi: string) {
     const vista = this.vista;
     if (!vista) return;
-    // Las páginas sin un rango de texto solo proporcionan el CFI de su sección.
-    const destino = cfi.includes("!") ? cfi : vista.resolveCFI(cfi).index;
-    if (!await vista.goTo(destino)) throw new Error("No se encontró la página del marcador.");
+    if (!await vista.goTo(destinoDe(vista, cfi))) throw new Error("No se encontró la página del marcador.");
+  }
+
+  /**
+   * La columna de texto que se está leyendo, medida desde el borde de la página. Con dos
+   * columnas es la del pasaje, o la primera si no hay pasaje. `pasaje` es su centro.
+   */
+  columna(cfi?: string): { izquierda: number; derecha: number; pasaje?: number } | undefined {
+    const rango = this.vista?.lastLocation?.range;
+    const marco = rango?.startContainer.ownerDocument?.defaultView?.frameElement;
+    if (!rango || !marco) return;
+    const ancho = this.contenedor.clientWidth;
+    const origen = marco.getBoundingClientRect().left - this.contenedor.getBoundingClientRect().left;
+    const cajas = (r: Range) => Array.from(r.getClientRects(), c => ({ izquierda: c.left + origen, derecha: c.right + origen }))
+      .filter(c => c.derecha - c.izquierda > 1 && c.derecha > 0 && c.izquierda < ancho);
+    let lineas = cajas(rango);
+    if (!lineas.length) return;
+    let pasaje: number | undefined;
+    if (cfi) {
+      try {
+        const destino = this.vista!.resolveCFI(cfi);
+        const doc = this.vista!.renderer.getContents().find(c => c.index === destino.index)?.doc;
+        const [primera] = doc && destino.anchor ? cajas(destino.anchor(doc)) : [];
+        if (primera) pasaje = (primera.izquierda + primera.derecha) / 2;
+      } catch {
+        // Un marcador o un capítulo no señalan un pasaje: vale la primera columna.
+      }
+    }
+    // Hay dos columnas cuando ninguna línea cruza el centro de la página.
+    const centro = ancho / 2;
+    if (!lineas.some(c => c.izquierda < centro - 1 && c.derecha > centro + 1)) {
+      const enPrimera = (pasaje ?? 0) < centro;
+      const mitad = lineas.filter(c => enPrimera ? c.derecha <= centro + 1 : c.izquierda >= centro - 1);
+      if (mitad.length) lineas = mitad;
+    }
+    return {
+      izquierda: Math.min(...lineas.map(c => c.izquierda)),
+      derecha: Math.max(...lineas.map(c => c.derecha)),
+      pasaje,
+    };
   }
 
   /** Dibuja (o vuelve a dibujar, si cambió de color o estilo) una marca. */
@@ -525,6 +688,10 @@ export class Lector {
     this.docSeleccion?.getSelection()?.removeAllRanges();
     this.docSeleccion = null;
     this.eventos.alSeleccionar?.(null);
+  }
+
+  get haySeleccion() {
+    return !!this.docSeleccion;
   }
 
   get puedeContinuarSeleccion() {
@@ -611,9 +778,13 @@ export class Lector {
   private pasar(accion: "prev" | "next" | "goLeft" | "goRight") {
     const vista = this.vista;
     if (!vista) return;
-    this.pasando = this.pasando.then(() => {
-      if (vista === this.vista && !this.docSeleccion) return vista[accion]();
-    }).catch(error => console.error("No se pudo pasar de página", error));
+    this.pasando = this.pasando.then(async () => {
+      if (vista !== this.vista || this.docSeleccion) return;
+      this.girando = true;
+      this.eventos.alEmpezarPagina?.();
+      await vista[accion]();
+    }).catch(error => console.error("No se pudo pasar de página", error))
+      .finally(() => { if (vista === this.vista) this.girando = false; });
     return this.pasando;
   }
 
@@ -623,6 +794,15 @@ export class Lector {
 
   siguiente() {
     return this.pasar("goRight");
+  }
+
+  private girarRueda(ev: WheelEvent) {
+    // Con Ctrl la rueda es zoom; con un panel abierto la página espera.
+    if (ev.ctrlKey || this.docSeleccion || this.eventos.hayPanel?.()) return;
+    // Algunos ratones cuentan en líneas y no en píxeles.
+    const delta = (ev.deltaY || ev.deltaX) * (ev.deltaMode === 1 ? 33 : 1);
+    const sentido = this.rueda.mover(delta, ev.timeStamp);
+    if (sentido) void this.pasar(sentido > 0 ? "next" : "prev");
   }
 
   teclado(ev: KeyboardEvent) {
@@ -668,6 +848,7 @@ export class Lector {
     // El iframe puede medir muchas páginas. Solo cuenta el tercio visible en la pantalla.
     // Los lados quedan libres para tocar texto. Foliate se encarga del deslizamiento.
     if (esToqueCentral(x - rect.left, rect.width)) this.eventos.alTocarCentro?.();
+    else this.eventos.alTocarLado?.();
   }
 
   private escucharToques(doc: Document, vista: VistaFoliate) {
@@ -765,9 +946,10 @@ export class Lector {
     this.fracciones = [];
     this.longitud = undefined;
     this.pausaLectura = false;
-    this.origenSalto = undefined;
-    this.eventos.alCambiarSalto?.(false);
+    this.saltos.olvidar();
+    this.eventos.alCambiarSalto?.(null);
     this.pasando = Promise.resolve();
+    this.girando = false;
     this.docSeleccion = null;
   }
 }

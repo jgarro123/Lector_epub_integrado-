@@ -6,6 +6,10 @@ Integrar: sí
 Publicar: no
 Orden: antes de la 008
 
+> **Cambio del 2026-12-21.** El punto 1 (antispoiler tras un salto) ya está hecho en la tarea 014, con otra regla: el
+> límite sigue en el punto de partida mientras exista «Volver a donde ibas», también después de pasar página. No lo
+> rehagas ni pruebes el segundo criterio de aceptación. Quedan los puntos 2, 3 y 4.
+
 ## Objetivo
 Corregir lo que salió en la revisión del 2026-12-21 de las tareas 003, 006, 007, 009 y 011. Son cuatro ajustes
 pequeños. El primero es el importante: hoy la lupa puede revelar pasajes que Juan no ha leído.

@@ -89,6 +89,25 @@ export async function registrarLectura(
   ahora = new Date(),
 ): Promise<void> {
   if (ubicacion.fraccion !== undefined && !Number.isFinite(ubicacion.fraccion)) return;
+  await guardarPosicion(libroId, ubicacion, dispositivoId, ahora);
+  // Sin fracción (por ejemplo, una posición migrada de la v0.1) no sabemos qué tramo se leyó.
+  if (ubicacion.fraccion === undefined) return;
+  const previo = await cargarDiaDeLectura(libroId, diaLocal(ahora), dispositivoId);
+  await guardarDiaDeLectura(
+    acumularLectura(previo, { libroId, fraccion: ubicacion.fraccion, momento: ahora, dispositivoId }),
+  );
+}
+
+/**
+ * Guarda solo la posición, sin sumar un día de lectura. Sirve para recuperar el avance
+ * al volver de un salto: regresar a la página de antes no es leerla otra vez.
+ */
+export async function guardarPosicion(
+  libroId: string,
+  ubicacion: { cfi: string; fraccion?: number; capitulo?: string },
+  dispositivoId: string,
+  ahora = new Date(),
+): Promise<void> {
   await guardarProgreso({
     libroId,
     cfi: ubicacion.cfi,
@@ -97,12 +116,6 @@ export async function registrarLectura(
     leidoEn: ahora.toISOString(),
     dispositivoId,
   });
-  // Sin fracción (por ejemplo, una posición migrada de la v0.1) no sabemos qué tramo se leyó.
-  if (ubicacion.fraccion === undefined) return;
-  const previo = await cargarDiaDeLectura(libroId, diaLocal(ahora), dispositivoId);
-  await guardarDiaDeLectura(
-    acumularLectura(previo, { libroId, fraccion: ubicacion.fraccion, momento: ahora, dispositivoId }),
-  );
 }
 
 /**

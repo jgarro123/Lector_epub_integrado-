@@ -6,7 +6,7 @@
 
 MI lector es un lector de EPUB personal, para Android y PC (Windows). **El lector es el medio; el producto es el sistema de notas**: un conjunto de herramientas de anotación superior, compartido entre todos los dispositivos sin perder nunca nada.
 
-El segundo pilar es **Claude como asistente de lectura**, a través de un servidor MCP: Claude genera notas a partir de consultas (una palabra, un concepto, un hecho histórico), sin spoilers y gastando poco contexto. Más adelante, también construye grafos de personajes.
+El segundo pilar es **Claude como asistente de lectura**, a través de un conector (MCP): se conversa con Claude sobre un pasaje y, al decir «guarda», la nota queda en el libro (§3). Más adelante, también construye grafos de personajes.
 
 La conversación con Claude ocurre en Claude (escritorio o móvil), no dentro de la app. La app y Claude se comunican a través de los datos compartidos en el Drive.
 
@@ -15,7 +15,7 @@ La conversación con Claude ocurre en Claude (escritorio o móvil), no dentro de
 1. **Ninguna nota se pierde.** La sincronización combina nota a nota; nunca sobrescribe un archivo entero con otro.
 2. **Offline-first.** Todo funciona sin conexión y se sincroniza después. La copia local vive en **IndexedDB**, la base de datos interna del navegador de la app (decidido el 2026-12-13, en lugar de SQLite: no añade plugins nativos y ya está probada).
 3. **Google Drive es la copia maestra.** La copia local de cada dispositivo se puede reconstruir desde el Drive.
-4. **Sin spoilers.** Claude nunca ve ni revela texto posterior a donde está el usuario (§3.3).
+4. **Sin spoilers.** La app nunca le envía a Claude texto posterior al párrafo consultado, y le pide no contar lo que viene (§3.6).
 5. **Contexto mínimo.** Las herramientas de Claude devuelven fragmentos pequeños, no capítulos enteros.
 6. **Todo gratis** en uso personal.
 
@@ -34,10 +34,10 @@ La conversación con Claude ocurre en Claude (escritorio o móvil), no dentro de
 
 - **Notas a varias escalas:** subrayado, subrayado con nota, nota al margen (en un punto, sin subrayar), nota de capítulo y **cuaderno del libro** (reflexiones generales).
 - **Longitud libre:** nota breve (se muestra como globo al tocar) o larga (ficha en Markdown).
-- **Etiquetas libres**, sin catálogo fijo. Claude las pone con criterio al crear sus notas (ver §3.4); el usuario puede añadir las suyas si quiere.
+- **Etiquetas libres**, sin catálogo fijo. *Fuera por ahora, también en las notas de Claude (§3.8).*
 - **Enlaces sencillos entre notas**, también entre libros: una nota puede apuntar a otra.
 - **Sección de visualización de notas:** todas las notas de un libro, o de toda la biblioteca, con filtros simples: libro, autor (yo / Claude) y etiqueta.
-- **Notas de Claude** distinguibles a simple vista (§3.4).
+- **Notas de Claude** distinguibles a simple vista (§3.5).
 - Todo vive en la app; exportar se verá más adelante.
 
 ### 2.2.1 Ideas para la Fase 2, en exploración (2026-12-14)
@@ -48,14 +48,14 @@ Vienen del trabajo de diseño (dirección visual «Ficha», ver `docs/diseno.md`
 - **Mapa de notas en espina de pescado** (sustituye a «mapa sobre la barra de progreso» de §2.4). Al tocar la barra del pie se abre una hoja con el libro como espina, los capítulos como vértebras y cada nota como una espina que termina en una fichita. **Incluye todos los subrayados, también los que no tienen nota**: el usuario subraya mucho sin anotar.
 
 - **El registro:** la historia de lectura por años, que «se va rellenando con los años». Cada año es una ficha con 12 meses; cada libro, un renglón con una franja del color de su portada desde el día en que se empezó hasta el último día leído, con rayitas para sus notas y subrayados en la fecha en que se hicieron. Lleva sellos de «Terminado», los libros dejados se ven desvaídos y los abiertos se desvanecen hacia «hoy». Totales: libros, notas, subrayados, terminados y el mes más lector. Habrá una miniatura «Tu año» en la biblioteca.
-- **La regla del pie del lector:** una barra con marcas cada 10 %, las notas como cuadritos y los subrayados como rayitas. Al tocarla se abre la espina de pescado.
+- **La regla del pie del lector:** una barra con marcas cada 10 %, las notas como cuadritos y los subrayados como rayitas. Al tocarla se abre el índice y al arrastrarla se recorre el libro (§8.3, desde el 2026-12-21).
 
 Requisitos de datos que imponen:
-1. **`creadoEn` es inmutable.** No cambia al editar, ni al sincronizar, ni cuando el usuario «se queda» una nota de Claude (§3.4, punto 11). El usuario tiene más ideas que dependen del momento en que se hizo cada nota.
+1. **`creadoEn` es inmutable.** No cambia al editar, ni al sincronizar, ni cuando el usuario corrige una nota de Claude (§3.6). El usuario tiene más ideas que dependen del momento en que se hizo cada nota.
 2. **El ancla guarda también `fraccion`** (de 0 a 1, la posición dentro del libro), para dibujar el mapa sin abrir el libro. La sigue mandando el `cfi`; la fracción es un dato de apoyo.
 3. **`vistaEn` local por nota** (cuándo se mostró por última vez en el cajón). Vive solo en el dispositivo, en una tabla aparte, y no se sincroniza.
 4. **Días de lectura** (tabla `lecturas`, **ya se guarda desde la v0.2.1**): por libro, día local y dispositivo, el tramo leído (`desdeFraccion`–`hastaFraccion`) y los minutos aproximados (las pausas de más de 5 minutos no cuentan). Lo que no se registra el día que pasa no se puede recuperar, por eso se empezó antes que la pantalla. Al quitar un libro, sus días se conservan. Se sincroniza como `lecturas/{dispositivoId}.json` (cada dispositivo aporta sus días).
-5. **Inicio y terminado se deducen** de los días: el primero leído es el inicio; «terminado» será el día en que se llegó al final, **confirmado por el usuario** (llegar al final hojeando no cuenta, por la misma razón que en §3.3). «Dejado» se deduce (sin leer en varios meses).
+5. **Inicio y terminado se deducen** de los días: el primero leído es el inicio; «terminado» será el día en que se llegó al final, **confirmado por el usuario** (llegar al final hojeando no cuenta, por la misma razón que en §3.6). «Dejado» se deduce (sin leer en varios meses).
 6. **Color de cada libro** (`Libro.color`): el dominante de la portada al añadirlo o, sin portada, uno estable derivado del `libroId`.
 7. Para decir «en la tablet», cada dispositivo publica su nombre en `dispositivos/{dispositivoId}.json` (§5).
 
@@ -64,7 +64,7 @@ Requisitos de datos que imponen:
 | Idea | Motivo |
 |---|---|
 | Significado fijo por color y plantillas de paleta | Complejidad que no se quiere en la app; el color es libre |
-| Glosario automático y tarjetas de repaso | Las consultas a Claude son impredecibles; en su lugar, Claude agrupa con etiquetas |
+| Glosario automático y tarjetas de repaso | Las consultas a Claude son impredecibles; se responden conversando con Claude (§3) |
 | Vincular notas a personajes y lugares (entidades) | Complejidad innecesaria |
 | Exportar a Markdown / Obsidian | Más adelante |
 
@@ -92,7 +92,7 @@ Nota
     prefijo/sufijo unas palabras antes y después, para volver a encontrar el texto
                    si la posición falla (enfoque W3C Web Annotation)
   estilo
-    color          hex (libre; las notas de Claude no usan color, ver §3.4)
+    color          hex (libre; las notas de Claude no usan color, ver §3.5)
   contenido        Markdown
   longitud         se deduce del contenido (breve o larga, §8.3): no se guarda
   etiquetas        [ ]  texto libre
@@ -100,8 +100,9 @@ Nota
   respondeA        notaId (opcional): convierte notas sueltas en un hilo
   consulta         solo en tipo consulta:
     pregunta       texto libre (puede ir vacío)
-    estado         pendiente | respondida
-  creadoEn         INMUTABLE: nunca cambia (ni al editar, sincronizar o «quedarse» una nota de Claude)
+    estado         pendiente | respondida  (sobra desde el 2026-12-21, ver §3.6)
+    referencia     código corto que une la pregunta con la nota de Claude (Fase 5)
+  creadoEn         INMUTABLE: nunca cambia (ni al editar, sincronizar o corregir una nota de Claude)
   actualizadoEn
   version          contador que sube con cada edición
   borrado          sí / no (borrado lógico, para que el borrado se sincronice)
@@ -111,74 +112,109 @@ Paleta del libro
   colores          [hex]  (unos 5 guardados; se puede usar cualquier otro color)
 ```
 
-## 3. Claude como asistente de lectura (MCP)
+## 3. Claude como asistente de lectura
 
-### 3.1 Qué hace
+> Rehecho el 2026-12-21 con Juan. Reemplaza el flujo de «revisa mi consulta» y el servidor local en el PC. Lo marcado **[propuesta]** aún no lo ha confirmado él; lo marcado **[por comprobar]** depende de una prueba.
 
-El caso esencial: **una consulta en el momento** que termina en una nota.
-- Explicar una palabra o un concepto.
-- Detallar un hecho histórico o una referencia cultural.
-- Responder una duda sobre lo leído.
+### 3.1 La idea
 
-El resultado es una **nota breve o larga**, según la situación, anclada al pasaje y marcada como escrita por Claude. Claude es un *generador de notas*.
+**La app es el lugar de las notas, Claude es el lugar de la conversación.** Juan pregunta desde el libro, conversa libremente en la app de Claude con su propio plan y, cuando dice «guarda», la nota llega sola al pasaje. Claude hace una sola acción; **lo complejo lo hace la integración**.
 
-### 3.2 Flujo de una consulta
+- Solo Claude. Se descartó responder dentro de la app: por API se paga aparte del plan, y otra IA gratuita no es lo que Juan quiere.
+- No hay prisa: después de decir «guarda», Juan vuelve a leer y la nota puede tardar minutos en llegar.
 
-1. En la app, el usuario selecciona un texto → **"Consultar a Claude"**. Puede escribir una pregunta o dejarla vacía.
-2. La app guarda una **consulta pendiente** (una nota de tipo `consulta`) y se sincroniza al Drive.
-3. En Claude, el usuario dice algo como "revisa mi consulta". Claude lee las consultas pendientes, que ya traen la selección y su contexto: no hace falta copiar ni pegar nada.
-4. Claude responde en el chat y crea la nota anclada al pasaje.
-5. La nota aparece en la app, en todos los dispositivos.
+### 3.2 El recorrido
 
-### 3.3 Reglas
+1. En la app: seleccionar → **«Preguntar a Claude»** → escribir la pregunta (puede quedar vacía).
+2. La app guarda la pregunta en el pasaje y **copia el mensaje al portapapeles** (§3.3) y **abre Claude**, todo con el mismo toque. La pregunta no se pierde aunque la conversación no llegue a ocurrir.
+3. Juan lo pega **en la conversación que quiera**, nueva o ya empezada, dentro o fuera de un proyecto, y conversa cuanto quiera.
+4. Juan dice **«guarda»**. Claude aprieta un botón (§3.4).
+5. La nota aparece en el pasaje cuando la app sincroniza, con un aviso discreto.
 
-- **Sin spoilers:** el servidor MCP corta todo texto en el **límite de lectura**: el pasaje consultado o, si la consulta empieza en Claude, la **posición actual** del lector. *(Cambiado el 2026-12-13: se descartó la «posición máxima alcanzada», porque hojear un capítulo adelantado la movería y abriría la puerta a spoilers meses después.)* Además, las instrucciones de las herramientas prohíben a Claude revelar trama futura que conozca por su cuenta, por ejemplo de libros famosos.
-- **Poco contexto:** cada llamada devuelve como máximo un pasaje (la selección + su párrafo, con un límite de caracteres). Las notas se listan en formato compacto.
-- **Autoría visible:** toda nota de Claude lleva `autor = claude` y se distingue en la app.
+También se puede empezar en Claude, sin pasar por el libro: «¿qué he subrayado sobre la muerte?».
 
-### 3.4 Cómo interactuamos: el contrato (decidido el 2026-12-13)
+**Por qué copiar y pegar (decidido por Juan el 2026-12-21):** cuesta un toque más que llevar el texto ya escrito, pero Juan elige la conversación y puede usar la misma muchas veces. Tampoco obliga a crear una carpeta por libro.
 
-**Idea central:** la app es el lugar de las notas, Claude es el lugar de la conversación, y **la nota es lo que queda**.
+**Abrir Claude [por comprobar en la tablet]:** como si Juan tocara su icono, para que aparezca donde la dejó y no en una conversación nueva. Si la app no está instalada o no se puede abrir así, se abre `claude.ai`. Si nada abre, el mensaje ya quedó copiado y la app lo dice: «Copiado. Pégalo en Claude». En Windows, igual: la app de escritorio y, si no está, la web.
 
-**Desde la app (usuario → Claude)**
-1. **Un solo gesto:** seleccionar → "Consultar a Claude", con una pregunta en texto libre opcional. Sin menús de tipos de consulta: Claude interpreta qué hace falta (definición, contexto histórico, explicación…).
-2. **Responder a una nota de Claude** ("profundiza", "no entendí", "¿y esto qué tiene que ver con…?") crea una nueva consulta enlazada con `respondeA`. Así cada pasaje puede tener un **hilo** de notas.
-3. Un **aviso** en la app cuando llegan notas nuevas de Claude con la sincronización.
+**Volver a copiar:** la pregunta guardada en el pasaje tiene «Copiar otra vez», por si Juan copió otra cosa antes de pegar.
 
-**Desde Claude (Claude → app)**
-4. También se puede empezar en Claude sin pasar por la app ("¿qué significa X en lo que estoy leyendo?"). Claude usa `estado_lectura` y `buscar_en_libro` para ubicarse.
-5. **Notas autocontenidas:** la nota se entiende sola, sin el chat. Nada de "como te dije antes".
-6. **Longitud según la consulta:** una palabra → nota breve; un contexto histórico → nota larga. Si el usuario pide una longitud, manda la del usuario.
-7. **Etiquetas con criterio, sin molde:** antes de etiquetar, Claude consulta las etiquetas que ya existen (`listar_etiquetas`) y reutiliza las que encajen; solo crea una nueva si ninguna sirve. Pone 1 o 2 por nota (por ejemplo `vocabulario`, `contexto histórico`, `referencia`). Las agrupaciones emergen del uso, no de un catálogo fijo.
-8. **Enlaces cuando aporten:** si Claude nota una conexión clara con otra nota (también de otro libro), la enlaza y lo dice en la nota.
+### 3.3 El mensaje: corto, y con todo el contexto
 
-**Reglas de confianza**
-9. **Claude nunca modifica ni borra notas del usuario.** Solo crea las suyas y puede editar las suyas. Para comentar una nota del usuario, crea una respuesta (`respondeA`).
-10. **Las notas de Claude se distinguen a simple vista:** un estilo propio (por ejemplo, un borde punteado y un pequeño icono), sin gastar colores de la paleta del usuario.
-11. El usuario puede editar o borrar cualquier nota de Claude, y "quedársela": al editarla pasa a ser suya.
+Es un mensaje visible de Juan, no un «system prompt» oculto. Lleva **solo lo que cambia** y le ahorra a Claude tener que buscar algo antes de responder:
 
-### 3.5 Herramientas (borrador, pocas y simples)
+```
+Don Quijote, Cervantes · capítulo 1 · ref. K7F3
+«…los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor.»
+Sobre: «adarga antigua»
+¿Qué es una adarga?
+```
 
-| Herramienta | Qué hace |
-|---|---|
-| `estado_lectura` | Libro actual, capítulo, posición y consultas pendientes |
-| `consultas_pendientes` | Lista las consultas con su selección, su contexto y el hilo si lo hay |
-| `leer_pasaje` | Texto alrededor de un ancla, con límite de tamaño y nunca más allá de lo leído |
-| `buscar_en_libro` | Busca un término en lo ya leído y devuelve fragmentos cortos |
-| `listar_notas` | Notas de un libro o de la biblioteca, con filtros (etiqueta, autor), en formato compacto |
-| `listar_etiquetas` | Etiquetas existentes y cuántas notas tiene cada una |
-| `crear_nota` | Crea una nota de Claude anclada a un pasaje (o como respuesta a otra); si responde a una consulta, la marca como respondida |
-| `editar_nota` | Edita una nota **de Claude** (nunca una del usuario) |
-| `obtener_grafo` | El grafo del libro en formato texto compacto (v2) |
-| `tramo_nuevo` | Nombres candidatos del tramo no procesado, con 2 o 3 frases cada uno (v2, §4.3) |
-| `actualizar_grafo` | Aplica los cambios de Claude dentro de los límites; el servidor rechaza lo que los exceda (v2) |
+- Lleva el libro, el autor, el capítulo, la referencia, el párrafo (recortado si es largo), la selección y la pregunta.
+- **La referencia** es un código corto que crea la app para esa pregunta. No es un número consecutivo, porque dos dispositivos sin conexión podrían repetirlo.
+- No incluye la nota personal que Juan tenga en ese pasaje, salvo que él la añada.
+- **Lo que no cambia va en las instrucciones del conector**, donde Juan no lo ve: cuándo guardar, qué guardar, tono breve y no contar lo que viene.
 
-### 3.6 Dónde corre el servidor MCP [en discusión]
+### 3.4 Los botones de Claude: solo dos
 
-- **Opción A — local en el PC:** fácil y gratis, pero solo sirve desde Claude en el PC.
-- **Opción B — remoto** (por ejemplo, Cloudflare Workers, con plan gratuito): se añade como conector personalizado y funciona también desde Claude en el móvil.
-- En ambos casos usa **el mismo proyecto de Google Cloud** que la app, porque solo así puede leer la carpeta oculta `appDataFolder`.
-- Propuesta: empezar con A y pasar a B cuando el flujo esté probado.
+| Botón | Cuándo lo usa | Casillas |
+|---|---|---|
+| **Guardar** | Juan dice «guarda», «guárdalo», «anota eso» | Referencia (o libro, si no hay referencia) · Nota · Conversación |
+| **Buscar en mis notas** | Juan pregunta por algo que subrayó o escribió | Qué buscar · Libro (opcional) |
+
+**Por qué Claude lo hace sin que Juan se lo explique:** «Nota» y «Conversación» son **casillas obligatorias**. El botón no se puede apretar sin llenarlas, y cada una lleva escrito qué va dentro. Juan solo dice «guarda».
+
+Reglas de **Guardar**:
+1. **Solo guarda cuando Juan lo dice.** No guarda cada respuesta.
+2. **Nota:** una síntesis corta de lo que se concluyó, que se entienda sola. Con «guárdalo tal cual», su última respuesta completa.
+3. **Conversación:** los turnos de Juan y de Claude sobre esa referencia, en orden. Claude la reescribe de memoria, así que puede no ser exacta; Juan lo acepta. En la app se presenta como reconstruida por Claude.
+4. **No pregunta nada antes.** Guarda y muestra la nota que quedó.
+5. **Una conversación puede tener varias preguntas, incluso de libros distintos.** «Guarda» se refiere a la **última referencia pegada**, salvo que Juan nombre otra («guarda lo de la adarga»).
+6. **La conversación que se guarda empieza en el mensaje de esa referencia,** no al comienzo de la charla. Así no se mezclan preguntas y Claude reescribe menos.
+7. Se puede guardar varias veces la misma referencia: cada una es una nota nueva, con la conversación desde el guardado anterior. Repetir el mismo guardado no crea un duplicado.
+
+Lo que resuelve el servidor, no Claude:
+- Encuentra el libro y el pasaje con la referencia, pone la fecha y la autoría, y enlaza la nota con la pregunta (`respondeA`).
+- **Si la pregunta aún no ha llegado al Drive,** guarda igual; la app une las dos por la referencia al sincronizar.
+- **Si falta la referencia o el libro,** la nota va al cuaderno del libro o a «sin libro». Nunca se rechaza una nota por eso.
+- **Si la conversación es demasiado larga,** guarda la nota entera y recorta la conversación, avisándolo.
+- Los errores le dicen a Claude qué hacer: «No encuentro ese libro. Los que hay son estos».
+- **No existen botones para borrar ni modificar.** Aunque Claude se confunda, no puede dañar una nota.
+
+### 3.5 Cómo se ve en la app
+
+- En el globo de la nota de Claude: primero la nota corta y debajo **«Ver la conversación»**, que la despliega. Solo aparece en las notas que traen conversación; el resto no gana ningún botón.
+- **La pregunta sin respuesta se ve** en el pasaje, en el cajón y en la espina. Hoy `core/mapa.ts` omite las notas de tipo `consulta`, lo que incumple «ninguna nota se pierde».
+- **Varias notas en el mismo pasaje:** al tocarlo se leen todas, cada una con su autor. Hoy la app abre una sola por pasaje.
+- Las notas de Claude se distinguen a simple vista, sin gastar colores de la paleta de Juan.
+- «Una nota te encuentra» ¿trae solo notas de Juan, o también las de Claude? **[en discusión: Juan lo está pensando]**
+
+### 3.6 Reglas de confianza
+
+1. **Claude nunca modifica ni borra notas.** Solo crea las suyas.
+2. **La autoría no se pierde [propuesta]:** si Juan corrige una nota de Claude, queda como «de Claude, editada por ti». Reemplaza la regla del 2026-12-13, según la cual pasaba a ser de Juan: corregir una coma borraba el origen.
+3. **Una pregunta está respondida si existe una nota que la responde.** No se cambia ningún estado en la pregunta, porque cada dispositivo escribe solo sus archivos. El campo `consulta.estado` sobra.
+4. **Sin spoilers, hasta donde se puede:** la app solo envía el párrafo consultado, y las instrucciones prohíben contar lo que viene. No se usa una «posición máxima alcanzada»: hojear un capítulo adelantado la movería *(2026-12-13)*. Pero Claude puede conocer un libro famoso: se le pide callar, **no se puede garantizar**.
+5. **Claude no actúa por su cuenta.** Si Juan no le escribe, no lee notas ni responde preguntas.
+
+### 3.7 Dónde corre: Cloudflare
+
+Un servidor pequeño en Cloudflare Workers, con el plan gratuito, agregado una sola vez como conector en la web de Claude. Un servidor en el PC no sirve desde la tablet.
+
+- Usa **el mismo proyecto de Google Cloud** que la app, porque solo así puede leer `appDataFolder`.
+- **Acceso mínimo:** solo los datos de MI lector (`drive.appdata`). Ni los EPUB ni el resto del Drive.
+- La llave de Google y los secretos viven cifrados en Cloudflare, **nunca en el repositorio, que es público**. Solo entra la cuenta de Juan, y el acceso se puede revocar desde Google.
+- **Tiempo de cálculo:** el plan gratuito da 10 ms por solicitud. Guardar debe crear un archivo nuevo sin releer los demás, y la conversación va aparte de la nota para que listar notas siga siendo ligero. Hay que medir si «Buscar» cabe en ese límite. **[por comprobar]**
+
+### 3.8 Orden de construcción
+
+1. **La ida:** «Preguntar a Claude» copia el mensaje y abre Claude, y la pregunta queda visible en el pasaje. Sin servidor; la respuesta se pega a mano.
+2. **Prueba mínima del conector:** desde la tablet, un «guarda» crea una sola nota con su conversación y aparece en el libro. Requiere que la sincronización PC–tablet ya esté probada con el Drive real. Comprobar aquí:
+   - si Claude pide permiso cada vez, y si se puede dejar aprobado;
+   - si termina de guardar cuando Juan vuelve al libro enseguida.
+3. **El conector completo,** con unas 20 frases reales para comprobar que Claude aprieta el botón correcto y llena bien las casillas. Incluye charlas con varias referencias, que es donde más fácil puede equivocarse.
+
+**Fuera por ahora:** etiquetas y enlaces automáticos, leer el libro desde Claude y el grafo (§4). Si hacen falta, se agrega un botón sin cambiar los demás.
 
 ## 4. Grafo de personajes (v2) — decidido el 2026-12-13
 
@@ -206,7 +242,7 @@ El grafo **no debe crecer sin control**. Cada dato que entra tiene que ganarse s
 
 ### 4.3 Cómo se actualiza (manual)
 
-Reutiliza el mecanismo de las consultas (§3.2):
+Se diseñó antes de rehacer §3; hay que revisarlo cuando llegue su fase:
 
 1. **El usuario lo pide:** botón "Actualizar grafo" en la app, o en Claude "actualiza el grafo".
 2. **El servidor MCP prepara el tramo nuevo**, sin IA y con presupuesto fijo:
@@ -267,7 +303,7 @@ Archivos: `grafo/{libroId}/{dispositivoId}.json`, con la misma regla de §5 (cad
 - Archivos en `appDataFolder`: `biblioteca/{dispositivoId}.json`, `progreso/{dispositivoId}.json`, `lecturas/{dispositivoId}.json`, `dispositivos/{dispositivoId}.json`, `notas/{libroId}/{dispositivoId}.json` (y `claude.json`), `paletas/{dispositivoId}.json`, `grafo/{libroId}/…`. Todos llevan `schemaVersion`, `dispositivoId` y `escritoEn`.
 - En local, IndexedDB guarda: `libros`, `archivos` (el EPUB, aparte para no cargarlo al listar), `progreso`, `lecturas`, `notas`, `paletas`, `grafo` y `datos` (clave → valor: dispositivo, sesión de Google, ajustes, estado de sincronización).
 - Esquema completo y escenarios paso a paso: pestañas **6. Base de datos** y **7. Sincronización con el Drive** de `MI lector - esquema.drawio`.
-- El progreso de lectura usa otra regla: gana la posición **más reciente** (la última vez que se leyó, en cualquier dispositivo). No gana la más avanzada, por el mismo motivo que en §3.3: hojear adelante no cuenta como leer.
+- El progreso de lectura usa otra regla: gana la posición **más reciente** (la última vez que se leyó, en cualquier dispositivo). No gana la más avanzada, por el mismo motivo que en §3.6: hojear adelante no cuenta como leer.
 
 ## 6. Despliegue de nuevas versiones [en discusión]
 
@@ -294,7 +330,7 @@ Tomadas el 2026-12-13:
 
 Abiertas:
 1. Los puntos pendientes de §2.4.
-2. MCP local o remoto, y cuándo pasar de uno a otro.
+2. Claude: lo marcado como propuesta o en discusión en §3.
 
 ## 8. Hoja de ruta
 
@@ -308,9 +344,9 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 | 2 | **Notas v1 en local** (§2.2), con el modelo preparado para sincronizar. En tres entregas (§8.3) | v0.3 |
 | ✅ 3 | Motor de sincronización como lógica pura, con pruebas exhaustivas (sin red). *Hecho por Codex el 15-12-2026* | — |
 | 4 | Conectar el Drive como transporte; prueba real PC ↔ tablet. *v0.4.1 publicada el 18-12-2026, con la sincronización robusta (004) y la descarga automática (006). Falta la prueba real con el PC, que aún no tiene instalador* | v0.4 |
-| 5 | Claude por MCP, local en el PC | v0.5 |
+| 5 | **Claude:** preguntar desde el libro y guardar con un conector en Cloudflare (§3.8) | v0.5 |
 | 6 | Grafo de personajes | v0.6 |
-| Después | MCP remoto, versión de Windows con actualizador, compilación en la nube | — |
+| Después | Versión de Windows con actualizador, compilación en la nube | — |
 
 ### 8.1 Cómo quedó la Fase 0 (técnico)
 
@@ -318,7 +354,7 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 - **Red:** `fetch` normal del webview; Google responde con CORS para los orígenes de Tauri (`http://tauri.localhost`, `tauri://localhost`), así que no hace falta plugin HTTP.
 - **Llaves:** la sesión (accessToken + refreshToken) vive solo en el IndexedDB del dispositivo. «Desconectar» anula el permiso en Google y la borra.
 - **Credencial:** `app/.env.local` (fuera del repositorio) se incrusta al compilar. Google no considera secreto el «client secret» de una app instalada; lo que protege la cuenta es PKCE + el permiso de la persona.
-- **Prueba entre dispositivos:** cada dispositivo escribe solo `prueba-fase0-<dispositivoId>.json` y lee los de los demás (el mismo patrón que usará la sincronización de notas, §5).
+- **Prueba entre dispositivos:** cada dispositivo escribía solo `prueba-fase0-<dispositivoId>.json` y leía los de los demás, el patrón que hoy usa la sincronización (§5). Se retiró el 2026-12-21; los archivos que haya dejado en Drive no molestan.
 
 ### 8.2 Fase 1: Biblioteca y núcleo compartido (v0.2) — especificada el 2026-12-13
 
@@ -328,7 +364,7 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 1. **Identidad por contenido:** `libroId` = huella SHA-256 del archivo EPUB. Mismo archivo, mismo libro, se llame como se llame.
 2. **Biblioteca:** cada libro con portada, título, autor y porcentaje leído; el último leído primero; tocar un libro lo abre donde se dejó. El aspecto (cuadrícula de portadas o lista) lo define el trabajo de diseño (`docs/diseno.md`).
 3. **Añadir y quitar** libros en este dispositivo.
-4. **Progreso por libro:** posición actual (CFI), porcentaje y fecha de la última lectura. No se guarda una «posición máxima» (§3.3).
+4. **Progreso por libro:** posición actual (CFI), porcentaje y fecha de la última lectura. No se guarda una «posición máxima» (§3.6).
 5. **Migración sin pérdidas** del libro y la posición que ya existen en v0.1.
 6. **Núcleo `core`** en `app/src/core/`: modelo de datos (Libro, Progreso), cálculo del `libroId`, `schemaVersion` y rutas de archivos en el Drive. Regla: nada de pantalla ni de Tauri dentro, para poder moverlo a un paquete propio en la Fase 5, cuando lo use el servidor MCP.
 7. La comprobación de actualizaciones deja de esperar a que cargue el libro.
@@ -363,7 +399,7 @@ Criterio: primero lo más incierto, en pequeño; después lo más valioso, sobre
 3. **El cajón:** cuando ya haya notas de sobra para que «una nota te encuentre». Reparto: la sesión de diseño hace la experiencia y la pantalla; la de backend, la mecánica (el azar con criterio, `vistas`, filtros, búsqueda e ir a la nota en su libro), con una API probada.
 4. **Etiquetas libres y enlaces entre notas: fuera por ahora**, para más adelante (posiblemente junto con Claude, que etiqueta sus notas en la Fase 5). El modelo ya tiene los campos.
 
-**Hojear** (idea del 2026-12-14): pellizcar para alejar abre una vista de corrido (letra reducida, `flow=scrolled`, deslizar con impulso, capítulos y marcas visibles); acercar o tocar un punto vuelve a leer ahí. En el PC, Ctrl + rueda o un botón. **Hojear no cuenta como leer:** mientras se hojea no se guardan la posición ni los días de lectura; solo la posición final si se elige leer ahí (§3.3, §5). Primero un prototipo de la sesión de diseño; la parte técnica (capturar el pellizco sin el zoom del sistema) se prueba en la tablet.
+**Hojear** (idea del 2026-12-14): pellizcar para alejar abre una vista de corrido (letra reducida, `flow=scrolled`, deslizar con impulso, capítulos y marcas visibles); acercar o tocar un punto vuelve a leer ahí. En el PC, Ctrl + rueda o un botón. **Hojear no cuenta como leer:** mientras se hojea no se guardan la posición ni los días de lectura; solo la posición final si se elige leer ahí (§3.6, §5). Primero un prototipo de la sesión de diseño; la parte técnica (capturar el pellizco sin el zoom del sistema) se prueba en la tablet.
 
 **2.3 Encontrar y recuperar (especificada el 2026-12-17).** Reemplaza el antiguo «2.3 Ver tus notas». Juan la pidió así:
 recuperar las notas depende de **dónde estás**: dentro de un libro no es lo mismo que en la biblioteca. Primero se entra
@@ -371,12 +407,20 @@ a un cajón simple y desde ahí se pasa a la espina de pescado. La espina es uno
 que su belleza es un requisito, no un adorno.
 
 *A. Regla transversal: saltar no es leer.* Ir a otra parte del libro desde el cajón, la espina, la lupa o los
-marcadores es un **salto**. Un salto no guarda la posición ni los días de lectura, igual que hojear (§3.3, §5): así no
+marcadores es un **salto**. Un salto no guarda la posición ni los días de lectura, igual que hojear (§3.6, §5): así no
 hay spoilers sincronizados ni un avance falso en el otro dispositivo. Mientras tanto se ve «← Volver a donde ibas».
 La posición nueva cuenta cuando se pasa página ahí, porque eso ya es leer. Volver o cerrar devuelve al punto de partida.
 
+*Cambios del 2026-12-21, aprobados por Juan* (propuestas 2, 3 y 5 de `docs/ux/auditoria-experiencia.md`):
+- También son saltos los enlaces del libro, el índice, la regla del pie y «Ir allí», del aviso de otro dispositivo. Las
+  notas al pie se leen en una hoja, sin mover la página.
+- **«Volver» no se pierde al pasar página.** Deja de flotar y espera junto a las barras hasta usarlo o cerrarlo. Al
+  volver se recupera también el avance anterior.
+- Mientras exista «Volver», la lupa tapa lo que está más allá del punto de partida.
+
 *B. Dentro del libro: el cajón del libro* (historial simple).
-- Se abre con «Todas las notas», arriba del menú de notas de la barra, y al tocar la regla del pie.
+- Se abre con el botón de notas de la barra. La regla del pie ya no lo abre: desde el 2026-12-21 abre el índice.
+- Al cerrar una nota, un capítulo o el cuaderno abiertos desde el cajón, se vuelve a él.
 - Lista **todo** lo marcado en el libro:
   - subrayados, con o sin nota;
   - notas al margen y notas de capítulo;
@@ -497,7 +541,10 @@ aparecen cuando se piden y caben en tres botones.
 - La pantalla está limpia: barra y pie ocultos. Es el modo compacto actual generalizado.
 - Deslizar pasa de página. **Tocar los lados no hace nada** (Juan, 2026-12-18): se pasaba de página sin querer. En el PC
   siguen el teclado y los botones del pie.
-- Tocar el centro muestra u oculta las barras. Es el estándar de los lectores, así que no hay que aprender nada.
+- Tocar el centro muestra u oculta las barras. Es el estándar de los lectores, así que no hay que aprender nada. Las
+  barras no se esconden solas (2026-12-21): se van con otro toque en el centro o al pasar página.
+- **Una sola regla para cerrar** (2026-12-21): tocar la página, Esc y Atrás de Android cierran lo que esté abierto. Con
+  todo cerrado, Atrás lleva a la biblioteca y desde ella sale de la app.
 - **Marcador = doblar la esquina:** un toque en la esquina superior derecha de la página la dobla o la desdobla. La
   esquina doblada se ve en las páginas marcadas. Reemplaza «Marcar esta página» del menú.
 - Se mantienen mantener pulsado y arrastrar para subrayar, y pellizcar para hojear (cuando se apruebe).
@@ -505,7 +552,8 @@ aparecen cuando se piden y caben en tres botones.
 
 *2. Las barras, cuando se piden:*
 - Arriba: volver · título · **lupa** · **notas** · **Aa**. No hay más botones.
-- Abajo: la **regla del pie**, con el avance, las marcas y el capítulo. Tocarla abre el cajón del libro.
+- Abajo: la **regla del pie**, con el avance, las marcas y el capítulo. Tocarla abre el índice y arrastrarla
+  mueve por el libro. Ambos son saltos.
 - **El botón de notas abre el cajón del libro directamente.** Desaparece el menú de cuatro opciones:
   - los marcadores son un filtro del cajón;
   - «Nota de este capítulo» y «Nueva entrada de cuaderno» son acciones dentro del cajón.
@@ -514,7 +562,8 @@ aparecen cuando se piden y caben en tres botones.
   - en vertical o en pantallas estrechas, salen **desde abajo**.
 - **Del cajón a la espina:** un interruptor «Lista | Espina» arriba del cajón. La espina ocupa toda la pantalla, en
   horizontal.
-- **«← Volver a donde ibas»** (salto, punto A) flota sobre la regla, aunque las barras estén ocultas.
+- **«← Volver a donde ibas»** (salto, punto A) flota sobre la regla, aunque las barras estén ocultas. Después de pasar
+  página se muestra solo con las barras.
 
 *3. Fuera del libro: un fichero con tres pestañas.* Son **LIBROS · NOTAS · REGISTRO**, pestañas de cartón como las de un
 fichero de biblioteca. No lleva barra de iconos abajo: es lo que hace genérica una app.
@@ -528,7 +577,8 @@ fichero de biblioteca. No lleva barra de iconos abajo: es lo que hace genérica 
 - **Drive deja de ser un botón** y pasa a ser un sello pequeño de estado: «al día», «sincronizando», «sin conexión» o
   «revisar». Al tocarlo se abre el panel de Drive. «Añadir libro» queda como un «+».
 
-*4. En el PC:* flechas o AvPág para pasar página; Ctrl+F para la lupa; N para las notas; Esc para cerrar la hoja abierta.
+*4. En el PC:* flechas o AvPág para pasar página; Ctrl+F para la lupa; N para las notas; Esc para cerrar la hoja abierta; la rueda
+del ratón también pasa página.
 
 *Descartado, con su motivo:*
 - Deslizar para cambiar de pantalla: choca con pasar página. Cambiar de vista siempre es con algo visible.

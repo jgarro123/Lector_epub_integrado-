@@ -46,11 +46,19 @@ export class Marcadores {
     esquina.disabled = !cfi;
     esquina.toggleAttribute("data-doblada", !!this.actual);
     esquina.setAttribute("aria-pressed", String(!!this.actual));
-    esquina.title = this.actual ? "Quitar marcador" : "Marcar página";
+    // La esquina anuncia lo que hará el toque: nunca borra un marcador que tenga algo escrito.
+    esquina.title = !this.actual ? "Marcar página" :
+      this.actual.contenido.trim() ? "Ver la nota del marcador" : "Quitar marcador";
+    esquina.setAttribute("aria-label", esquina.title);
   }
 
   get deEstaPagina() {
     return this.actual;
+  }
+
+  /** ¿Este marcador, aunque esté borrado, corresponde a la página que se ve? */
+  esDeEstaPagina(nota: Nota) {
+    return !!this.pagina && !!marcadorEnPagina([nota], this.pagina);
   }
 
   recordar(nota: Nota, avisar = false) {

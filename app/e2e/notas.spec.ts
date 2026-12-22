@@ -1,5 +1,6 @@
 // Pruebas de extremo a extremo de las notas, entrega 2.1: subrayar, ver, escribir, cambiar y borrar.
 import { mostrarBarras } from "./barras";
+import { cajon } from "./ayudas-cajon";
 import { expect, test, type Frame, type Page } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -170,11 +171,11 @@ test("«Nota» subraya y abre el editor; el estilo elegido se aplica; borrar pid
   await page.locator('#estilos-globo [data-estilo="linea"]').click();
   await expect(page.locator('#estilos-globo [data-estilo="linea"]')).toHaveAttribute("aria-pressed", "true");
 
-  // Borrar: el primer toque arma, el segundo borra (borrado lógico).
-  await page.locator("#btn-borrar-nota").click();
-  await expect(page.locator("#btn-borrar-nota")).toHaveText("¿Borrar? Toca otra vez");
+  // Borrar pide un solo toque (borrado lógico) porque el aviso permite deshacerlo.
+  await expect(page.locator("#btn-borrar-nota")).toHaveText("Borrar");
   await page.locator("#btn-borrar-nota").click();
   await expect(page.locator("#globo-nota")).toBeHidden();
+  await expect(page.locator("#aviso-deshacer")).toBeVisible();
   expect(await contarNotas(page)).toEqual({ vivas: 0, total: 1 });
 });
 
@@ -224,7 +225,14 @@ async function puntoMargen(page: Page) {
 }
 
 async function tocarPunto(page: Page) {
-  await expect.poll(() => puntoMargen(page)).not.toBeNull();
+  // Al cerrar el panel la página vuelve a su sitio deslizándose: se espera a que pare.
+  let anterior = "";
+  await expect.poll(async () => {
+    const lugar = JSON.stringify(await puntoMargen(page));
+    const quieto = lugar !== "null" && lugar === anterior;
+    anterior = lugar;
+    return quieto;
+  }, { intervals: [120] }).toBe(true);
   const punto = (await puntoMargen(page))!;
   await page.mouse.click(punto.x, punto.y);
   await expect(page.locator("#globo-nota")).toBeVisible();
@@ -295,7 +303,6 @@ test("dos notas en el mismo pasaje conservan su autor, el subrayado tiene priori
   await expect(page.locator("#globo-nota.de-claude #globo-contenido")).toHaveText("La segunda");
   await page.locator("#btn-nota-siguiente").click();
   await page.locator("#btn-borrar-nota").click();
-  await page.locator("#btn-borrar-nota").click();
   await expect(page.locator("#globo-nota")).toBeHidden();
   await tocarPunto(page);
   await expect(page.locator("#globo-nota.de-claude #globo-contenido")).toHaveText("La segunda");
@@ -303,8 +310,7 @@ test("dos notas en el mismo pasaje conservan su autor, el subrayado tiene priori
 });
 
 async function abrirDesdeNotas(page: Page, opcion: "capitulo" | "cuaderno") {
-  await mostrarBarras(page);
-  await page.locator("#btn-notas").click();
+  await cajon(page);
   if (opcion === "capitulo") await page.locator("#btn-cajon-capitulo").click();
   else {
     const entradas = page.locator('.marca-cajon[data-tipo="nota_libro"] .ficha-cajon');
@@ -316,7 +322,7 @@ async function abrirDesdeNotas(page: Page, opcion: "capitulo" | "cuaderno") {
   await expect(page.locator(`#hoja-${opcion}`)).toBeVisible();
 }
 
-test("capítulo solo crea al escribir, conserva una única nota y pide confirmar el borrado", async ({ page }) => {
+test("capítulo solo crea al escribir, conserva una única nota y se borra con un toque", async ({ page }) => {
   await abrirLibro(page);
   const abrir = page.locator("#btn-cajon-capitulo");
   const cerrar = page.locator("#btn-cerrar-capitulo");
@@ -325,10 +331,14 @@ test("capítulo solo crea al escribir, conserva una única nota y pide confirmar
   await expect(page.locator("#titulo-capitulo")).toContainText("Capítulo 1");
   await cerrar.click();
   await expect(editor).toBeHidden();
+  // Al cerrar la nota se vuelve al cajón desde el que se abrió.
+  const delCajon = page.locator("#hoja-cajon-libro");
+  await expect(delCajon).toBeVisible();
   expect(await contarNotas(page)).toEqual({ vivas: 0, total: 0 });
   await abrirDesdeNotas(page, "capitulo");
   await editor.fill("Un viaje");
   await cerrar.click();
+  await expect(delCajon).toBeVisible();
   await abrirDesdeNotas(page, "capitulo");
   await expect(editor).toHaveValue("Un viaje");
   await editor.fill("Después de una pausa");
@@ -368,9 +378,8 @@ test("capítulo solo crea al escribir, conserva una única nota y pide confirmar
   await expect(editor).toHaveValue("Un viaje inesperado");
   expect(await contarNotas(page)).toEqual({ vivas: 1, total: 1 });
   await page.locator("#btn-borrar-capitulo").click();
-  await expect(page.locator("#btn-borrar-capitulo")).toContainText("otra vez");
-  await page.locator("#btn-borrar-capitulo").click();
   await expect(editor).toBeHidden();
+  await expect(page.locator("#texto-deshacer")).toHaveText("Nota borrada");
   expect(await contarNotas(page)).toEqual({ vivas: 0, total: 1 });
 });
 
@@ -437,6 +446,7 @@ test("cuaderno en pantalla estrecha guarda al cambiar de entrada y borra al vaci
   await expect(editor).toHaveValue("La segunda");
   await editor.fill("");
   await page.locator("#btn-cerrar-cuaderno").click();
+  await expect(page.locator("#hoja-cajon-libro")).toBeVisible();
   await abrirDesdeNotas(page, "cuaderno");
   await expect(filas).toHaveCount(1);
   await expect(filas).toContainText("Primera modificada");
@@ -569,7 +579,7 @@ test.describe("marcadores del libro", () => {
     await page.locator("#btn-biblioteca").tap();
     await page.locator(".libro-abrir").first().tap();
     await expect(page.locator("#esquina-pagina")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("#esquina-pagina")).toHaveAttribute("title", "Quitar marcador");
+    await expect(page.locator("#esquina-pagina")).toHaveAttribute("title", "Ver la nota del marcador");
     expect(await puntoMargen(page)).toBeNull();
     await verMarcadores(page);
     const filas = page.locator('.marca-cajon[data-tipo="marcador"]');
@@ -598,8 +608,7 @@ test.describe("marcadores del libro", () => {
     expect(await contarNotas(page)).toEqual({ vivas: 2, total: 2 });
     await expect(page.locator("#btn-borrar-nota")).toHaveText("Quitar marcador");
     await page.locator("#btn-borrar-nota").tap();
-    await expect(page.locator("#btn-borrar-nota")).toContainText("otra vez");
-    await page.locator("#btn-borrar-nota").tap();
+    await expect(page.locator("#texto-deshacer")).toHaveText("Marcador quitado");
     await expect(page.locator("#esquina-pagina")).toHaveAttribute("aria-pressed", "false");
     expect(await contarNotas(page)).toEqual({ vivas: 1, total: 2 });
     await verMarcadores(page);
@@ -645,7 +654,6 @@ test.describe("marcadores del libro", () => {
     );
     expect(textoVisible).toContain(marcador.ancla!.cita.slice(0, 20));
     await expect(page.locator("#editor-nota")).toBeVisible();
-    await page.locator("#btn-borrar-nota").tap();
     await page.locator("#btn-borrar-nota").tap();
     await expect(page.locator("#globo-nota")).toBeHidden();
     expect((await leerNotas(page)).filter(n => !n.borrado)).toMatchObject([{ tipo: "subrayado" }]);

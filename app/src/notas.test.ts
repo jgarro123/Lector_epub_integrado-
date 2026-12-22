@@ -2,8 +2,8 @@
 // Pruebas del servicio de notas contra la base de datos simulada.
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { anotarCapitulo, anotarMargen, cambiarNota, cuadernoDe, marcarPagina, notasDe, nuevaEntrada, paletaDe, quitarNota, subrayar } from "./notas";
-import { cargarNota } from "./almacen";
+import { anotarCapitulo, anotarMargen, cambiarNota, cuadernoDe, marcarPagina, notasDe, nuevaEntrada, paletaDe, quitarNota, recuperarNota, subrayar } from "./notas";
+import { cargarNota, guardarNota } from "./almacen";
 import { PALETA_INICIAL } from "./core/paleta";
 import type { Ancla } from "./core/notas";
 
@@ -95,5 +95,23 @@ describe("servicio de notas", () => {
     expect(await notasDe("L")).toHaveLength(0);
     expect((await cargarNota(nota.id))?.borrado).toBe(true);
     await expect(cambiarNota(nota.id, { contenido: "x" })).rejects.toThrow(/ya no existe/);
+  });
+
+  it("quitar devuelve lo borrado solo la primera vez, y recuperar parte de la versión guardada", async () => {
+    const nota = await subrayar("L", ancla(0.4), "#123456", "ondulado", "pc");
+    await cambiarNota(nota.id, { contenido: "No perder" });
+    const borrada = await quitarNota(nota.id);
+    expect(borrada).toMatchObject({ contenido: "No perder", borrado: true, version: 3 });
+    expect(await quitarNota(nota.id)).toBeUndefined();
+    // Mientras se veía el aviso llegó del otro dispositivo una versión posterior, también borrada.
+    await guardarNota({ ...borrada!, version: 7 });
+    const vuelta = await recuperarNota(nota.id);
+    expect(vuelta).toMatchObject({
+      id: nota.id, creadoEn: nota.creadoEn, contenido: "No perder", color: "#123456", estilo: "ondulado",
+      borrado: false, version: 8,
+    });
+    expect(await notasDe("L")).toEqual([vuelta]);
+    expect(await recuperarNota(nota.id)).toEqual(vuelta); // ya está viva: no sube la versión
+    await expect(recuperarNota("no-existe")).rejects.toThrow(/ya no existe/);
   });
 });

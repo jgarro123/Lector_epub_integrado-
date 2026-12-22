@@ -166,16 +166,19 @@ function marcado(tipo: string): string {
   return `<header class="pagina-cabecera"><span class="aa">Aa</span> La página
       <span class="tenue">en este ${tipo === "tablet" ? "dispositivo táctil" : "PC"} · para todos los libros</span>
       <button id="btn-cerrar-pagina" aria-label="Cerrar el panel de la página">✕</button></header>
-    <div class="pagina-seccion"><h3>Letra<span id="pagina-fuente"></span></h3><div class="pagina-letras">${letras}</div></div>
     <div class="pagina-seccion"><h3>Tamaño<span id="pagina-tam"></span></h3>
       <div class="pagina-tamano">
         <button data-paso="-1" class="menor" aria-label="Letra más pequeña">A</button>
         <div class="regla" id="pagina-regla" role="slider" aria-label="Tamaño de letra" aria-valuemin="${TAMANO.minimo}" aria-valuemax="${TAMANO.maximo}"><span class="marcas"></span><span class="cursor"></span></div>
         <button data-paso="1" class="mayor" aria-label="Letra más grande">A</button>
       </div></div>
+    <div class="pagina-seccion"><h3>Letra<span id="pagina-fuente"></span></h3><div class="pagina-letras">${letras}</div></div>
+      ${opciones("Márgenes", (["estrecho", "medio", "amplio"] as const).map((m, i) => `<button data-margen="${m}">${icoMargen(1 + i * 3)}${m}</button>`).join(""))}
+    <div class="pagina-seccion"><h3>Tema</h3><div class="pagina-opciones">${temas}</div></div>
+    <div class="pagina-seccion"><h3>Modo</h3><div class="pagina-opciones">${modos}</div></div>
+    <details id="mas-ajustes"><summary>Más ajustes</summary>
     <div class="pagina-rejilla">
       ${opciones("Interlineado", INTERLINEADOS.map((v, i) => `<button data-interlineado="${v}">${icoLineas(1 + i * 1.3)}${String(v).replace(".", ",")}</button>`).join(""))}
-      ${opciones("Márgenes", (["estrecho", "medio", "amplio"] as const).map((m, i) => `<button data-margen="${m}">${icoMargen(1 + i * 3)}${m}</button>`).join(""))}
       ${opciones("Letras por línea", ANCHOS.map((a) => `<button data-ancho="${a}">${a}</button>`).join(""))}
       ${opciones("Columnas", '<button data-columnas="1">Una</button><button data-columnas="2">Dos</button>', "dos, si caben")}
       ${opciones("Alineación", '<button data-alineacion="justificado">Justificada</button><button data-alineacion="bandera">En bandera</button><button data-guiones="1">Guiones</button>')}
@@ -183,7 +186,6 @@ function marcado(tipo: string): string {
       <div class="pagina-seccion"><h3>Grosor<span id="pagina-grosor-nota"></span></h3><div class="pagina-opciones">
         <button data-grosor="fino">Fino</button><button data-grosor="normal">Normal</button><button data-grosor="firme">Firme</button></div></div>
     </div>
-    <div class="pagina-seccion"><h3>Tema</h3><div class="pagina-opciones">${temas}</div></div>
-    <div class="pagina-seccion"><h3>Modo</h3><div class="pagina-opciones">${modos}</div></div>
+    </details>
     <div class="pagina-pie"><button id="btn-restablecer-pagina">Volver a lo de partida</button></div>`;
 }

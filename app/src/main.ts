@@ -11,23 +11,27 @@ import {
   obtenerDispositivoId,
   olvidarLibroAbierto,
 } from "./almacen";
-import { anadirLibro, completarColores, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
+import { anadirLibro, completarColores, guardarPosicion, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
 import { colorDePortada, leerMetadatos } from "./metadatos";
 import { PantallaBiblioteca } from "./pantalla-biblioteca";
 import { PantallaBusqueda } from "./pantalla-busqueda";
 import { PantallaNotas } from "./pantalla-notas";
+import { PantallaIndice } from "./pantalla-indice";
+import { acomodarPagina } from "./acomodar-pagina";
+import { avanceDeOtro } from "./avance-de-otro";
+import { estadoSync } from "./almacen-sync";
+import { escucharAtras } from "./atras";
 import { abrirDescarga, buscarActualizacion } from "./actualizaciones";
 import { montarPanelDrive } from "./panel-drive";
 import { reenviarSiEsRetorno } from "./retorno-oauth";
 import "./fuentes";
 import { montarPagina } from "./pantalla-pagina";
 import { montarBarras, montarPestanas } from "./navegacion";
-import { hayHojaAbierta, montarHojas } from "./hojas";
+import { abrirHoja, cerrarHoja, hayHojaAbierta, montarHojas } from "./hojas";
 
 // Atajo para buscar elementos de la página por su id.
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-montarHojas();
 montarPestanas();
 const barras = montarBarras();
 const zona = $("zona-lectura");
@@ -39,6 +43,8 @@ const botonCapitulo = $<HTMLButtonElement>("btn-cajon-capitulo");
 let libroActual: string | null = null; // libroId del libro abierto
 let apertura: symbol | undefined;
 let restaurando = false;
+const CLAVE_AVANCE = "mi-lector.avance-descartado";
+const CLAVE_VERSION = "mi-lector.version-descartada";
 let posicionAlArrancar: string | undefined;
 let lecturaEnCurso = Promise.resolve();
 const dispositivo = obtenerDispositivoId(); // promesa: se resuelve una vez y se reutiliza
@@ -54,6 +60,7 @@ const lector = new Lector(zona, {
     if (!libroActual) return;
     void notas.guardarPendiente();
     if (!botonCapitulo.disabled) notas.actualizarPagina(ubicacion.cfi);
+    acomodar();
     if (ubicacion.fraction !== undefined) {
       const capitulo = ubicacion.tocItem?.label ? ` · ${ubicacion.tocItem.label}` : "";
       progreso.textContent = `${Math.round(ubicacion.fraction * 100)} %${capitulo}`;
@@ -75,30 +82,75 @@ const lector = new Lector(zona, {
   // Una selección abre la barra. El subrayado y el punto del margen abren el mismo globo.
   alSeleccionar: (seleccion) => void notas.alSeleccionar(seleccion),
   alTocarMarca: (cfi) => void notas.alTocarMarca(cfi),
+  // Con algo abierto, tocar la página siempre lo cierra. Sin nada, el centro alterna las barras.
   alTocarCentro() {
-    if (busqueda.listaVisible) busqueda.cerrar();
-    else if (notas.cajonVisible) void notas.cerrarHojas();
-    else barras.alternar();
+    if (!cerrarAlTocar()) barras.alternar();
   },
-  alPasarPagina: barras.alPasarPagina,
-  alCambiarSalto(activo) {
-    $("btn-volver-salto").hidden = !activo;
-    if (!activo && busqueda.navegando) busqueda.cerrar();
+  alTocarLado: () => void cerrarAlTocar(),
+  // Las barras se van al pedir la página y no cuando termina de deslizarse: si se fueran
+  // después, un toque en «Aa» podría caer en la esquina que tapaban y marcar la página.
+  alEmpezarPagina: () => barras.alPasarPagina(),
+  alPasarPagina(manual, avisada) {
+    $("aviso-avance").hidden = true;
+    // La nota habla de la página que se deja: se cierra (ya se guarda sola).
+    if (manual && !$("globo-nota").hidden) void notas.cerrarHojas().then(barras.ocultar);
+    else {
+      if (manual && !$("hoja-nota-pie").hidden) cerrarHoja();
+      if (!avisada) barras.alPasarPagina();
+    }
+  },
+  alCambiarSalto(estado) {
+    $("volver-salto").hidden = !estado;
+    $("volver-salto").dataset.estado = estado ?? "";
+    if (estado !== "flotante" && busqueda.navegando) busqueda.cerrar();
+  },
+  alRecuperarLectura(partida) {
+    const id = libroActual;
+    if (!id) return;
+    lecturaEnCurso = lecturaEnCurso.then(async () => guardarPosicion(id, partida, await dispositivo))
+      .catch(error => console.error("No se pudo recuperar el avance", error));
+  },
+  async alAbrirNotaAlPie(nota, irAlli) {
+    await notas.cerrarHojas();
+    $("texto-nota-pie").replaceChildren(nota);
+    $("btn-ir-nota-pie").onclick = () => {
+      cerrarHoja();
+      void irAlli().catch(error => console.error("No se pudo abrir la nota en su página", error));
+    };
+    abrirHoja($("hoja-nota-pie"));
   },
   alPedirBusqueda: () => void busqueda.abrir(),
   alPedirNotas: barras.notas,
-  alPulsarEscape() {
-    if (busqueda.listaVisible || (busqueda.navegando && !hayHojaAbierta())) {
-      busqueda.cerrar();
-      return true;
-    }
-    if (!hayHojaAbierta()) return false;
-    void notas.cerrarHojas();
-    return true;
-  },
+  alPulsarEscape: () => cerrarLoUltimo(),
+  hayPanel: hayHojaAbierta,
 });
 const notas = new PantallaNotas(lector, dispositivo);
 const busqueda = new PantallaBusqueda(lector, () => notas.cerrarHojas(), barras);
+new PantallaIndice(lector, () => notas.cerrarHojas());
+$("btn-cerrar-nota-pie").onclick = () => cerrarHoja();
+const acomodar = () => acomodarPagina(zona, lector, notas.pasajeAbierto);
+montarHojas(acomodar);
+
+function cerrarAlTocar() {
+  if (busqueda.listaVisible) busqueda.cerrar();
+  else if (hayHojaAbierta()) void notas.cerrarHojas();
+  else return false;
+  return true;
+}
+
+// Una sola regla para Esc y para el botón Atrás de Android: cerrar lo último que se abrió.
+// «Volver a donde ibas» no entra aquí: mover el libro no es cerrar algo.
+function cerrarLoUltimo() {
+  if (notas.retrocederEspina()) return true;
+  if (panelDrive.cerrar()) return true;
+  if (busqueda.listaVisible) busqueda.cerrar();
+  // Una segunda pulsación mientras se guarda la nota cierra después el cajón al que se vuelve.
+  else if (hayHojaAbierta() || notas.cerrando) void notas.cerrarUna();
+  else if (lector.haySeleccion) lector.limpiarSeleccion();
+  else if (busqueda.navegando) busqueda.cerrar();
+  else return false;
+  return true;
+}
 
 // Ajustes de lectura: colores, letra, tamaño y márgenes de la página.
 // Si el dispositivo cambia entre claro y oscuro, el libro abierto se vuelve a pintar al momento.
@@ -191,6 +243,7 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol) {
     botonCapitulo.disabled = false;
     busqueda.habilitar();
     notas.actualizarPagina(lector.ubicacionActual());
+    void revisarAvance().catch(error => console.error("No se pudo comparar el avance", error));
   } catch (error) {
     if (apertura !== turno) return;
     console.error(error);
@@ -201,6 +254,36 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol) {
   }
 }
 
+// Compara con el lugar de lectura, no con la página que se esté consultando.
+async function revisarAvance() {
+  const id = libroActual;
+  if (!id) return;
+  const copias = (await estadoSync())?.copias ?? [];
+  const otro = avanceDeOtro(copias, id, await dispositivo, lector.fraccionDeLectura);
+  if (id !== libroActual) return;
+  const aviso = $("aviso-avance");
+  if (!otro || localStorage.getItem(CLAVE_AVANCE) === otro.clave) {
+    aviso.hidden = true;
+    return;
+  }
+  $("texto-avance").textContent = otro.texto;
+  const cerrar = () => {
+    localStorage.setItem(CLAVE_AVANCE, otro.clave);
+    aviso.hidden = true;
+  };
+  $("btn-cerrar-avance").onclick = cerrar;
+  $("btn-ir-avance").onclick = async () => {
+    await notas.cerrarHojas();
+    try {
+      await lector.saltarAUbicacion(otro.progreso.cfi);
+      cerrar();
+    } catch (error) {
+      console.error("No se pudo ir al lugar del otro dispositivo", error);
+    }
+  };
+  aviso.hidden = false;
+}
+
 // "Añadir libro": abre el selector de archivos del sistema (se pueden elegir varios).
 $("btn-abrir").addEventListener("click", () => selector.click());
 selector.addEventListener("change", async () => {
@@ -208,23 +291,41 @@ selector.addEventListener("change", async () => {
   selector.value = "";
   if (archivos.length === 0) return;
   const anadidos: string[] = [];
+  const fallidos: string[] = [];
   for (const archivo of archivos) {
     try {
       anadidos.push((await anadirLibro(archivo, leerMetadatos)).libro.libroId);
     } catch (error) {
       console.error(`No se pudo añadir ${archivo.name}`, error);
+      fallidos.push(archivo.name);
     }
   }
+  const estado = $("estado-libro");
+  estado.hidden = true;
   // Con un solo libro, se abre directamente; con varios, se muestra la biblioteca.
-  if (anadidos.length === 1) await abrirLibro(anadidos[0]);
-  else await mostrarBiblioteca();
+  // Si alguno falló, también: abrir otro libro taparía el aviso.
+  if (anadidos.length === 1 && !fallidos.length) return abrirLibro(anadidos[0]);
+  await mostrarBiblioteca();
+  if (!fallidos.length) return;
+  estado.textContent = `No se ${fallidos.length === 1 ? "pudo" : "pudieron"} leer ${fallidos.join(", ")}. ` +
+    (fallidos.length === 1 ? "Puede estar dañado." : "Pueden estar dañados.");
+  estado.hidden = false;
 });
 
 // Volver a la biblioteca: la próxima vez que abras la app empezará ahí.
-$("btn-biblioteca").addEventListener("click", async () => {
+async function salirDelLibro() {
   await olvidarLibroAbierto();
   await mostrarBiblioteca();
   void panelDrive.alSalir();
+}
+$("btn-biblioteca").addEventListener("click", () => void salirDelLibro());
+
+// Atrás en Android: primero lo que esté abierto, luego el libro y al final la app.
+void escucharAtras(() => {
+  if (cerrarLoUltimo()) return true;
+  if (document.body.dataset.vista !== "lector") return false;
+  void salirDelLibro();
+  return true;
 });
 
 // Pasar página: botones, teclado y (dentro del libro) deslizar el dedo.
@@ -232,16 +333,21 @@ $("btn-anterior").addEventListener("click", () => lector.anterior());
 $("btn-siguiente").addEventListener("click", () => lector.siguiente());
 document.addEventListener("keydown", (ev) => {
   if (libroActual) lector.teclado(ev);
+  else if (ev.key === "Escape") panelDrive.cerrar();
 });
 
 // Pregunta a GitHub si hay una versión nueva. Va por su cuenta: no espera a que cargue ningún libro.
 async function comprobarActualizaciones(version: string) {
   try {
     const nueva = await buscarActualizacion(version);
-    if (nueva) {
+    if (nueva && localStorage.getItem(CLAVE_VERSION) !== nueva.version) {
       $("aviso-texto").textContent = `Hay una versión nueva: v${nueva.version}`;
       $("btn-descargar").addEventListener("click", () => abrirDescarga(nueva.url));
-      $("btn-cerrar-aviso").addEventListener("click", () => ($("aviso-version").hidden = true));
+      $("btn-cerrar-aviso").addEventListener("click", () => {
+        // Cerrado una vez, no insiste hasta la versión siguiente.
+        localStorage.setItem(CLAVE_VERSION, nueva.version);
+        $("aviso-version").hidden = true;
+      });
       $("aviso-version").hidden = false;
     }
   } catch (error) {
@@ -288,6 +394,7 @@ if (!reenviarSiEsRetorno()) {
         posicionAlArrancar = undefined;
       }
     }
+    await revisarAvance();
   }, () => notas.hayEditor || !!apertura, async () => {
     if (notas.hayEditor) await notas.guardarPendiente();
     await lecturaEnCurso;

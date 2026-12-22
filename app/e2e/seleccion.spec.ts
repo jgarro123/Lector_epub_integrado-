@@ -32,7 +32,8 @@ const estado = (page: Page) => page.locator("foliate-view").evaluate(el => {
   const { doc } = v.renderer.getContents()[0];
   const s = doc.getSelection()!;
   return {
-    pagina: v.renderer.page, desplazamiento: v.renderer.start, fraccion: v.lastLocation.fraction,
+    // Mientras la página se desliza todavía no está en ninguna de las dos.
+    pagina: Math.abs(v.renderer.start / v.renderer.size - v.renderer.page) < 0.01 ? v.renderer.page : -1, desplazamiento: v.renderer.start, fraccion: v.lastLocation.fraction,
     seleccion: s.toString().trim(),
   };
 });
@@ -215,7 +216,7 @@ test("al cruzar capítulos los dos tramos abren, editan y borran la misma nota",
     await expect(page.locator("#espina .subrayado")).toContainText("Cruce de capítulo");
     await page.locator("#espina .mini").tap();
   }
-  await page.locator("#espina .volver-cajon").first().tap();
+  await page.locator("#espina .volver-cajon").tap();
   await page.locator("#btn-cerrar-cajon-libro").tap();
   await page.reload();
   await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
@@ -229,7 +230,6 @@ test("al cruzar capítulos los dos tramos abren, editan y borran la misma nota",
   await expect(page.locator("#progreso")).toContainText("Capítulo 1");
   await tocarSubrayado(page);
   await expect(page.locator("#globo-contenido")).toHaveText("Ambos lados");
-  await page.locator("#btn-borrar-nota").tap();
   await page.locator("#btn-borrar-nota").tap();
   await expect(page.locator("#globo-nota")).toBeHidden();
   await mostrarBarras(page);

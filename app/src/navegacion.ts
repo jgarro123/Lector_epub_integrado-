@@ -2,36 +2,20 @@ import { hayHojaAbierta } from "./hojas";
 
 const $ = (id: string) => document.getElementById(id)!;
 
+// Las barras no se esconden solas: solo con un toque en el centro o al pasar la página.
+// Con un reloj, un toque tardío para «Aa» caía en la esquina y marcaba la página.
 export function montarBarras() {
   const cuerpo = document.body;
   const seleccion = $("barra-seleccion");
-  let temporizador: ReturnType<typeof setTimeout> | undefined;
 
   function ocultar() {
-    clearTimeout(temporizador);
     cuerpo.classList.remove("barras-visibles");
   }
   function enUso() {
     return !seleccion.hidden || hayHojaAbierta();
   }
-  function esperar() {
-    clearTimeout(temporizador);
-    if (cuerpo.classList.contains("barras-visibles") && !enUso()) {
-      temporizador = setTimeout(ocultar, 5000);
-    }
-  }
   function mostrar() {
     cuerpo.classList.add("barras-visibles");
-    esperar();
-  }
-  // Al cerrar la última herramienta se vuelve a disponer de cinco segundos completos.
-  const cambios = new MutationObserver(esperar);
-  for (const el of [seleccion, ...Array.from(document.querySelectorAll(".hoja"))]) {
-    cambios.observe(el, { attributes: true, attributeFilter: ["hidden"] });
-  }
-  for (const el of [$("barra"), $("pie")]) {
-    el.addEventListener("pointerdown", esperar);
-    el.addEventListener("keydown", esperar);
   }
   return {
     mostrar,
@@ -52,7 +36,8 @@ export function montarBarras() {
 
 export function montarPestanas() {
   const clave = "mi-lector.pestana";
-  const botones = Array.from($("pestanas").querySelectorAll("button"));
+  // Una pestaña escondida tampoco se elige, aunque fuera la última que se usó.
+  const botones = Array.from($("pestanas").querySelectorAll("button")).filter(b => !b.hidden);
 
   function elegir(activo: HTMLButtonElement) {
     for (const boton of botones) {

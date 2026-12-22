@@ -8,11 +8,14 @@ import { contenidoFicha, dibujarPez, esc, miniatura, prepararPez, trazosCapitulo
 type Capitulo = LibroPez["capitulos"][number];
 type Paginacion = { total: number; paginas: Map<string, number> };
 
+const AVISO_GIRAR_MS = 4000;
+
 export class Espina {
   private dialogo = document.querySelector<HTMLDialogElement>("#espina")!;
   private pantalla = this.dialogo.querySelector<HTMLElement>(".pantalla")!;
   private lienzo = this.dialogo.querySelector<HTMLElement>(".lienzo")!;
-  private volver = this.dialogo.querySelector<HTMLButtonElement>(".volver-libro")!;
+  private girar = this.dialogo.querySelector<HTMLElement>(".girar")!;
+  private esperaGirar?: ReturnType<typeof setTimeout>;
   private libro?: LibroPez;
   private capitulo?: Capitulo;
   private relato = false;
@@ -21,7 +24,8 @@ export class Espina {
   private cerrarFicha?: () => void;
   private medidas?: Promise<[number, Paginacion]>;
 
-  constructor(private lector: Lector, private elegir: (id: string) => void, private cuaderno: () => void) {
+  constructor(private lector: Lector, private elegir: (id: string) => void, private cuaderno: () => void,
+    private irACapitulo: (fraccion: number) => void) {
     // El diálogo deja el cajón intacto debajo. Sus teclas no deben pasar
     // páginas ni los gestos activar el libro de fondo.
     this.dialogo.onkeydown = ev => {
@@ -29,9 +33,7 @@ export class Espina {
       const destino = ev.target as HTMLElement;
       if (ev.key === "Escape") {
         ev.preventDefault();
-        if (this.cerrarFicha) this.cerrarFicha();
-        else if (this.capitulo) this.todo();
-        else this.cerrar();
+        this.retroceder();
       } else if ((ev.key === "Enter" || ev.key === " ") && destino.matches('[role="button"]')) {
         ev.preventDefault();
         destino.click();
@@ -57,6 +59,10 @@ export class Espina {
   abrir(titulo: string, mapa: Mapa, notas: ReadonlyMap<string, Nota>) {
     this.dialogo.querySelector(".titulo")!.textContent = titulo;
     this.dialogo.showModal();
+    // El consejo de girar el teléfono se da una vez por visita y deja libre el dibujo.
+    this.girar.hidden = false;
+    clearTimeout(this.esperaGirar);
+    this.esperaGirar = setTimeout(() => { this.girar.hidden = true; }, AVISO_GIRAR_MS);
     // Adelantar la lectura de secciones mientras se explora el libro entero.
     void this.lector.caracteresDelLibro();
     this.actualizar(mapa, notas);
@@ -70,6 +76,15 @@ export class Espina {
     this.dibujar();
   }
 
+  /** Un paso atrás. Lo comparten Esc y el botón Atrás de Android. */
+  retroceder(): boolean {
+    if (!this.dialogo.open) return false;
+    if (this.cerrarFicha) this.cerrarFicha();
+    else if (this.capitulo) this.todo();
+    else this.cerrar();
+    return true;
+  }
+
   private reiniciarMedidas() {
     this.cancelar?.abort();
     this.medidas = undefined;
@@ -78,6 +93,7 @@ export class Espina {
 
   cerrar() {
     if (!this.dialogo.open) return;
+    clearTimeout(this.esperaGirar);
     this.reiniciarMedidas();
     this.libro = this.capitulo = undefined;
     this.lienzo.replaceChildren();
@@ -94,14 +110,22 @@ export class Espina {
 
   private tocar(el: Element) {
     if (el.closest(".volver-cajon")) return this.cerrar();
-    if (el.closest(".volver-libro, .mini")) return this.todo();
+    if (el.closest(".girar")) {
+      this.girar.hidden = true;
+      return;
+    }
+    if (el.closest(".mini")) return this.todo();
+    if (el.closest("[data-ir-capitulo]")) {
+      if (this.capitulo) this.irACapitulo(this.capitulo.desde);
+      return;
+    }
     if (el.closest("[data-cuaderno]")) return this.cuaderno();
     const abrir = el.closest<HTMLElement>("[data-abrir]")?.dataset.abrir;
     if (abrir !== undefined) {
       this.capitulo = this.libro?.capitulos[Number(abrir)];
       this.relato = false;
       this.dibujar();
-      this.volver.focus();
+      this.lienzo.querySelector<HTMLElement>(".mini")?.focus();
       return;
     }
     const modo = el.closest<HTMLElement>("[data-modo-cap]")?.dataset.modoCap;
@@ -133,7 +157,6 @@ export class Espina {
     this.pantalla.style.width = W + "px";
     this.pantalla.style.height = alto + "px";
     const H = this.lienzo.clientHeight;
-    this.volver.hidden = !this.capitulo;
     if (!this.capitulo) {
       this.lienzo.innerHTML = dibujarPez(libro, W, H, this.tel);
       return;
@@ -145,9 +168,12 @@ export class Espina {
       (m.tipo === "subrayado" && m.cap < c.i && m.original.ancla?.continuaciones?.length &&
         (m.original.ancla.fraccionFin ?? 0) > c.desde));
     this.lienzo.innerHTML = `<button class="mini" title="Volver a todo el libro"><small>Todo el libro</small>${miniatura(libro, c.i, this.tel ? 110 : 160)}</button>
-      <div class="modo-cap" role="group" aria-label="Vista del capítulo">
-        <button data-modo-cap="espina" aria-pressed="${!this.relato}" class="${this.relato ? "" : "activo"}">Espina</button>
-        <button data-modo-cap="leer" aria-pressed="${this.relato}" class="${this.relato ? "activo" : ""}">Leer</button>
+      <div class="acciones-cap">
+        <button data-ir-capitulo>Ir al capítulo</button>
+        <div class="modo-cap" role="group" aria-label="Vista del capítulo">
+          <button data-modo-cap="espina" aria-pressed="${!this.relato}" class="${this.relato ? "" : "activo"}">Espina</button>
+          <button data-modo-cap="leer" aria-pressed="${this.relato}" class="${this.relato ? "activo" : ""}">Leer</button>
+        </div>
       </div>
       <div class="preparando" role="status">Abriendo capítulo…</div>`;
     const espera = this.lienzo.querySelector(".preparando")!;
@@ -249,16 +275,16 @@ export class Espina {
     lamina.classList.add("con-desplegada");
     el.style.width = ancho + "px";
     el.style.left = Math.max(10, Math.min(lamina.clientWidth - ancho - 10, x)) + "px";
-    el.style.maxHeight = Math.max(112, vista.clientHeight - 74) + "px";
+    el.style.maxHeight = Math.max(112, vista.clientHeight - 86) + "px";
     el.removeAttribute("role");
     el.innerHTML = contenidoFicha(marca, this.tel, true) +
       `<div class="acciones"><button class="cerrar">Cerrar</button><button class="ir" data-saltar="${esc(marca.id)}">Ir al pasaje</button></div>`;
     // offset* se mide en el sistema de coordenadas del lienzo incluso si
     // el teléfono está girado. Dejamos a la vista las acciones y la miniatura.
-    const top = Math.max(54, Math.min(el.offsetTop, lamina.clientHeight - el.offsetHeight - 12));
+    const top = Math.max(66, Math.min(el.offsetTop, lamina.clientHeight - el.offsetHeight - 12));
     el.style.top = top + "px";
     vista.scrollLeft = Math.min(el.offsetLeft - 12, Math.max(vista.scrollLeft, el.offsetLeft + ancho + 12 - vista.clientWidth));
-    vista.scrollTop = Math.min(top - 54, Math.max(vista.scrollTop, top + el.offsetHeight + 12 - vista.clientHeight));
+    vista.scrollTop = Math.min(top - 66, Math.max(vista.scrollTop, top + el.offsetHeight + 12 - vista.clientHeight));
     el.querySelector("button")!.focus({ preventScroll: true });
     this.cerrarFicha = () => {
       this.cerrarFicha = undefined;

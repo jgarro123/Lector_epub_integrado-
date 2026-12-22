@@ -1,4 +1,4 @@
-// Prueba de extremo a extremo del panel de Google Drive (Fase 0).
+// Prueba de extremo a extremo del panel de Google Drive.
 // Google se simula por completo: la página de inicio de sesión, el servidor de tokens y Drive.
 // Así la prueba no necesita internet ni una cuenta real.
 import { expect, test, type BrowserContext } from "@playwright/test";
@@ -29,6 +29,7 @@ async function simularGoogle(context: BrowserContext) {
     const peticion = ruta.request();
     const url = new URL(peticion.url());
     const id = url.pathname.split("/").pop()!;
+    if (id === "about") return ruta.fulfill({ json: { user: { permissionId: "mi-cuenta" } } });
     if (peticion.method() === "GET" && url.pathname === "/drive/v3/files") {
       return ruta.fulfill({ json: { files: [...archivos].map(([id, a]) => ({ id, name: a.name })) } });
     }
@@ -47,33 +48,39 @@ async function simularGoogle(context: BrowserContext) {
   return { archivos, pedidos };
 }
 
-test("conectar con Google, probar Drive, recordar la sesión y desconectar", async ({ page, context }) => {
+test("conectar activa la sincronización en un paso, recuerda la sesión y confirma antes de desconectar", async ({ page, context }) => {
   const google = await simularGoogle(context);
   await page.goto("/");
 
   // 1. Abrir el panel: al principio no hay sesión.
   await page.locator("#sello-drive").click();
   await expect(page.locator("#drive-estado")).toHaveText("No conectado.");
+  await expect(page.locator("#drive-detalle")).toContainText("Al conectar se guardarán tus EPUB, notas y avances");
+  await expect(page.locator("#panel-drive button:visible")).toHaveText(["Conectar con Google", "Cerrar"]);
 
-  // 2. Conectar: se abre la ventana de Google, vuelve sola y queda la sesión.
+  // 2. Conectar: se abre la ventana de Google, vuelve sola y ya queda sincronizando.
   await page.locator("#btn-conectar").click();
-  await expect(page.locator("#drive-estado")).toHaveText("Conectado a Google Drive.");
+  await expect(page.locator("#drive-estado")).toHaveText("Sincronización completada.");
+  await expect(page.locator("#btn-sincronizar")).toHaveText("Sincronizar ahora");
   expect(google.pedidos).toContain("/token");
+  expect([...google.archivos.values()].map(a => a.name)).toEqual([expect.stringMatching(/^dispositivos\//)]);
 
-  // 3. Probar Drive dos veces: escribe su archivo y luego lo actualiza.
-  await page.locator("#btn-probar").click();
-  await expect(page.locator("#drive-resultado li")).toHaveText(/PC \(este dispositivo\).*1 vez/);
-  await page.locator("#btn-probar").click();
-  await expect(page.locator("#drive-resultado li")).toHaveText(/2 veces/);
-  expect(google.archivos.size).toBe(1);
-  expect([...google.archivos.values()][0].name).toMatch(/^prueba-fase0-.+\.json$/);
+  // 3. Se cierra como todo lo demás: con Esc o tocando fuera.
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#panel-drive")).toBeHidden();
+  await page.locator("#sello-drive").click();
+  await page.mouse.click(20, 650);
+  await expect(page.locator("#panel-drive")).toBeHidden();
 
   // 4. Al recargar, la sesión sigue (está guardada en el dispositivo).
   await page.reload();
   await page.locator("#sello-drive").click();
-  await expect(page.locator("#drive-estado")).toHaveText("Conectado a Google Drive.");
+  await expect(page.locator("#drive-estado")).toHaveText("Sincronización completada.");
 
-  // 5. Desconectar: anula el permiso en Google y vuelve a "No conectado".
+  // 5. Desconectar pide un segundo toque, anula el permiso en Google y vuelve a "No conectado".
+  await page.locator("#btn-desconectar").click();
+  await expect(page.locator("#btn-desconectar")).toContainText("Tus libros y notas siguen aquí");
+  expect(google.pedidos).not.toContain("/revoke");
   await page.locator("#btn-desconectar").click();
   await expect(page.locator("#drive-estado")).toHaveText("No conectado.");
   expect(google.pedidos).toContain("/revoke");

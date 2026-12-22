@@ -115,7 +115,7 @@ export class PantallaBiblioteca {
     let armado: ReturnType<typeof setTimeout> | undefined;
     quitar.addEventListener("click", async () => {
       if (!armado) {
-        quitar.textContent = "¿Quitar? Toca otra vez";
+        quitar.textContent = "¿Quitar de este dispositivo? Tus notas se conservan";
         quitar.classList.add("armado");
         armado = setTimeout(() => {
           armado = undefined;

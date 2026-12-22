@@ -31,22 +31,16 @@ export class CajonLibro {
   private titulo = "";
   private porFecha = false;
   private origen?: HTMLElement;
+  private scrollTop = 0; // dónde estaba la lista al cerrarse
 
   private espina: Espina;
 
   constructor(abrir: (origen: HTMLElement) => void, elegir: (id: string) => void,
-    lector: Lector, cuaderno: () => void) {
-    this.espina = new Espina(lector, elegir, cuaderno);
+    lector: Lector, cuaderno: () => void, irACapitulo: (fraccion: number) => void) {
+    this.espina = new Espina(lector, elegir, cuaderno, irACapitulo);
     $("btn-espina").onclick = () => this.espina.abrir(this.titulo, this.mapa, this.notas);
     const boton = $("btn-notas");
     boton.onclick = () => abrir(boton);
-    this.regla.onclick = () => abrir(this.regla);
-    this.regla.onkeydown = ev => {
-      if (ev.key === "Enter" || ev.key === " ") {
-        ev.preventDefault();
-        this.regla.click();
-      }
-    };
     for (let i = 1; i < 10; i++) this.regla.append(trazo("regla-decena", i / 10));
     this.regla.append(this.actual);
     this.buscar.oninput = () => this.pintarLista();
@@ -129,8 +123,24 @@ export class CajonLibro {
     $("btn-cerrar-cajon-libro").focus({ preventScroll: true });
   }
 
+  /** Al cerrar una nota abierta desde aquí se regresa a la misma vista: filtro, orden y posición. */
+  reabrir() {
+    const { scrollTop } = this;
+    this.pintar();
+    abrirHoja(this.hoja);
+    this.hoja.scrollTop = scrollTop;
+    $("btn-notas").setAttribute("aria-expanded", "true");
+    $("btn-cerrar-cajon-libro").focus({ preventScroll: true });
+  }
+
+  /** Atrás dentro de la espina: la ficha, el capítulo y por último la espina misma. */
+  retrocederEspina() {
+    return this.espina.retroceder();
+  }
+
   alCerrar() {
     if (!this.visible) return;
+    this.scrollTop = this.hoja.scrollTop;
     $("btn-notas").setAttribute("aria-expanded", "false");
     this.espina.cerrar();
     this.origen?.focus({ preventScroll: true });

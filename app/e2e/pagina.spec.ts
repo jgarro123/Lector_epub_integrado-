@@ -24,7 +24,7 @@ const parrafo = (page: Page) =>
     return { letra: s.fontFamily, tam: s.fontSize, alineacion: s.textAlign, gap: vista.renderer.getAttribute("gap") };
   });
 
-test("el engranaje abre los ajustes de letra, tamaño y márgenes del libro", async ({ page }) => {
+test("«Aa» abre los ajustes de letra, tamaño y márgenes del libro", async ({ page }) => {
   await abrirLibro(page);
   await mostrarBarras(page);
   await expect(page.locator("#btn-aa")).toBeVisible();
@@ -35,6 +35,9 @@ test("el engranaje abre los ajustes de letra, tamaño y márgenes del libro", as
 
   await panel.locator('[data-fuente="literata"]').click();
   await panel.locator('[data-paso="1"]').click();
+  // Lo de todos los días está a la vista; lo demás, en «Más ajustes».
+  await expect(panel.locator("h3:visible")).toHaveText([/Tamaño/, /Letra/, /Márgenes/, /Tema/, /Modo/]);
+  await panel.getByText("Más ajustes").click();
   await panel.locator('[data-alineacion="bandera"]').click();
   await panel.locator('[data-margen="estrecho"]').click();
 

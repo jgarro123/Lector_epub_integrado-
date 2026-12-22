@@ -8,7 +8,7 @@ import {
 } from "./almacen";
 import { activarSync, cola, cuentaActiva, elegirVersion, estadoSync, hayPendientes } from "./almacen-sync";
 import { anadirLibro, quitarLibro, registrarLectura } from "./biblioteca";
-import { cambiarNota, marcarPagina, quitarNota } from "./notas";
+import { cambiarNota, marcarPagina, quitarNota, recuperarNota } from "./notas";
 import { crearEntradaCuaderno, editarNota } from "./core/notas";
 import { calcularLibroId } from "./core/huella";
 import { abrirDesdeDrive, sincronizarDrive } from "./sincronizar-drive";
@@ -204,6 +204,31 @@ describe("Fase 4 con dos IndexedDB y un Drive en memoria", () => {
     expect((await cargarNota("nota"))?.borrado).toBe(true);
     expect(await cargarLibro(libroId)).toBeDefined();
     expect(await listarLecturas()).toHaveLength(1);
+  });
+
+  it("deshacer un borrado que ya viajó devuelve la nota también al otro dispositivo, sin conflicto", async () => {
+    const { drive } = nube();
+    await poblar();
+    await sincronizarDrive(drive, pc, true);
+    const local = indexedDB;
+    otraInstalacion();
+    await sincronizarDrive(drive, movil, true);
+    const tablet = indexedDB;
+    const original = (await cargarNota("nota"))!;
+    await quitarNota("nota");
+    await sincronizarDrive(drive, movil);
+    vi.stubGlobal("indexedDB", local);
+    await sincronizarDrive(drive, pc);
+    expect((await cargarNota("nota"))?.borrado).toBe(true);
+    vi.stubGlobal("indexedDB", tablet);
+    await recuperarNota("nota");
+    await sincronizarDrive(drive, movil);
+    vi.stubGlobal("indexedDB", local);
+    await sincronizarDrive(drive, pc);
+    expect(await cargarNota("nota")).toMatchObject({
+      borrado: false, contenido: original.contenido, creadoEn: original.creadoEn, version: original.version + 2,
+    });
+    expect((await estadoSync())?.conflictos).toHaveLength(0);
   });
 
   it("conserva los conflictos tras recargar y permite decidir qué versión enviar", async () => {

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   borrarNota, crearEntradaCuaderno, crearMarcador, crearNotaCapitulo, crearNotaMargen, crearSubrayado,
-  cuadernoDelLibro, editarNota, esLarga, notasDelLibro, type Ancla,
+  cuadernoDelLibro, editarNota, esLarga, notasDelLibro, restaurarNota, type Ancla,
 } from "./notas";
 import { SCHEMA_VERSION } from "./modelo";
 import { PALETA_INICIAL, usarColor } from "./paleta";
@@ -23,6 +23,16 @@ describe("crearSubrayado", () => {
     expect(nota).toMatchObject({ tipo: "subrayado", autor: "yo", contenido: "", estilo: "fondo", version: 1, borrado: false });
     expect(nota.creadoEn).toBe(nota.actualizadoEn);
     expect(nota.id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
+describe("restaurarNota", () => {
+  it.each(["yo", "claude"] as const)("deshace el borrado de una nota de %s sin cambiar nada más", (autor) => {
+    const original = { ...subrayado(), autor, contenido: "Una idea", etiquetas: ["mar"], enlaces: ["otra"] };
+    const borrada = borrarNota(original, new Date("2026-12-15T10:00:00Z"));
+    const vuelta = restaurarNota(borrada, new Date("2026-12-15T10:00:05Z"));
+    expect(vuelta).toEqual({ ...original, version: 3, actualizadoEn: "2026-12-15T10:00:05.000Z" });
+    expect(borrada.borrado).toBe(true);
   });
 });
 

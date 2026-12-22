@@ -39,10 +39,39 @@ export async function seleccionar(page: Page) {
   await expect(page.locator("#barra-seleccion")).toBeVisible();
 }
 
-export async function cajon(page: Page, regla = false) {
+export async function cajon(page: Page) {
+  const hoja = page.locator("#hoja-cajon-libro");
+  // Al cerrar una nota abierta desde el cajón ya se ha vuelto a él.
+  if (await hoja.isVisible()) return;
   await mostrarBarras(page);
-  await page.locator(regla ? "#regla-lectura" : "#btn-notas").click();
-  await expect(page.locator("#hoja-cajon-libro")).toBeVisible();
+  await page.locator("#btn-notas").click();
+  await expect(hoja).toBeVisible();
+}
+
+/** Tocar la página cierra cualquier hoja y, con otro toque, las barras. */
+export async function paginaLimpia(page: Page) {
+  const { width, height } = page.viewportSize()!;
+  const tocar = () => page.mouse.click(width * 0.42, height * 0.32);
+  if (await page.locator(".hoja:visible").count()) {
+    await tocar();
+    await expect(page.locator(".hoja:visible")).toHaveCount(0);
+  }
+  if (await page.locator("#barra").isVisible()) {
+    await tocar();
+    await expect(page.locator("#barra")).toBeHidden();
+  }
+}
+
+/** Al abrir un libro el avance se escribe más de una vez, mientras se cargan las fuentes. */
+export async function guardadoQuieto(page: Page) {
+  let anterior = "";
+  await expect.poll(async () => {
+    const texto = JSON.stringify(await guardado(page));
+    const igual = texto === anterior;
+    anterior = texto;
+    return igual;
+  }, { intervals: [300] }).toBe(true);
+  return guardado(page);
 }
 
 // Verificamos los registros completos. Incluso una nueva fecha con el mismo porcentaje sería un avance falso.

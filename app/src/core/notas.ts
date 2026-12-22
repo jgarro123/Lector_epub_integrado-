@@ -108,6 +108,23 @@ export function borrarNota(nota: Nota, ahora = new Date()): Nota {
   return { ...nota, borrado: true, actualizadoEn: ahora.toISOString(), version: nota.version + 1 };
 }
 
+/**
+ * Deshace un borrado. No pasa por editarNota porque recuperar no es editar: una nota de Claude
+ * sigue siendo de Claude. La versión sube para ganarle al borrado si este ya viajó a otro dispositivo.
+ */
+export function restaurarNota(nota: Nota, ahora = new Date()): Nota {
+  return { ...nota, borrado: false, actualizadoEn: ahora.toISOString(), version: nota.version + 1 };
+}
+
+/** El color del subrayado más reciente: con él empieza la siguiente nota. */
+export function ultimoColor(notas: Iterable<Nota>): string | undefined {
+  let reciente: Nota | undefined;
+  for (const nota of notas) {
+    if (nota.color && !nota.borrado && (!reciente || nota.creadoEn > reciente.creadoEn)) reciente = nota;
+  }
+  return reciente?.color;
+}
+
 /** Una nota es «larga» (se muestra como ficha) si pasa de 280 caracteres o tiene varios párrafos. */
 export function esLarga(contenido: string): boolean {
   const texto = contenido.trim();

@@ -1,7 +1,6 @@
-// Pruebas del acceso a Drive y de la prueba de la Fase 0, con un Drive falso en memoria.
+// Pruebas del acceso a Drive, con un Drive falso en memoria.
 import { describe, expect, it } from "vitest";
 import { Drive } from "./drive";
-import { probarDrive, type RegistroPrueba } from "./fase0";
 import type { Pedir } from "./google";
 
 // Simula la API de Drive: guarda archivos en un Map y anota cada petición recibida.
@@ -79,26 +78,17 @@ describe("Drive", () => {
   });
 });
 
-describe("probarDrive (Fase 0)", () => {
-  it("cada dispositivo escribe su archivo y ve el de los demás", async () => {
-    const falso = driveFalso();
-    const drive = new Drive(async () => "T", falso.pedir);
-
-    await probarDrive(drive, "pc-1", "PC", new Date("2026-12-13T10:00:00Z"));
-    const vistos = await probarDrive(drive, "tablet-1", "Tablet Android", new Date("2026-12-13T11:00:00Z"));
-
-    expect(falso.archivos.size).toBe(2);
-    expect(vistos.map((r) => r.dispositivo)).toEqual(["Tablet Android", "PC"]); // más reciente primero
-  });
-
+describe("un archivo por dispositivo", () => {
   it("al repetir, actualiza su propio archivo en vez de crear otro", async () => {
     const falso = driveFalso();
     const drive = new Drive(async () => "T", falso.pedir);
 
-    await probarDrive(drive, "pc-1", "PC");
-    const vistos = await probarDrive(drive, "pc-1", "PC");
+    const pc = await drive.crearJson("progreso/pc.json", { veces: 1 });
+    const tablet = await drive.crearJson("progreso/tablet.json", { veces: 1 });
+    await drive.actualizarJson(pc.id, { veces: 2 });
 
-    expect(falso.archivos.size).toBe(1);
-    expect((vistos[0] as RegistroPrueba).veces).toBe(2);
+    expect(falso.archivos.size).toBe(2);
+    expect(await drive.leerJson(pc.id)).toEqual({ veces: 2 });
+    expect(await drive.leerJson(tablet.id)).toEqual({ veces: 1 });
   });
 });

@@ -109,7 +109,7 @@ test("quitar un libro pide un segundo toque", async ({ page }) => {
 
   const quitar = tarjetas(page).filter({ hasText: "Libro con portada" }).locator(".libro-quitar");
   await quitar.click();
-  await expect(quitar).toHaveText("¿Quitar? Toca otra vez");
+  await expect(quitar).toHaveText("¿Quitar de este dispositivo? Tus notas se conservan");
   await expect(tarjetas(page)).toHaveCount(2); // el primer toque no borra nada
   await quitar.click();
   await expect(tarjetas(page)).toHaveCount(1);

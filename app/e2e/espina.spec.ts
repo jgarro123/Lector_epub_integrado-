@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { abrir, cajon, guardado, irACapitulo, seleccionar } from "./ayudas-cajon";
+import { abrir, cajon, guardado, guardadoQuieto, irACapitulo, paginaLimpia, seleccionar } from "./ayudas-cajon";
 import type { Nota } from "../src/core/notas";
 
 async function espina(page: Page) {
@@ -30,7 +30,7 @@ test("del pez a la ficha y al pasaje sin perder el punto de lectura", async ({ p
   await expect(page.locator("#hoja-cuaderno")).toBeHidden();
 
 
-  const antes = await guardado(page);
+  const antes = await guardadoQuieto(page);
   await espina(page);
   const pez = page.locator("#espina");
   await expect(pez.locator(".cabeza")).toContainText("Lo que queda del viaje");
@@ -193,7 +193,7 @@ test("fichas largas en los dos ejes sin superposición en celular, tablet y PC",
     await expect(pez.locator(".del-cap")).toContainText("amanecer");
     expect(Number(await pez.locator(".pag").last().textContent())).toBeGreaterThan(1);
     await page.screenshot({ path: info.outputPath("leer-" + width + ".png") });
-    await pez.locator(".volver-libro").click();
+    await pez.locator(".mini").click();
   }
 });
 

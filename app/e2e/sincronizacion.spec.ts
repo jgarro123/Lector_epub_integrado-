@@ -4,21 +4,21 @@ import { mostrarBarras } from "./barras";
 import { test, expect, type Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { crearDrive } from "./drive-simulado";
+import { cajon } from "./ayudas-cajon";
 
 const archivo = fileURLToPath(new URL("./fixtures/prueba.epub", import.meta.url));
 async function activar(page: Page, conAvisos = false) {
   await page.locator("#sello-drive").click();
   await page.locator("#btn-conectar").click();
-  await expect(page.locator("#btn-sincronizar")).toHaveText("Activar sincronización");
-  await page.locator("#btn-sincronizar").click();
-  await expect(page.locator("#drive-estado")).toHaveText(conAvisos ? "Sincronización con avisos." : "Sincronización completada.");
+  await expect(page.locator("#drive-estado")).toHaveText(
+    // Un solo paso conecta y hace la primera sincronización completa: necesita más margen que cada paso suelto.
+    conAvisos ? "Sincronización con avisos." : "Sincronización completada.", { timeout: 15_000 });
   await expect(page.locator("#btn-sincronizar")).toHaveText("Sincronizar ahora");
   await page.locator("#btn-cerrar-drive").click();
 }
 
 async function cuaderno(page: Page, nueva = false) {
-  await mostrarBarras(page);
-  await page.locator("#btn-notas").click();
+  await cajon(page);
   if (nueva) await page.locator("#btn-cajon-cuaderno").click();
   else await page.locator('.marca-cajon[data-tipo="nota_libro"] .ficha-cajon').first().click();
 }
@@ -233,7 +233,9 @@ test("agrupa cambios sin pulsar el botón y permite elegir otra versión de una 
   });
   await page.locator("#btn-sincronizar").click();
   await conflicto.locator("summary").click();
-  await expect(conflicto).toContainText("#112233");
+  // El color se enseña; su código no le dice nada a nadie.
+  await expect(conflicto.locator('.muestra-color[data-color="#112233"]')).toBeVisible();
+  await expect(conflicto).not.toContainText("#112233");
   await expect(conflicto).not.toContainText("Versión de la tablet");
 });
 

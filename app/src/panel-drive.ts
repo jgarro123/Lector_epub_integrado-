@@ -4,8 +4,7 @@ import { estadoSello } from "./core/navegacion";
 import { isTauri } from "@tauri-apps/api/core";
 import { ConexionGoogle } from "./conexion";
 import { Drive } from "./drive";
-import { probarDrive } from "./fase0";
-import { cargarArchivo, obtenerDispositivoId } from "./almacen";
+import { cargarArchivo } from "./almacen";
 import { detectarPlataforma } from "./actualizaciones";
 import { retornoTauri, retornoVentana } from "./retorno-oauth";
 import { alGuardarCambio } from "./cola-sync";
@@ -18,6 +17,13 @@ import { jsonEstable, type ConflictoNota } from "./core/sincronizacion";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+const NOMBRES_TIPO: Record<string, string> = {
+  subrayado: "Subrayado", nota_margen: "Al margen", nota_capitulo: "Nota de capítulo",
+  marcador: "Marcador", nota_libro: "Cuaderno",
+};
+const nombreEstilo = (estilo?: string) =>
+  estilo === "linea" ? "Línea" : estilo === "ondulado" ? "Ondulado" : "Fondo";
+
 export function montarPanelDrive(
   alRecibir: () => Promise<void>, editando: () => boolean, terminarGuardado: () => Promise<void>,
   alDescargar: (id: string, estado: EstadoDescarga | "local") => void,
@@ -25,11 +31,9 @@ export function montarPanelDrive(
   const sello = $("sello-drive");
   const panel = $("panel-drive");
   const estado = $("drive-estado");
-  const resultado = $("drive-resultado");
   const detalle = $("drive-detalle");
   const btnSync = $<HTMLButtonElement>("btn-sincronizar");
   const btnConectar = $<HTMLButtonElement>("btn-conectar");
-  const btnProbar = $<HTMLButtonElement>("btn-probar");
   const btnDesconectar = $<HTMLButtonElement>("btn-desconectar");
 
   // La credencial viene de app/.env.local, que no está en el repositorio.
@@ -104,14 +108,13 @@ export function montarPanelDrive(
   async function pintar(mensaje?: string) {
     if (!conexion) {
       estado.textContent = "Falta la credencial de Google (archivo app/.env.local).";
-      btnConectar.hidden = btnProbar.hidden = btnDesconectar.hidden = true;
+      btnConectar.hidden = btnDesconectar.hidden = true;
       return;
     }
     const conectada = await conexion.conectada();
     const activa = conectada && !!await cuentaActiva();
     btnConectar.hidden = conectada;
     btnSync.hidden = btnDesconectar.hidden = !conectada;
-    btnProbar.hidden = !conectada || activa;
     btnSync.textContent = activa ? "Sincronizar ahora" : "Activar sincronización";
     estado.textContent = mensaje ?? (conectada ? aviso || "Conectado a Google Drive." : "No conectado.");
     const previo = activa ? await estadoSync() : undefined;
@@ -122,7 +125,8 @@ export function montarPanelDrive(
     detalle.textContent = activa
       ? (cuando ? "Última sincronización el " + new Date(cuando).toLocaleString("es") + ". " : "") +
         (pendientes ? `Cambios pendientes de envío (${pendientes}).` : "Sincronización automática activa.")
-      : "Al activar la sincronización se guardarán tus EPUB, notas y avances en esta cuenta de Drive.";
+      : (conectada ? "Al activar la sincronización" : "Al conectar") +
+        " se guardarán tus EPUB, notas y avances en esa cuenta de Drive.";
     sincronizacionActiva = activa;
     conflictos = !!previo?.conflictos.length;
     mostrarConflictos(previo?.conflictos ?? []);
@@ -135,7 +139,7 @@ export function montarPanelDrive(
     ocupada = true;
     fallo = undefined;
     pintarSello();
-    const botones = [btnConectar, btnProbar, btnDesconectar, btnSync];
+    const botones = [btnConectar, btnDesconectar, btnSync];
     botones.forEach((b) => (b.disabled = true));
     estado.textContent = texto;
     try {
@@ -158,45 +162,54 @@ export function montarPanelDrive(
     }
   }
 
-  btnConectar.addEventListener("click", () =>
-    ocupado("Esperando a que inicies sesión en Google…", async () => {
+  // Conectar ya es querer sincronizar: un solo paso. Si la primera sincronización falla, la
+  // sesión queda hecha y el botón «Activar sincronización» permite repetir solo esa parte.
+  btnConectar.addEventListener("click", async () => {
+    let conectada = false;
+    await ocupado("Esperando a que inicies sesión en Google…", async () => {
       await conexion!.conectar();
       aviso = "";
-    }),
-  );
+      conectada = true;
+    });
+    if (conectada) await sincronizar(true);
+  });
 
-  btnProbar.addEventListener("click", () =>
-    ocupado("Escribiendo y leyendo en tu Drive…", async () => {
-      const id = await obtenerDispositivoId();
-      const registros = await probarDrive(drive!, id, nombreDispositivo);
-      resultado.replaceChildren(
-        ...registros.map((r) => {
-          const li = document.createElement("li");
-          const este = r.dispositivoId === id ? " (este dispositivo)" : "";
-          const cuando = new Date(r.escritoEn).toLocaleString("es");
-          li.textContent = `${r.dispositivo}${este}: escribió el ${cuando} · ${r.veces} ${r.veces === 1 ? "vez" : "veces"}`;
-          return li;
-        }),
-      );
-      return "Prueba completada: Drive leído y escrito.";
-    }),
-  );
-
-  btnDesconectar.addEventListener("click", () =>
-    ocupado("Desconectando…", async () => {
+  // Dos toques, como «Quitar» en la biblioteca: desconectar obliga a iniciar sesión otra vez.
+  let armado: ReturnType<typeof setTimeout> | undefined;
+  function desarmar() {
+    clearTimeout(armado);
+    armado = undefined;
+    btnDesconectar.textContent = "Desconectar";
+  }
+  btnDesconectar.addEventListener("click", () => {
+    if (!armado) {
+      btnDesconectar.textContent = "¿Desconectar? Tus libros y notas siguen aquí";
+      armado = setTimeout(desarmar, 5000);
+      return;
+    }
+    desarmar();
+    void ocupado("Desconectando…", async () => {
       descargas.desconectar();
       await conexion!.desconectar();
       clearTimeout(espera);
       aviso = ultima = "";
-      resultado.replaceChildren();
-    }),
-  );
+    });
+  });
 
   sello.addEventListener("click", () => {
     panel.hidden = false;
     if (!ocupada) void pintar();
   });
-  $("btn-cerrar-drive").addEventListener("click", () => (panel.hidden = true));
+  // Como las hojas del lector: se cierra con ✕, tocando fuera, con Esc o con Atrás.
+  function cerrar() {
+    if (panel.hidden) return false;
+    panel.hidden = true;
+    desarmar();
+    sello.focus({ preventScroll: true });
+    return true;
+  }
+  $("btn-cerrar-drive").addEventListener("click", cerrar);
+  panel.addEventListener("click", ev => { if (ev.target === panel) cerrar(); });
 
   function mostrarConflictos(conflictos: ConflictoNota[]) {
     // Los textos de los dispositivos se muestran siempre como texto, incluso si contienen HTML.
@@ -214,12 +227,23 @@ export function montarPanelDrive(
         variantes.some(n => jsonEstable(n[campo]) !== jsonEstable(variantes[0][campo])));
       for (const nota of variantes) {
         const descripcion = document.createElement("p");
-        descripcion.textContent = soloAspecto && distintos.length ? distintos.map(campo => {
+        const textos = soloAspecto && distintos.length ? distintos.map(campo => {
           if (campo === "etiquetas") return nota.etiquetas.join(", ") || "Sin etiquetas";
-          if (campo === "color") return nota.color || "Sin color";
-          return nota.estilo === "linea" ? "Línea" : nota.estilo === "ondulado" ? "Ondulado" : "Fondo";
-        }).join(" · ") : [nota.borrado ? "Eliminada" : nota.tipo, nota.ancla?.cita, nota.contenido,
-          nota.color, nota.estilo, ...nota.etiquetas, new Date(nota.actualizadoEn).toLocaleString("es")].filter(Boolean).join(" · ");
+          if (campo === "color") return nota.color ? "" : "Sin color";
+          return nombreEstilo(nota.estilo);
+        }) : [nota.borrado ? "Eliminada" : NOMBRES_TIPO[nota.tipo] ?? nota.tipo, nota.ancla?.cita, nota.contenido,
+          nota.color && nombreEstilo(nota.estilo), ...nota.etiquetas, new Date(nota.actualizadoEn).toLocaleString("es")];
+        descripcion.textContent = textos.filter(Boolean).join(" · ");
+        // El color se ve; su código no le dice nada a nadie.
+        if (nota.color && (!soloAspecto || distintos.includes("color"))) {
+          const muestra = document.createElement("span");
+          muestra.className = "muestra-color";
+          muestra.dataset.color = nota.color;
+          muestra.style.setProperty("--color", nota.color);
+          muestra.setAttribute("role", "img");
+          muestra.setAttribute("aria-label", "Color " + nota.color);
+          descripcion.prepend(muestra);
+        }
         const boton = document.createElement("button");
         boton.textContent = nota.borrado ? "Confirmar borrado" : "Conservar esta versión";
         boton.onclick = () => void ocupado("Guardando la versión…", async () => {
@@ -254,7 +278,6 @@ export function montarPanelDrive(
       const ejecutar = () => sincronizarDrive(drive, equipo, manual);
       const ciclo = navigator.locks ? await navigator.locks.request("mi-lector-drive", ejecutar) : await ejecutar();
       ultima = ciclo.escritoEn;
-      resultado.replaceChildren();
       aviso = ciclo.conflictos.length ? "Hay ediciones distintas de una nota. Revisa las versiones." :
         ciclo.avisos.length ? "Sincronización con avisos." : "Sincronización completada.";
       if (ciclo.descargas || ciclo.conflictos.length) await alRecibir();
@@ -272,6 +295,7 @@ export function montarPanelDrive(
   }
   return {
     alSalir,
+    cerrar,
     iniciar() {
       if (!drive) return;
       descargas.pausar(document.hidden);
