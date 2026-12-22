@@ -120,9 +120,18 @@ escritas/{dispositivoId}/{paginaId}-{version}.webp    las imágenes
 | Se renombra o se mueve | Nada: el vínculo es el id |
 | No hay internet | En la tablet todo funciona. Las imágenes se suben después |
 | Las notas no está instalada o es antigua | El lápiz lo explica. Lo demás funciona igual y las imágenes ya guardadas se siguen viendo |
-| Una nota sin texto pero con tinta | **Cuenta como nota.** Hoy una entrada vacía del cuaderno se borra al cerrarla y una nota de capítulo vacía no aparece en la sorpresa: hay que corregirlo |
+| Una nota sin texto pero con tinta | **Cuenta como nota.** Hoy la app solo mira el texto; los casos por corregir están debajo |
 | Se abre y no se escribe nada | No se muestra marca de lápiz. No se borra nada |
 | El mismo libro en otra edición del EPUB | Es otro `libroId` y tendrá otras notas, igual que hoy |
+
+**Dónde la app confunde «sin texto» con «vacía».** Lo resuelve una sola función en `core` que diga si una nota está vacía, contando la tinta. La usan todos estos lugares:
+
+| Lugar | Qué pasa hoy sin texto |
+|---|---|
+| Esquina de la página (`pantalla-notas.ts`, `marcadores.ts`) | Un toque **quita** el marcador y su rótulo dice «Quitar marcador». Con tinta debe abrir la nota |
+| Entrada del cuaderno (`hojas-notas.ts`) | Cerrarla la **borra**, y si nunca tuvo texto ni siquiera ofrece «Deshacer» |
+| Aviso al borrar (`aviso-deshacer.ts`) | Dice «Subrayado borrado» o «Marcador quitado», sin mencionar que tenía una nota a mano |
+| «Una nota te encuentra» (`core/sorpresa.ts`) | Solo salen los subrayados. Las demás notas con tinta se incluyen en la etapa 3, cuando se pueda mostrar la hoja |
 
 ## 6. Por qué no meter Las notas dentro de MI lector
 
@@ -144,9 +153,9 @@ Lo que sí da casi la misma sensación es ver **el libro a un lado y la hoja al 
 
 **MI lector**
 - Complemento de Android (Kotlin) que abre una nota, recibe la vuelta y lee el proveedor. Declara el paquete de Las notas en `<queries>`.
-- Botón de lápiz en las tres ventanas que ya existen: nota del pasaje, capítulo y cuaderno. Solo aparece en la tablet. Guarda la nota en MI lector **antes** de abrir Las notas.
+- Botón de lápiz en las tres ventanas que ya existen: nota del pasaje (también la de un marcador), capítulo y cuaderno. Solo aparece en la tablet. Guarda la nota en MI lector **antes** de abrir Las notas.
 - La hoja a mano visible en esas ventanas, y la marca de lápiz en el cajón.
-- Una nota con tinta nunca se trata como vacía. Aviso al borrar.
+- Una nota con tinta nunca se trata como vacía: la función común y los lugares de §5, cada uno con su prueba.
 - Pruebas con Las notas simulada: no instalada, nota nueva, existente y en papelera.
 
 **Las notas**
