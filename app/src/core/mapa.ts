@@ -1,5 +1,5 @@
 // El cajón y la espina comparten estas coordenadas. No dependen del tamaño de pantalla.
-import type { Ancla, EstiloMarca, Nota } from "./notas";
+import { estaVacia, type Ancla, type EstiloMarca, type Nota } from "./notas";
 
 export interface CapituloLibro {
   etiqueta: string;
@@ -12,7 +12,8 @@ interface Ficha {
   creadoEn: string;
   cita?: string;
   extracto?: string;
-  tieneNota: boolean;
+  tieneNota: boolean; // con texto o con tinta
+  aMano: boolean;
   // La búsqueda incluye también lo que quedó fuera de los recortes.
   busqueda: string;
 }
@@ -72,7 +73,7 @@ function reciente(a: Ficha, b: Ficha) {
 
 export function construirMapa(
   notas: readonly Nota[], capitulos: readonly CapituloLibro[],
-  libroId = notas.find(n => !n.borrado)?.libroId,
+  libroId = notas.find(n => !n.borrado)?.libroId, conTinta: (nota: Nota) => boolean = () => false,
 ): Mapa {
   const orden = capitulos.filter(c => Number.isFinite(c.fraccion) && c.fraccion >= 0 && c.fraccion < 1)
     .sort((a, b) => a.fraccion - b.fraccion)
@@ -87,8 +88,9 @@ export function construirMapa(
     if (nota.libroId !== libroId || nota.borrado || nota.tipo === "consulta") continue;
     const contenido = sinMarkdown(nota.contenido);
     const cita = nota.ancla?.cita.replace(/\s+/g, " ").trim() ?? "";
+    const aMano = conTinta(nota);
     const ficha: Ficha = {
-      notaId: nota.id, creadoEn: nota.creadoEn, tieneNota: !!contenido,
+      notaId: nota.id, creadoEn: nota.creadoEn, tieneNota: !estaVacia(nota, aMano), aMano,
       extracto: recortar(contenido, 80), cita: recortar(cita, 120),
       busqueda: normalizar(cita) + "\n" + normalizar(contenido),
     };

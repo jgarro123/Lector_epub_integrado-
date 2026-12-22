@@ -7,7 +7,11 @@
 // El aspecto final lo define el diseño (docs/diseno.md); aquí el marcado es semántico.
 import type { Lector, Marca, Seleccion } from "./lector";
 import type { EstiloMarca, Nota } from "./core/notas";
-import { esLarga, ultimoColor } from "./core/notas";
+import { esLarga, estaVacia, ultimoColor } from "./core/notas";
+import { esDeLaNota, etiqueta, type Escrita } from "./core/escritas";
+import type { Escritas } from "./escritas";
+import { avisarEscritas, HojaEscrita } from "./hoja-escrita";
+import { EXPLICACION } from "./las-notas";
 import { markdownAHtml } from "./markdown";
 import { anotarMargen, cambiarNota, marcarPagina, paletaDe, quitarNota, recuperarNota, subrayar } from "./notas";
 import { cargarNota, listarNotasDeLibro } from "./almacen";
@@ -46,6 +50,7 @@ export class PantallaNotas {
   private hojas: HojasNotas;
   private marcadores: Marcadores;
   private aviso: AvisoDeshacer;
+  private hojaGlobo: HojaEscrita; // lo escrito a mano en la nota del globo
 
   private barra = $("barra-seleccion");
   private globo = $("globo-nota");
@@ -54,13 +59,18 @@ export class PantallaNotas {
   constructor(
     private lector: Lector,
     private dispositivo: Promise<string>,
+    private escritas: Escritas,
   ) {
+    const conTinta = (nota: Nota) => this.escritas.conTinta(nota);
     this.aviso = new AvisoDeshacer(nota => void this.enOrden(() => this.deshacerBorrado(nota)));
-    this.hojas = new HojasNotas(dispositivo, (accion) => this.enOrden(accion), nota => this.avisarBorrado(nota));
+    this.hojas = new HojasNotas(dispositivo, (accion) => this.enOrden(accion), nota => this.avisarBorrado(nota),
+      escritas, (nota, nombre, cita) => this.escribirAMano(nota, nombre, cita));
+    this.hojaGlobo = new HojaEscrita(escritas, () => void this.enOrden(() => this.escribirAbierta()));
+    $("escrita-globo").replaceWith(this.hojaGlobo.caja);
     this.marcadores = new Marcadores(nota => void this.enOrden(async () => {
       await this.cerrarEditores();
       this.mostrarGlobo(nota, { foco: true });
-    }));
+    }), conTinta);
     this.cajon = new CajonLibro(
       origen => void this.enOrden(async () => {
         const abierto = this.cajon.visible;
@@ -78,6 +88,7 @@ export class PantallaNotas {
         await this.cerrarEditores();
         await this.lector.saltarACapitulo(fraccion);
       }),
+      conTinta,
     );
     // La misma confirmación de IndexedDB cubre los cambios de todas las hojas.
     alGuardarCambio(cambio => {
@@ -174,6 +185,7 @@ export class PantallaNotas {
   /** Carga las notas del libro que se va a abrir y devuelve sus marcas para dibujarlas. */
   async cargarLibro(libroId: string) {
     await this.cerrar();
+    await this.escritas.preparadas(); // sin esto, una nota con tinta parecería vacía
     this.libroId = libroId;
     this.color = undefined; // cada libro tiene su paleta
     const notas = (await listarNotasDeLibro(libroId)).filter(n => !n.borrado);
@@ -263,7 +275,7 @@ export class PantallaNotas {
       if (existente.id === abierta) return; // con su nota abierta, el toque solo la cierra
       // La copia en memoria puede ir por detrás de lo que llegó de otro dispositivo.
       const guardada = await cargarNota(existente.id);
-      if (guardada && !guardada.borrado && guardada.contenido.trim()) return this.mostrarGlobo(guardada);
+      if (guardada && !guardada.borrado && !estaVacia(guardada, this.escritas.conTinta(guardada))) return this.mostrarGlobo(guardada);
       const borrada = await quitarNota(existente.id);
       this.marcadores.quitar(existente.id);
       if (borrada) this.avisarBorrado(borrada);
@@ -282,6 +294,62 @@ export class PantallaNotas {
       await this.abrirFicha(id);
       this.desdeCajon = false; // no se vino del cajón: al cerrarla queda la página
     });
+  }
+
+  /** Se volvió de Las notas: deja abierta la nota de esa hoja. Devuelve false si ya no existe. */
+  async mostrarEscrita(escrita: Escrita): Promise<boolean> {
+    let encontrada = true;
+    await this.enOrden(async () => {
+      if (!this.libroId) return;
+      const nota = this.cajon.todas().find(n => esDeLaNota(escrita, n));
+      if (escrita.tipo === "general") {
+        // Su nota no existe hasta que la hoja tenga algo escrito, pero el cuaderno sí.
+        if (!$("hoja-cuaderno").hidden) return;
+        await this.cerrarEditores();
+        await this.hojas.abrirCuaderno(this.libroId, nota?.id);
+      } else if (!nota) encontrada = false;
+      // Lo normal es que siga abierta tal como se dejó: no hay que mover nada.
+      else if (this.abierta?.id !== nota.id && (escrita.tipo === "pasaje" || this.hojas.cfiAbierto !== escrita.cfi)) {
+        await this.abrirFicha(nota.id);
+        this.desdeCajon = false;
+      }
+    });
+    return encontrada;
+  }
+
+  /** Llegó tinta nueva: puede cambiar la esquina, el cajón y la ventana que esté abierta. */
+  actualizarEscritas() {
+    return this.enOrden(async () => {
+      if (!this.libroId) return;
+      this.actualizarPagina(this.lector.ubicacionActual());
+      this.cajon.reconstruir();
+      if (this.abierta && !this.globo.hidden) this.mostrarHojaEscrita(this.abierta);
+      await this.hojas.actualizarEscritas();
+    });
+  }
+
+  private mostrarHojaEscrita(nota: Nota) {
+    this.hojaGlobo.mostrar(nota);
+    this.globo.toggleAttribute("data-tinta", this.escritas.conTinta(nota));
+  }
+
+  private async escribirAbierta() {
+    const nota = this.abierta;
+    if (!nota) return;
+    await this.guardarGlobo();
+    const cita = nota.ancla?.cita;
+    const siFalta = nota.tipo === "marcador" ? ubicacionMarcador(nota) : "Nota";
+    await this.escribirAMano(async () => nota, etiqueta(cita, 60, siFalta), cita);
+  }
+
+  private async escribirAMano(nota: () => Promise<Nota>, nombre: string, cita?: string) {
+    // Primero se comprueba: si no se puede escribir, no debe quedar una nota en blanco.
+    let estado = await this.escritas.comprobar();
+    if (estado === "lista") estado = await this.escritas.abrir(await nota(), {
+      libro: etiqueta($("titulo-libro").textContent ?? "", 200, "Libro"), nombre,
+      cita: etiqueta(cita, 300, "") || undefined,
+    });
+    if (estado !== "lista") avisarEscritas(EXPLICACION[estado]);
   }
 
   private async abrirFicha(id: string) {
@@ -442,6 +510,7 @@ export class PantallaNotas {
     }
     this.globo.toggleAttribute("data-sin-color", !nota.color);
     $("btn-borrar-nota").textContent = marcador ? "Quitar marcador" : "Borrar";
+    this.mostrarHojaEscrita(nota);
     abrirHoja(this.globo);
     if (opciones.editar || opciones.foco || !nota.contenido) this.abrirEditor(Boolean(opciones.foco));
     else this.mostrarTexto(nota.contenido);
@@ -537,6 +606,7 @@ export class PantallaNotas {
     this.seleccion = null;
     this.barra.hidden = true;
     this.abierta = null;
+    this.hojaGlobo.vaciar();
     this.cfiTocado = undefined;
     this.desdeCajon = false;
     cerrarHoja();
@@ -575,7 +645,7 @@ export class PantallaNotas {
 
   private avisarBorrado(nota: Nota) {
     this.marcadores.cerrar(); // «Añadir nota» ocupa el mismo sitio
-    this.aviso.mostrar(nota);
+    this.aviso.mostrar(nota, this.escritas.conTinta(nota));
   }
 
   // Devuelve la nota a su lugar sin mover la página ni abrir nada. El cajón se entera solo,

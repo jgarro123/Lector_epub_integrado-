@@ -125,6 +125,14 @@ export function ultimoColor(notas: Iterable<Nota>): string | undefined {
   return reciente?.color;
 }
 
+/**
+ * ¿No hay nada escrito en ella, ni con el teclado ni a mano? Toda la app lo pregunta aquí: quien
+ * mirase solo el texto podría quitar de un toque una nota con tinta (docs/nota-escrita.md §5).
+ */
+export function estaVacia(nota: Nota, conTinta: boolean): boolean {
+  return !conTinta && !nota.contenido.trim();
+}
+
 /** Una nota es «larga» (se muestra como ficha) si pasa de 280 caracteres o tiene varios párrafos. */
 export function esLarga(contenido: string): boolean {
   const texto = contenido.trim();

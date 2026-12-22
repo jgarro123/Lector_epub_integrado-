@@ -1,16 +1,18 @@
 // El aviso breve que aparece al borrar una nota: «Nota borrada · Deshacer».
 // Solo recuerda cuál fue la última borrada. Quién la recupera y la vuelve a dibujar es PantallaNotas.
-import type { Nota } from "./core/notas";
+import { estaVacia, type Nota } from "./core/notas";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** Tiempo para arrepentirse: da para leer el aviso y tocar, sin quedarse encima del texto. */
 export const ESPERA_DESHACER_MS = 8000;
 
-export function textoDeBorrado(nota: Nota): string {
+export function textoDeBorrado(nota: Nota, conTinta = false): string {
+  // La hoja no se borra con la nota: quien la escribió debe saber dónde sigue estando.
+  if (conTinta) return "Nota borrada. La hoja sigue en Las notas";
   if (nota.tipo === "marcador") return "Marcador quitado";
   if (nota.tipo === "nota_libro") return "Entrada borrada";
-  if (nota.tipo === "subrayado" && !nota.contenido.trim()) return "Subrayado borrado";
+  if (nota.tipo === "subrayado" && estaVacia(nota, conTinta)) return "Subrayado borrado";
   return "Nota borrada";
 }
 
@@ -34,10 +36,10 @@ export class AvisoDeshacer {
     return this.borrada;
   }
 
-  mostrar(nota: Nota) {
+  mostrar(nota: Nota, conTinta = false) {
     this.borrada = nota;
     this.caja.hidden = false;
-    $("texto-deshacer").textContent = textoDeBorrado(nota);
+    $("texto-deshacer").textContent = textoDeBorrado(nota, conTinta);
     this.contar();
   }
 

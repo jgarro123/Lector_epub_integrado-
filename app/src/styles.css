@@ -2078,3 +2078,31 @@ body[data-vista="lector"] #estado-libro { display: none; }
 }
 #sorpresa-libro { display: block; margin-top: 4px; font: 13px var(--letra-pagina); color: var(--tenue); }
 #btn-cerrar-sorpresa { flex: none; align-self: start; min-width: 48px; min-height: 48px; padding: 0; color: var(--tenue); }
+
+/* ---------- PROVISIONAL · nota escrita a mano (docs/nota-escrita.md). Lo cierra la sesión de diseño. ---------- */
+.hoja-escrita { margin: 0 0 var(--e3); }
+.paginas-escritas { display: grid; gap: var(--e2); }
+/* La hoja viene de Las notas con su propio papel: se respeta, también de noche. */
+.paginas-escritas img { display: block; width: 100%; height: auto; border: 1px solid var(--borde); }
+.explicacion-escrita { margin: var(--e2) 0 0; color: var(--tenue); font-size: 13px; }
+.hoja-escrita .btn-lapiz { min-height: 48px; margin-top: var(--e2); padding: 0 var(--e3); }
+#globo-nota .hoja-escrita { flex: none; margin-top: var(--e3); }
+#globo-nota[data-tinta] { max-height: 80dvh; }
+#hoja-capitulo:has(.hoja-escrita[data-tinta]), #hoja-cuaderno:has(.hoja-escrita[data-tinta]) { max-height: 80dvh; }
+/* El botón del cuaderno es parte del encabezado; el de una entrada no debe encogerse como «Editar». */
+.entrada-cuaderno .hoja-escrita .btn-lapiz { font-size: inherit; border-color: var(--borde); color: var(--tinta); }
+.ficha-a-mano { font: 11px var(--letra-archivo); letter-spacing: 0.06em; color: var(--apoyo); }
+#aviso-escritas:not([hidden]) {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 64px);
+  left: 50%;
+  z-index: 30;
+  max-width: min(440px, calc(100vw - 32px));
+  margin: 0;
+  padding: var(--e2) var(--e4);
+  transform: translateX(-50%);
+  background: var(--papel);
+  border: 1px solid var(--tinta);
+  box-shadow: 2px 2px 0 var(--tinta);
+  font-size: 14px;
+}

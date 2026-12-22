@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { crearEscrita, esDeLaNota, etiqueta, idNotaGeneral, nombreDeCapitulo, paginasVisibles, tieneTinta, type Escrita } from "./escritas";
+import { crearEntradaCuaderno, crearMarcador, crearNotaCapitulo, crearSubrayado, estaVacia } from "./notas";
+
+const libroId = "ab".repeat(32);
+const datos = { libroId, dispositivoId: "tablet" };
+const ancla = { cfi: "epubcfi(/6/4)", fraccion: 0, cita: "texto", prefijo: "", sufijo: "" };
+const valido = /^[a-z0-9-]{1,100}$/;
+
+describe("a qué hoja le corresponde cada nota", () => {
+  it("un pasaje usa el id de su nota, también si es un marcador", async () => {
+    const subrayado = crearSubrayado({ ...datos, ancla, color: "#abcdef" });
+    expect(await crearEscrita(subrayado)).toMatchObject({
+      tipo: "pasaje", notaId: subrayado.id, cuadernoId: "milector-pasaje-" + subrayado.id, vista: false,
+    });
+    expect((await crearEscrita(crearMarcador({ ...datos, ancla, capitulo: "I" }))).tipo).toBe("pasaje");
+  });
+
+  it("borrar la nota de un capítulo y crear otra lleva a la misma hoja", async () => {
+    const una = await crearEscrita(crearNotaCapitulo({ ...datos, ancla, capitulo: "I" }));
+    const otraNota = crearNotaCapitulo({ ...datos, ancla, capitulo: "Uno" });
+    const otra = await crearEscrita(otraNota);
+    expect(otra.cuadernoId).toBe(una.cuadernoId);
+    expect(una.cuadernoId).toMatch(/^milector-capitulo-[0-9a-f]{64}$/);
+    expect(esDeLaNota(una, otraNota)).toBe(true);
+    const lejos = await crearEscrita(crearNotaCapitulo({ ...datos, ancla: { ...ancla, cfi: "epubcfi(/6/6)" }, capitulo: "II" }));
+    const otroLibro = await crearEscrita(crearNotaCapitulo({ ...datos, libroId: "cd".repeat(32), ancla, capitulo: "I" }));
+    expect(new Set([una.cuadernoId, lejos.cuadernoId, otroLibro.cuadernoId]).size).toBe(3);
+  });
+
+  it("la clave del capítulo es la que acordaron las dos apps", async () => {
+    // Fijada a mano: si cambia, las hojas ya escritas dejarían de encontrarse.
+    const { cuadernoId } = await crearEscrita(crearNotaCapitulo({ ...datos, ancla, capitulo: "I" }));
+    expect(cuadernoId).toBe("milector-capitulo-d459d84bdf4bc631a06c836bedbdfd809cc6bac999c75ed851e848c65186a857");
+  });
+
+  it("el cuaderno del libro tiene una sola hoja y las demás entradas no la comparten", async () => {
+    const general = crearEntradaCuaderno({ ...datos, id: idNotaGeneral(libroId) });
+    const e = await crearEscrita(general);
+    expect(e.cuadernoId).toBe("milector-general-" + libroId);
+    expect(esDeLaNota(e, general)).toBe(true);
+    expect(esDeLaNota(e, crearEntradaCuaderno(datos))).toBe(false);
+  });
+
+  it("todos los ids caben en lo que acepta Las notas, y uno extraño se rechaza", async () => {
+    const notas = [crearEntradaCuaderno(datos), crearNotaCapitulo({ ...datos, ancla, capitulo: "I" }), crearSubrayado({ ...datos, ancla, color: "#abcdef" })];
+    for (const nota of notas) expect((await crearEscrita(nota)).cuadernoId).toMatch(valido);
+    await expect(crearEscrita({ ...notas[2], id: "../Fuera" })).rejects.toThrow("no se puede enlazar");
+  });
+});
+
+describe("qué se ve de una hoja", () => {
+  const pagina = { paginaId: "p", marca: "1", escrita: true, estado: "activa" } as const;
+  const hoja = (cambios: Partial<Escrita>): Escrita =>
+    ({ cuadernoId: "c", tipo: "pasaje", libroId, vista: true, estado: "activa", paginas: [pagina], ...cambios });
+
+  it("abrir y no escribir nada no deja tinta", () => {
+    expect(tieneTinta(hoja({ paginas: [{ ...pagina, escrita: false }] }))).toBe(false);
+    expect(tieneTinta(undefined)).toBe(false);
+    expect(tieneTinta(hoja({}))).toBe(true);
+  });
+
+  it("una página en la papelera no se ve, pero el cuaderno entero en la papelera sí", () => {
+    const tirada = { ...pagina, paginaId: "q", estado: "papelera" as const };
+    expect(paginasVisibles(hoja({ paginas: [pagina, tirada] }))).toEqual([pagina]);
+    expect(paginasVisibles(hoja({ estado: "papelera", paginas: [tirada] }))).toEqual([tirada]);
+  });
+});
+
+describe("una nota vacía", () => {
+  it("con tinta nunca está vacía", () => {
+    const nota = crearMarcador({ ...datos, ancla, capitulo: "I" });
+    expect(estaVacia(nota, false)).toBe(true);
+    expect(estaVacia({ ...nota, contenido: "  \n" }, false)).toBe(true);
+    expect(estaVacia(nota, true)).toBe(false);
+    expect(estaVacia({ ...nota, contenido: "Idea" }, false)).toBe(false);
+  });
+});
+
+describe("los nombres que verá Juan en Las notas", () => {
+  it("quita saltos de línea y recorta", () => {
+    expect(etiqueta("  El mar\n\testaba\u200b en calma ", 200, "Nota")).toBe("El mar estaba en calma");
+    expect(etiqueta("abcdef", 4, "Nota")).toBe("abc…");
+    expect(etiqueta(" \n", 20, "Nota")).toBe("Nota");
+  });
+  it("numera los capítulos para que queden en orden", () => {
+    expect(nombreDeCapitulo(3, 40, "La cueva")).toBe("03 · La cueva");
+    expect(nombreDeCapitulo(3, 126, "La cueva")).toBe("003 · La cueva");
+    expect(nombreDeCapitulo(3, 9, undefined)).toBe("03 · Capítulo");
+  });
+});

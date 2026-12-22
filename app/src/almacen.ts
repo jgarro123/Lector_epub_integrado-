@@ -15,6 +15,7 @@ import type { Sesion } from "./google";
 import type { DiaDeLectura, Libro, Progreso } from "./core/modelo";
 import type { Nota } from "./core/notas";
 import type { Paleta } from "./core/paleta";
+import type { Escrita } from "./core/escritas";
 import { fichaCompartida } from "./core/sincronizacion";
 import { encolar } from "./cola-sync";
 
@@ -262,3 +263,23 @@ export async function obtenerDispositivoId(): Promise<string> {
   });
   return id!;
 }
+
+// --- Hojas escritas a mano (Las notas) ---
+// Van en la tabla "datos" y no en tablas nuevas a propósito: subir VERSION_BD impediría volver a
+// una versión anterior de la app, que ya no podría abrir ni los libros. Todavía no viajan a Drive.
+const ESCRITA = "escrita:";
+const HOJA = "hoja-escrita:";
+
+export const listarEscritas = () =>
+  operar<Escrita[]>(["datos"], "readonly", (tx) =>
+    tx.objectStore("datos").getAll(IDBKeyRange.bound(ESCRITA, ESCRITA + "\uffff")));
+
+/** Guarda lo que se sabe de una hoja y sus imágenes nuevas, todo o nada. */
+export const guardarEscrita = (escrita: Escrita, imagenes: ReadonlyMap<string, Blob> = new Map()) =>
+  operar<void>(["datos"], "readwrite", (tx) => {
+    const datos = tx.objectStore("datos");
+    for (const [paginaId, imagen] of imagenes) datos.put(imagen, HOJA + paginaId);
+    datos.put(escrita, ESCRITA + escrita.cuadernoId);
+  });
+
+export const cargarHoja = (paginaId: string) => leer<Blob>(HOJA + paginaId);

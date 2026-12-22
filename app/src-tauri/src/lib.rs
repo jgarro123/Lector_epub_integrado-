@@ -84,10 +84,23 @@ fn esperar(escucha: TcpListener) -> Result<String, String> {
     }
 }
 
+// El puente con Las notas (LasNotasPlugin.kt). Fuera de Android existe, pero no atiende nada:
+// la interfaz solo lo llama en la tablet.
+fn las_notas() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("lasnotas")
+        .setup(|_app, _api| {
+            #[cfg(target_os = "android")]
+            _api.register_android_plugin("io.github.jgarro123.milector", "LasNotasPlugin")?;
+            Ok(())
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(las_notas())
         .manage(EsperaOauth::default())
         .invoke_handler(tauri::generate_handler![oauth_abrir_puerto, oauth_esperar_retorno])
         .run(tauri::generate_context!())

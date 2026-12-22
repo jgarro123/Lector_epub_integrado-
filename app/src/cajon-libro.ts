@@ -43,7 +43,8 @@ export class CajonLibro {
   private espina: Espina;
 
   constructor(abrir: (origen: HTMLElement) => void, elegir: (id: string) => void,
-    lector: Lector, cuaderno: () => void, irACapitulo: (fraccion: number) => void) {
+    lector: Lector, cuaderno: () => void, irACapitulo: (fraccion: number) => void,
+    private conTinta: (nota: Nota) => boolean) {
     this.espina = new Espina(lector, elegir, cuaderno, irACapitulo);
     $("btn-espina").onclick = () => this.espina.abrir(this.titulo, this.mapa, this.notas);
     const boton = $("btn-notas");
@@ -113,8 +114,9 @@ export class CajonLibro {
     this.actual.style.setProperty("--fraccion", String(fraccion));
   }
 
-  private reconstruir() {
-    this.mapa = construirMapa([...this.notas.values()], this.capitulos);
+  /** También la llama PantallaNotas cuando llega tinta nueva de Las notas. */
+  reconstruir() {
+    this.mapa = construirMapa([...this.notas.values()], this.capitulos, undefined, this.conTinta);
     const marcas = marcasDeRegla(this.mapa);
     this.regla.querySelectorAll(".regla-marca").forEach(el => el.remove());
     const grupo = document.createDocumentFragment();
@@ -317,6 +319,12 @@ function ficha(m: MarcaMapa | EntradaMapa, capitulo?: string) {
     contenido.className = "ficha-extracto";
     contenido.textContent = m.extracto;
     boton.append(contenido);
+  }
+  if (m.aMano) {
+    const lapiz = document.createElement("span");
+    lapiz.className = "ficha-a-mano";
+    lapiz.textContent = "Escrita a mano";
+    boton.append(lapiz);
   }
   fila.append(boton);
   return fila;

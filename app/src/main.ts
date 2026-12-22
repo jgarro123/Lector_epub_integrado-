@@ -18,7 +18,9 @@ import { PantallaBusqueda } from "./pantalla-busqueda";
 import { PantallaNotas } from "./pantalla-notas";
 import { PantallaIndice } from "./pantalla-indice";
 import { PantallaSorpresa } from "./pantalla-sorpresa";
-import type { Nota } from "./core/notas";
+import { Escritas } from "./escritas";
+import { avisarEscritas } from "./hoja-escrita";
+import { puenteConLasNotas, type Vuelta } from "./las-notas";
 import { acomodarPagina } from "./acomodar-pagina";
 import { avanceDeOtro } from "./avance-de-otro";
 import { estadoSync } from "./almacen-sync";
@@ -140,8 +142,10 @@ function empezarALeer() {
 // «Me quedo aquí» también es empezar a leer. Se escucha antes que el propio botón.
 $("btn-quedarse").addEventListener("click", empezarALeer, true);
 
-const notas = new PantallaNotas(lector, dispositivo);
-const sorpresa = new PantallaSorpresa(dispositivo, nota => void abrirLibro(nota.libroId, false, nota),
+const escritas = new Escritas(dispositivo, puenteConLasNotas(), () => void notas.actualizarEscritas());
+const notas = new PantallaNotas(lector, dispositivo, escritas);
+const sorpresa = new PantallaSorpresa(dispositivo,
+  nota => void abrirLibro(nota.libroId, false, () => notas.encontrar(nota.id)),
   () => elegirPestana("pestana-notas"));
 const busqueda = new PantallaBusqueda(lector, () => notas.cerrarHojas(), barras);
 new PantallaIndice(lector, () => notas.cerrarHojas());
@@ -209,15 +213,15 @@ async function mostrarBiblioteca() {
   await mostrarFichero();
 }
 
-/** Con `nota`, el libro se abre solo para consultarla en su pasaje. */
-async function abrirLibro(libroId: string, reabrir = false, nota?: Nota) {
+/** Con `consulta`, el libro se abre solo para ver una nota: ella la muestra cuando ya está listo. */
+async function abrirLibro(libroId: string, reabrir = false, consulta?: () => Promise<void>) {
   if (apertura) return;
   // Incluso al reabrir el mismo EPUB, cada apertura tiene su propio turno.
   const turno = apertura = Symbol();
   const estado = $("estado-libro");
   estado.hidden = true;
   try {
-    await abrirEnLector(libroId, reabrir, turno, nota);
+    await abrirEnLector(libroId, reabrir, turno, consulta);
   } catch (error) {
     if (apertura !== turno) return;
     await mostrarBiblioteca();
@@ -232,7 +236,7 @@ async function abrirLibro(libroId: string, reabrir = false, nota?: Nota) {
   }
 }
 
-async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol, nota?: Nota) {
+async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol, consulta?: () => Promise<void>) {
   const [libro, archivo, avance] = await Promise.all([
     cargarLibro(libroId),
     cargarArchivo(libroId),
@@ -249,7 +253,7 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol, n
   restaurando = reabrir && !!avance;
   posicionAlArrancar = reabrir ? avance?.cfi : undefined;
 
-  consultando = !!nota;
+  consultando = !!consulta;
   libroActual = libroId;
   titulo.textContent = libro.titulo;
   titulo.title = libro.titulo;
@@ -259,7 +263,7 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol, n
   botonCapitulo.disabled = true;
   notas.actualizarPagina();
   verVista("lector");
-  if (!nota) await guardarLibroAbierto(libroId);
+  if (!consulta) await guardarLibroAbierto(libroId);
   if (apertura !== turno) return;
   try {
     const marcas = await notas.cargarLibro(libroId); // una marca por pasaje, aunque haya varias notas
@@ -270,7 +274,7 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol, n
     botonCapitulo.disabled = false;
     busqueda.habilitar();
     notas.actualizarPagina(lector.ubicacionActual());
-    if (nota) await notas.encontrar(nota.id).catch(() => undefined); // si falla, ya se avisa en pantalla
+    if (consulta) await consulta().catch(() => undefined); // si falla, ya se avisa en pantalla
     else void revisarAvance().catch(error => console.error("No se pudo comparar el avance", error));
   } catch (error) {
     if (apertura !== turno) return;
@@ -280,6 +284,39 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol, n
     await olvidarLibroAbierto();
     throw new Error("No se pudo abrir el libro.");
   }
+}
+
+// «Volver al libro» desde Las notas: la nota de esa hoja, esté donde esté la app.
+async function verNotaEscrita({ cuadernoId, libroId }: Vuelta) {
+  await escritas.preparadas();
+  const escrita = escritas.porCuaderno(cuadernoId);
+  const id = escrita?.libroId ?? libroId;
+  if (!id || !await cargarLibro(id)) {
+    await mostrarBiblioteca();
+    $("estado-libro").textContent = "El libro de esa nota ya no está en este dispositivo. La hoja sigue en Las notas.";
+    $("estado-libro").hidden = false;
+    return;
+  }
+  const mostrar = async () => {
+    if (!escrita || !await notas.mostrarEscrita(escrita)) {
+      avisarEscritas("Esa nota ya no está en MI lector. La hoja sigue en Las notas.");
+    }
+  };
+  if (libroActual === id && !apertura) await mostrar();
+  else await abrirLibro(id, false, mostrar);
+}
+
+// Al volver a la app se pregunta si se viene de Las notas y se trae lo que se haya escrito, también
+// si se entró en ella por su cuenta. «focus» sirve con las dos apps a la vez en la pantalla.
+let ultimaVuelta = 0;
+async function alVolverALaApp() {
+  if (document.hidden || !escritas.puedeEscribir || Date.now() - ultimaVuelta < 2000) return;
+  ultimaVuelta = Date.now();
+  void escritas.refrescar();
+  // Android puede mostrar la app un instante antes de entregarle la petición.
+  const vuelta = await escritas.recogerVuelta() ??
+    await new Promise(r => setTimeout(r, 500)).then(() => escritas.recogerVuelta());
+  if (vuelta) await verNotaEscrita(vuelta).catch(error => console.error("No se pudo volver a la nota", error));
 }
 
 // Compara con el lugar de lectura, no con la página que se esté consultando.
@@ -399,8 +436,14 @@ async function arrancar() {
   // Los libros añadidos con la v0.2.0 aún no tienen color: se calcula una sola vez.
   await completarColores(colorDePortada).catch((error) => console.error("No se pudo dar color a los libros", error));
 
+  const vuelta = await escritas.recogerVuelta();
+  void escritas.refrescar();
+  document.addEventListener("visibilitychange", () => void alVolverALaApp());
+  window.addEventListener("focus", () => void alVolverALaApp());
+
   const abierto = await cargarLibroAbierto();
-  if (abierto) await abrirLibro(abierto, true);
+  if (vuelta) await verNotaEscrita(vuelta);
+  else if (abierto) await abrirLibro(abierto, true);
   else await mostrarBiblioteca();
 }
 

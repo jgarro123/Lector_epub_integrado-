@@ -597,6 +597,8 @@ export class Lector {
       cfi: this.vista.getCFI(index),
       fraccion: this.fracciones[index] ?? fraccionValida(ubicacion?.fraction),
       etiqueta: ubicacion?.tocItem?.label || `Capítulo ${index + 1}`,
+      posicion: index + 1,
+      total: this.vista.book.sections.length,
     };
   }
 

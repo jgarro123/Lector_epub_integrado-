@@ -31,7 +31,7 @@ export function prepararPez(mapa: Mapa, notas: ReadonlyMap<string, Nota>, aqui: 
     return {
       iso: m.creadoEn, completa: fecha.toLocaleDateString("es-CO"),
       fecha: dias[fecha.getDate() - 1] + " " + fecha.toLocaleDateString("es-CO", { month: "short" }),
-      texto: m.extracto ?? "",
+      texto: m.extracto ?? (m.aMano ? "Nota a mano" : ""),
     };
   });
   return { capitulos, marcas, aqui, cuaderno };

@@ -1,0 +1,75 @@
+// El puente con Las notas. Lo atiende un complemento de Android (LasNotasPlugin.kt); este archivo
+// solo traduce sus respuestas. En Windows, en el celular y en el navegador no hay puente.
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { detectarPlataforma } from "./actualizaciones";
+import { CONTRATO, type EstadoEscrita, type TipoEscrita } from "./core/escritas";
+
+/** Por qué no se pudo usar Las notas. "lista" significa que todo está en orden. */
+export type EstadoLasNotas = "lista" | "no-instalada" | "antigua" | "desconocida" | "error";
+
+export interface Peticion {
+  tipo: TipoEscrita;
+  cuadernoId: string;
+  libroId: string;
+  yaVista: boolean;
+  libro: string;
+  nombre: string;
+  cita?: string;
+}
+
+export interface Vuelta {
+  cuadernoId: string;
+  libroId?: string;
+}
+
+export interface CuadernoLeido { cuadernoId: string; estado: EstadoEscrita; marca: string }
+export interface PaginaLeida { paginaId: string; marca: string; escrita: boolean; estado: EstadoEscrita }
+
+/** Las notas está dibujando o guardando: la imagen llegará si se pregunta más tarde. */
+export class Ocupada extends Error {}
+
+export interface LasNotas {
+  comprobar(): Promise<EstadoLasNotas>;
+  abrir(peticion: Peticion): Promise<EstadoLasNotas>;
+  recogerVuelta(): Promise<Vuelta | undefined>;
+  cuadernos(): Promise<CuadernoLeido[]>;
+  paginas(cuadernoId: string): Promise<PaginaLeida[]>;
+  imagen(paginaId: string): Promise<Blob>;
+}
+
+const llamar = <T>(orden: string, datos?: Record<string, unknown>) => invoke<T>("plugin:lasnotas|" + orden, datos);
+
+const complemento: LasNotas = {
+  comprobar: async () => (await llamar<{ estado: EstadoLasNotas }>("comprobar")).estado,
+  abrir: async peticion => (await llamar<{ estado: EstadoLasNotas }>("abrir", { contrato: CONTRATO, ...peticion })).estado,
+  async recogerVuelta() {
+    const { cuadernoId, libroId } = await llamar<Partial<Vuelta>>("recoger_vuelta");
+    return cuadernoId ? { cuadernoId, libroId } : undefined;
+  },
+  async cuadernos() {
+    const { contrato, cuadernos } = await llamar<{ contrato: number; cuadernos: CuadernoLeido[] }>("cuadernos");
+    // Con un acuerdo más nuevo no sabemos qué significan sus datos: mejor no tocar lo guardado.
+    if (contrato !== CONTRATO) throw new Error("Las notas habla la versión " + contrato + " del acuerdo.");
+    return cuadernos;
+  },
+  paginas: async cuadernoId => (await llamar<{ paginas: PaginaLeida[] }>("paginas", { cuadernoId })).paginas,
+  async imagen(paginaId) {
+    const { ocupada, webp } = await llamar<{ ocupada?: boolean; webp?: string }>("imagen", { paginaId });
+    if (ocupada) throw new Ocupada();
+    if (!webp) throw new Error("Las notas no entregó la imagen.");
+    return new Blob([Uint8Array.from(atob(webp), c => c.charCodeAt(0))], { type: "image/webp" });
+  },
+};
+
+/** Se escribe solo en la tablet: 600 puntos es el lado corto desde el que Android la considera así. */
+export function puenteConLasNotas(): LasNotas | undefined {
+  const tablet = Math.min(screen.width, screen.height) >= 600;
+  return isTauri() && detectarPlataforma() === "android" && tablet ? complemento : undefined;
+}
+
+export const EXPLICACION: Record<Exclude<EstadoLasNotas, "lista">, string> = {
+  "no-instalada": "Para escribir a mano hace falta la app Las notas en esta tablet.",
+  antigua: "Actualiza Las notas para poder escribir a mano desde aquí.",
+  desconocida: "La app Las notas de esta tablet no es la original. No se le envió nada.",
+  error: "No se pudo abrir Las notas. Vuelve a intentarlo.",
+};

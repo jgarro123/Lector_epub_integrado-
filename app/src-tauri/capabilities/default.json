@@ -6,6 +6,7 @@
   "permissions": [
     "core:default",
     "core:app:allow-exit",
-    "opener:default"
+    "opener:default",
+    "lasnotas:default"
   ]
 }

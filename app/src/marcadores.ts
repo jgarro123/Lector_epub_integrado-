@@ -1,6 +1,6 @@
 // Un marcador pertenece a las notas del libro. Nunca se dibuja encima del texto.
 import { collapse, compare } from "foliate-js/epubcfi.js";
-import type { Nota } from "./core/notas";
+import { estaVacia, type Nota } from "./core/notas";
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -27,7 +27,7 @@ export class Marcadores {
   private espera?: ReturnType<typeof setTimeout>;
   private actual?: Nota;
 
-  constructor(editar: (nota: Nota) => void) {
+  constructor(editar: (nota: Nota) => void, private conTinta: (nota: Nota) => boolean) {
     this.aviso.onclick = () => {
       if (this.actual) editar(this.actual);
     };
@@ -48,7 +48,7 @@ export class Marcadores {
     esquina.setAttribute("aria-pressed", String(!!this.actual));
     // La esquina anuncia lo que hará el toque: nunca borra un marcador que tenga algo escrito.
     esquina.title = !this.actual ? "Marcar página" :
-      this.actual.contenido.trim() ? "Ver la nota del marcador" : "Quitar marcador";
+      estaVacia(this.actual, this.conTinta(this.actual)) ? "Quitar marcador" : "Ver la nota del marcador";
     esquina.setAttribute("aria-label", esquina.title);
   }
 

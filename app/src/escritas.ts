@@ -1,0 +1,211 @@
+// Lo escrito a mano, visto desde MI lector: qué hojas hay, si tienen tinta y su última imagen.
+// La tinta original vive en Las notas; aquí se guarda una copia para verla dentro del libro.
+// Regla principal: lo que Las notas deja de mostrar NO se borra aquí. Podría ser la única copia.
+import { cargarHoja, cargarNota, guardarEscrita, guardarNota, listarEscritas, listarNotas } from "./almacen";
+import { crearEscrita, esDeLaNota, idNotaGeneral, paginasVisibles, tieneTinta, type Escrita, type PaginaEscrita } from "./core/escritas";
+import { crearEntradaCuaderno, editarNota, restaurarNota, type Nota } from "./core/notas";
+import { Ocupada, type CuadernoLeido, type EstadoLasNotas, type LasNotas, type Peticion } from "./las-notas";
+
+const REINTENTOS = 6;
+
+export class Escritas {
+  private porId = new Map<string, Escrita>();
+  private faltan = new Set<string>(); // se vieron alguna vez y Las notas ya no las tiene
+  private lista: Promise<void>;
+  private enCurso?: Promise<void>;
+  private repetir = false;
+
+  /** `alCambiar` avisa cuando llega tinta nueva, para volver a dibujar lo que esté abierto. */
+  constructor(
+    private dispositivo: Promise<string>,
+    private puente: LasNotas | undefined,
+    private alCambiar: () => void = () => {},
+    private espera = 1500,
+  ) {
+    this.lista = listarEscritas().then(todas => { for (const e of todas) this.porId.set(e.cuadernoId, e); })
+      .catch(error => console.error("No se pudieron leer las hojas escritas a mano", error));
+  }
+
+  get puedeEscribir() {
+    return !!this.puente;
+  }
+
+  /** Espera a que se lea lo guardado. Hasta entonces una nota con tinta parecería vacía. */
+  preparadas() {
+    return this.lista;
+  }
+
+  de(nota: Nota): Escrita | undefined {
+    for (const e of this.porId.values()) if (esDeLaNota(e, nota)) return e;
+  }
+
+  conTinta(nota: Nota): boolean {
+    // La nota del cuaderno a mano solo se crea cuando ya hay tinta. En el PC y el celular todavía no
+    // está la hoja, pero su id basta para saber que no está vacía.
+    return tieneTinta(this.de(nota)) || nota.id === idNotaGeneral(nota.libroId);
+  }
+
+  porCuaderno(cuadernoId: string) {
+    return this.porId.get(cuadernoId);
+  }
+
+  paginas(nota: Nota): PaginaEscrita[] {
+    const e = this.de(nota);
+    return e ? paginasVisibles(e) : [];
+  }
+
+  /** Lo que conviene explicar junto a la hoja, si algo no está como siempre. */
+  aviso(nota: Nota): string {
+    const e = this.de(nota);
+    if (e && this.faltan.has(e.cuadernoId)) return "Las notas ya no tiene esta hoja. Esta es la última copia.";
+    if (e?.estado === "papelera") return "Esta hoja está en la papelera de Las notas. Toca el lápiz para recuperarla.";
+    return "";
+  }
+
+  imagen(paginaId: string) {
+    return cargarHoja(paginaId);
+  }
+
+  async comprobar(): Promise<EstadoLasNotas> {
+    return this.puente ? this.puente.comprobar().catch(fallo) : "error";
+  }
+
+  /** Abre la hoja de esa nota. La anota ANTES de salir: Android puede cerrar MI lector mientras se escribe. */
+  async abrir(nota: Nota, etiquetas: Pick<Peticion, "libro" | "nombre" | "cita">): Promise<EstadoLasNotas> {
+    if (!this.puente) return "error";
+    await this.lista;
+    let e = this.de(nota);
+    if (!e) {
+      e = await crearEscrita(nota);
+      await this.guardar(e);
+    }
+    const { tipo, cuadernoId, libroId, vista } = e;
+    return this.puente.abrir({ tipo, cuadernoId, libroId, yaVista: vista, ...etiquetas }).catch(fallo);
+  }
+
+  async recogerVuelta() {
+    return this.puente?.recogerVuelta().catch(error => {
+      console.error("No se pudo saber a qué nota se volvió", error);
+      return undefined;
+    });
+  }
+
+  /** Trae de Las notas lo que cambió. Si se pide mientras ya está leyendo, se vuelve a leer al final. */
+  refrescar(): Promise<void> {
+    if (!this.puente) return Promise.resolve();
+    if (this.enCurso) {
+      this.repetir = true;
+      return this.enCurso;
+    }
+    return this.enCurso = this.leerConReintentos(this.puente).finally(() => { this.enCurso = undefined; });
+  }
+
+  private async leerConReintentos(puente: LasNotas) {
+    await this.lista;
+    for (let intento = 0; intento < REINTENTOS; intento++) {
+      this.repetir = false;
+      let ocupada = false;
+      try {
+        ocupada = await this.leer(puente);
+      } catch (error) {
+        // Sin Las notas se siguen viendo las copias. No es un fallo que haya que enseñar.
+        console.warn("No se pudieron leer las hojas de Las notas", error);
+      }
+      if (ocupada) await new Promise(r => setTimeout(r, this.espera));
+      else if (!this.repetir) return;
+    }
+  }
+
+  /** Devuelve true si Las notas estaba ocupada con alguna página. */
+  private async leer(puente: LasNotas): Promise<boolean> {
+    const leidos = await puente.cuadernos();
+    await this.reconocer(leidos);
+    const presentes = new Set(leidos.map(c => c.cuadernoId));
+    const faltan = [...this.porId.values()].filter(e => e.vista && !presentes.has(e.cuadernoId)).map(e => e.cuadernoId);
+    let cambio = faltan.length !== this.faltan.size || faltan.some(id => !this.faltan.has(id));
+    this.faltan = new Set(faltan);
+    let ocupada = false;
+    for (const leido of leidos) {
+      const e = this.porId.get(leido.cuadernoId);
+      if (!e || (e.vista && e.marca === leido.marca && e.estado === leido.estado)) continue;
+      try {
+        ocupada = await this.copiar(puente, e, leido) || ocupada;
+        cambio = true;
+      } catch (error) {
+        // Una hoja que no se deja leer no debe impedir que lleguen las demás.
+        console.warn("No se pudo copiar una hoja de Las notas", error);
+      }
+    }
+    if (cambio) this.alCambiar();
+    return ocupada;
+  }
+
+  // Si MI lector se reinstaló, Las notas todavía conoce sus hojas: se vuelven a unir a sus notas.
+  private async reconocer(leidos: CuadernoLeido[]) {
+    const nuevos = new Set(leidos.map(c => c.cuadernoId).filter(id => !this.porId.has(id)));
+    if (!nuevos.size) return;
+    for (const nota of await listarNotas()) {
+      if (nota.tipo === "consulta") continue;
+      const e = await crearEscrita(nota).catch(() => undefined);
+      if (e && nuevos.delete(e.cuadernoId)) await this.guardar(e);
+    }
+    // La general no tiene por qué tener nota: su libro se lee en el propio id.
+    for (const id of nuevos) {
+      const libroId = /^milector-general-([0-9a-f]{64})$/.exec(id)?.[1];
+      if (libroId) await this.guardar({ cuadernoId: id, tipo: "general", libroId, vista: false, estado: "activa", paginas: [] });
+    }
+  }
+
+  private async copiar(puente: LasNotas, e: Escrita, leido: CuadernoLeido): Promise<boolean> {
+    const antes = new Map(e.paginas.map(p => [p.paginaId, p]));
+    const paginas: PaginaEscrita[] = [];
+    const imagenes = new Map<string, Blob>();
+    let completa = true, ocupada = false;
+    for (const { paginaId, marca, escrita, estado } of await puente.paginas(e.cuadernoId)) {
+      const anterior = antes.get(paginaId);
+      antes.delete(paginaId);
+      if (escrita && anterior?.marca !== marca) {
+        try {
+          imagenes.set(paginaId, await puente.imagen(paginaId));
+        } catch (error) {
+          completa = false;
+          if (error instanceof Ocupada) ocupada = true;
+          else console.warn("No se pudo copiar una página", error);
+          // Se conserva la imagen anterior con su marca, y así se sabe que falta la nueva. Una
+          // página sin imagen todavía cuenta como tinta: su nota ya no está vacía.
+          paginas.push(anterior ? { ...anterior, escrita: true, estado } : { paginaId, marca: "", escrita, estado });
+          continue;
+        }
+      }
+      paginas.push({ paginaId, marca, escrita, estado });
+    }
+    // Las que ya no aparecen se conservan al final. Solo la papelera significa que se borró.
+    paginas.push(...[...antes.values()].filter(p => p.escrita));
+    // Sin la marca del cuaderno, la próxima lectura vuelve a intentarlo.
+    const nueva: Escrita = { ...e, vista: true, estado: leido.estado, marca: completa ? leido.marca : undefined, paginas };
+    // Primero la nota: si la app se cierra justo aquí, la próxima lectura repite las dos cosas.
+    if (nueva.tipo === "general" && tieneTinta(nueva)) await this.asegurarGeneral(nueva.libroId);
+    await this.guardar(nueva, imagenes);
+    return ocupada;
+  }
+
+  // El cuaderno a mano aparece como una entrada más del cuaderno, pero solo cuando ya tiene tinta:
+  // abrirlo y no escribir no debe dejar una entrada en blanco en todos los dispositivos.
+  private async asegurarGeneral(libroId: string) {
+    const id = idNotaGeneral(libroId);
+    const nota = await cargarNota(id);
+    if (nota && !nota.borrado) return;
+    await guardarNota(nota ? restaurarNota(editarNota(nota, { contenido: "" }))
+      : crearEntradaCuaderno({ id, libroId, dispositivoId: await this.dispositivo }));
+  }
+
+  private async guardar(e: Escrita, imagenes?: Map<string, Blob>) {
+    await guardarEscrita(e, imagenes);
+    this.porId.set(e.cuadernoId, e);
+  }
+}
+
+function fallo(error: unknown): EstadoLasNotas {
+  console.error("Las notas no respondió", error);
+  return "error";
+}
