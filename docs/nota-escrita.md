@@ -190,7 +190,7 @@ Lo que sí da casi la misma sensación es ver **el libro a un lado y la hoja al 
 
 ### Etapa 1: el puente en la tablet
 
-**Estado (2026-12-22):** la parte de MI lector está programada en la rama `claude/nota-escrita-1ec964` y probada con Las notas simulada. La de Las notas está programada en su rama `puente-milector` (`953f293`). Falta la prueba real en la tablet, que necesita las dos apps firmadas con su clave de publicación.
+**Estado (2026-12-22):** la parte de MI lector está programada en la rama `claude/nota-escrita-1ec964` y probada con Las notas simulada. La de Las notas está programada en su rama `puente-milector` (`953f293`). Juan probó las dos juntas en la tablet el 2026-12-22, con versiones firmadas sin publicar (MI lector 0.5.3 de prueba y Las notas 0.7.1), y confirmó que funciona. No detalló qué casos recorrió.
 
 Decisiones tomadas al programar:
 - **El cuaderno a mano aparece en MI lector cuando ya tiene tinta**, como una entrada con id `general-{libroId}`. Antes solo está en el índice: así, abrirlo y no escribir no deja una entrada en blanco en todos los dispositivos.
