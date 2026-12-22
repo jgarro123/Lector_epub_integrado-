@@ -6,9 +6,10 @@ const archivo = fileURLToPath(new URL("./fixtures/prueba.epub", import.meta.url)
 const origen = "https://www.googleapis.com";
 
 export function crearDrive() {
-  const archivos = new Map<string, { id: string; name: string; modifiedTime: string; contenido: string }>();
+  const archivos = new Map<string, { id: string; name: string; modifiedTime: string; contenido: string | Buffer }>();
   const carpetas: string[] = [];
   let reloj = 0;
+  let creados = 0;
   let descargas = 0;
   let subidas = 0;
   let sinRed = false;
@@ -66,9 +67,23 @@ export function crearDrive() {
         subidas++;
         return ruta.fulfill({ json: { id: "epub" } });
       }
+      if (req.method() === "DELETE") {
+        archivos.delete(id);
+        return ruta.fulfill({ status: 204 });
+      }
       const nuevo = req.method() === "POST";
+      // Una imagen no es texto: se separa por bytes para no estropearla.
+      const crudo = req.postDataBuffer()!;
+      const inicio = crudo.indexOf("Content-Type: image/webp\r\n\r\n");
+      if (nuevo && inicio >= 0) {
+        const { name } = JSON.parse(crudo.toString("latin1").split("\r\n\r\n")[1].split("\r\n")[0]);
+        const ficha = { id: "id" + creados++, name, modifiedTime: String(++reloj) };
+        const contenido = crudo.subarray(inicio + 28, crudo.lastIndexOf("\r\n--"));
+        archivos.set(ficha.id, { ...ficha, contenido });
+        return ruta.fulfill({ json: ficha });
+      }
       const partes = req.postData()!.split(/\r\n--[^\r]+/);
-      const clave = nuevo ? "id" + archivos.size : id;
+      const clave = nuevo ? "id" + creados++ : id;
       const name = nuevo ? JSON.parse(partes[0].split("\r\n\r\n")[1]).name : archivos.get(id)!.name;
       const contenido = nuevo ? partes[1].split("\r\n\r\n")[1] : req.postData()!;
       if (name.startsWith("progreso/")) {

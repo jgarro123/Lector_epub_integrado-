@@ -168,6 +168,30 @@ export class Drive {
     return (await respuesta.json()) as ArchivoDrive;
   }
 
+  /** Sube una imagen a la carpeta oculta. Como en crearJson, pero la segunda parte no es texto. */
+  async crearImagen(nombre: string, imagen: Blob): Promise<ArchivoDrive> {
+    const frontera = `milector-${crypto.randomUUID()}`;
+    const ficha = JSON.stringify({ name: nombre, parents: ["appDataFolder"] });
+    const cuerpo = new Blob([
+      `--${frontera}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${ficha}\r\n`,
+      `--${frontera}\r\nContent-Type: image/webp\r\n\r\n`, imagen, `\r\n--${frontera}--\r\n`,
+    ]);
+    const respuesta = await this.llamar(`${API_SUBIDA}?uploadType=multipart&fields=id,name,modifiedTime`, {
+      method: "POST", headers: { "Content-Type": `multipart/related; boundary=${frontera}` }, body: cuerpo,
+    });
+    return (await respuesta.json()) as ArchivoDrive;
+  }
+
+  async descargarImagen(id: string): Promise<Blob> {
+    const datos = await (await this.llamar(`${API}/${encodeURIComponent(id)}?alt=media`)).arrayBuffer();
+    return new Blob([datos], { type: "image/webp" });
+  }
+
+  /** Borra para siempre: esta carpeta no tiene papelera. Solo se usa con imágenes ya reemplazadas. */
+  async borrar(id: string): Promise<void> {
+    await this.llamar(`${API}/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
   // Reemplaza el contenido de un archivo que ya existe.
   async actualizarJson(id: string, datos: unknown): Promise<ArchivoDrive> {
     const respuesta = await this.llamar(

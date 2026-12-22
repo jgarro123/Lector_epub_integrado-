@@ -68,7 +68,7 @@ export async function sincronizarDrive(
     refs.length > 1 && ruta.endsWith("/" + dispositivoId + ".json"));
   if (estado && !descargas && !cambios.length && !registrarEquipo && !avisos.length &&
       !estado.avisos?.length && !duplicados && !recrear.size) {
-    return { descargas, subidas: 0, conflictos: estado.conflictos, bloqueadas: [], avisos, escritoEn };
+    return { descargas, subidas: 0, conflictos: estado.conflictos, bloqueadas: [], avisos, escritoEn, inventario };
   }
 
   const referencias = new Map<string, string>();
@@ -149,7 +149,7 @@ export async function sincronizarDrive(
     }
     await confirmar(publicados, true);
   }
-  return { descargas, subidas, conflictos, bloqueadas: [...bloqueadas], avisos, escritoEn };
+  return { descargas, subidas, conflictos, bloqueadas: [...bloqueadas], avisos, escritoEn, inventario };
 }
 
 export async function abrirDesdeDrive(

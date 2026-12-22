@@ -137,14 +137,19 @@ Las notas ofrece un `ContentProvider` de solo lectura, `io.github.jgarro123.lasn
 En `appDataFolder`, siguiendo la regla de que cada dispositivo escribe solo sus archivos:
 
 ```
-escritas/{dispositivoId}.json                       índice: cuadernoId → tipo, libro, capítulo o nota, estado y páginas
+escritas/{dispositivoId}.json                       índice: cada hoja con su tipo, libro, capítulo o nota, estado y páginas
 escritas/{dispositivoId}/{paginaId}-{marca}.webp    las imágenes
 ```
 
 - El índice existe también en local y se escribe **antes** de abrir Las notas: sirve para la vuelta y para saber si una hoja ya se vio.
 - Primero se suben las imágenes y después el índice, para que no anuncie algo que aún no está.
 - Una nota o página que falta en el proveedor **no se quita del índice**. Lo mismo si cambia `instalacionId`.
-- El PC y el celular descargan una imagen al abrirla y la guardan para verla sin internet.
+- Cada página del índice lleva el id de su imagen en Drive. Sin él, los demás saben que hay tinta aunque todavía no puedan verla, y no tratan la nota como vacía.
+- El PC y el celular **descargan todas las imágenes al sincronizar**, igual que los libros, y las guardan para verlas sin internet. Hasta que llega la nueva se ve la anterior.
+- Cuando una página cambia, su imagen anterior **se borra** de Drive, después de publicar la nueva. Cada dispositivo borra solo las suyas; la carpeta oculta no tiene papelera.
+- Solo se publica lo que Las notas mostró en ese dispositivo. Lo recibido no se vuelve a publicar.
+- Si dos índices conocen la misma página (al reinstalar MI lector queda el antiguo), vale lo de este dispositivo y después el índice más reciente.
+- Si otro dispositivo ya tenía la hoja, `yaVista` va en `true`: Las notas pregunta antes de crear una en blanco.
 - Una versión anterior de MI lector ignora esta carpeta.
 - **No se añade un `tipo` nuevo a las notas:** la app publicada rechaza el archivo completo si encuentra uno desconocido, y dejaría de sincronizar ese libro.
 
@@ -196,7 +201,7 @@ Decisiones tomadas al programar:
 - **El cuaderno a mano aparece en MI lector cuando ya tiene tinta**, como una entrada con id `general-{libroId}`. Antes solo está en el índice: así, abrirlo y no escribir no deja una entrada en blanco en todos los dispositivos.
 - El índice y las imágenes van en la tabla `datos` de IndexedDB, sin subir la versión de la base de datos. Así se puede volver a una versión anterior de la app.
 - Si MI lector se reinstala, vuelve a unir las hojas de Las notas con sus notas por el id.
-- Hasta la etapa 2, el PC y el celular no saben qué pasajes tienen tinta. Quitar allí un marcador sin texto lo quita también en la tablet; la hoja sigue en Las notas.
+- Hasta la etapa 2, el PC y el celular no saben qué pasajes tienen tinta. Quitar allí un marcador sin texto lo quita también en la tablet; la hoja sigue en Las notas. Un dispositivo con la 0.6.0 o anterior sigue así.
 
 **MI lector**
 - Complemento de Android (Kotlin) que abre una nota, recibe la vuelta y lee el proveedor. Declara el paquete de Las notas en `<queries>`.
@@ -215,7 +220,9 @@ Decisiones tomadas al programar:
 
 ### Etapa 2: PC y celular
 
-**MI lector:** subir y descargar imágenes (§4.5), guardarlas sin conexión y mostrarlas. Conviene hacerla después de la prueba real de sincronización PC–tablet, que sigue pendiente.
+**Estado (2026-12-22):** programada en la rama `claude/nota-escrita-1ec964` y probada con Drive y Las notas simulados. Falta la prueba real entre la tablet y otro dispositivo.
+
+**MI lector:** subir y descargar imágenes (§4.5), guardarlas sin conexión y mostrarlas. Está en `sincronizar-escritas.ts`, después de las notas y sin poder retenerlas.
 **Las notas:** nada.
 
 ### Etapa 3: mejoras

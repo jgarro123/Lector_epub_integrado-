@@ -28,9 +28,9 @@ export class HojaEscrita {
     const tinta = !!nota && this.escritas.conTinta(nota);
     this.lapiz.hidden = !this.escritas.puedeEscribir;
     this.lapiz.textContent = tinta ? "Seguir escribiendo a mano" : "Escribir a mano";
-    // Con tinta pero sin imagen: falta copiarla o se escribió en otro dispositivo.
+    // Con tinta pero sin imagen: falta copiarla de Las notas o descargarla de Drive.
     const copiadas = paginas.filter(p => p.marca);
-    const aviso = (nota && this.escritas.aviso(nota)) || (tinta && !copiadas.length ? "Hay una hoja escrita a mano." : "");
+    const aviso = (nota && this.escritas.aviso(nota)) || (tinta && !copiadas.length ? "Hay una hoja escrita a mano. Se verá aquí cuando termine de llegar." : "");
     this.explicacion.textContent = aviso;
     this.explicacion.hidden = !aviso;
     this.caja.toggleAttribute("data-tinta", tinta);

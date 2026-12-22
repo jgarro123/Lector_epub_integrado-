@@ -63,7 +63,7 @@ export async function crearEscrita(nota: Nota): Promise<Escrita> {
  * ¿Esta hoja es de esta nota? Se compara sin calcular la huella del capítulo, para poder
  * preguntarlo mientras se dibuja la pantalla.
  */
-export function esDeLaNota(e: Escrita, nota: Nota): boolean {
+export function esDeLaNota(e: Omit<Escrita, "marca">, nota: Nota): boolean {
   if (e.libroId !== nota.libroId) return false;
   switch (e.tipo) {
     case "general": return nota.id === idNotaGeneral(nota.libroId);
@@ -73,12 +73,57 @@ export function esDeLaNota(e: Escrita, nota: Nota): boolean {
 }
 
 /** Las páginas que se muestran: con algo escrito y fuera de la papelera. */
-export function paginasVisibles(e: Escrita): PaginaEscrita[] {
+export function paginasVisibles(e: Pick<Escrita, "estado" | "paginas">): PaginaEscrita[] {
   // Con el cuaderno entero en la papelera se siguen viendo: podrían ser la única copia a mano.
   return e.paginas.filter(p => p.escrita && (p.estado === "activa" || e.estado === "papelera"));
 }
 
-export const tieneTinta = (e: Escrita | undefined) => !!e && e.paginas.some(p => p.escrita);
+// --- El índice que viaja por Drive ---
+// Va en un archivo propio, fuera de los de sincronización: las versiones anteriores de la app no lo
+// miran y siguen funcionando. Cada dispositivo publica solo lo que le mostró su Las notas.
+
+const VERSION_INDICE = 1;
+
+export interface PaginaPublicada extends PaginaEscrita {
+  imagen?: string; // el id de su imagen en Drive. Sin él se sabe que hay tinta, pero aún no se puede ver
+}
+export type EscritaPublicada = Omit<Escrita, "marca" | "paginas"> & { paginas: PaginaPublicada[] };
+export interface IndiceEscritas {
+  schemaVersion: number;
+  dispositivoId: string;
+  escritoEn: string;
+  registros: EscritaPublicada[];
+}
+
+export const crearIndice = (dispositivoId: string, escritoEn: string, registros: EscritaPublicada[]): IndiceEscritas =>
+  ({ schemaVersion: VERSION_INDICE, dispositivoId, escritoEn, registros });
+
+/** El dispositivo que escribió ese índice, o nada si el archivo es otra cosa. */
+export const autorDeIndice = (ruta: string) => /^escritas\/([a-zA-Z0-9_-]+)\.json$/.exec(ruta)?.[1];
+
+export class IndiceMasNuevo extends Error {}
+
+/** Si algo no cuadra se rechaza entero: es mejor conservar lo que ya se tenía que mezclarlo con datos rotos. */
+export function leerIndice(datos: unknown, autor: string): IndiceEscritas {
+  const i = datos as IndiceEscritas | null;
+  if (typeof i?.schemaVersion === "number" && i.schemaVersion > VERSION_INDICE) throw new IndiceMasNuevo();
+  const estado = (e: unknown) => e === "activa" || e === "papelera";
+  const id = (v: unknown) => typeof v === "string" && /^[a-zA-Z0-9_-]+$/.test(v);
+  const pagina = (p: PaginaPublicada) => id(p?.paginaId) && typeof p.escrita === "boolean" && estado(p.estado) &&
+    (p.marca === "" || id(p.marca)) && (p.imagen === undefined || id(p.imagen));
+  const registro = (r: EscritaPublicada) => id(r?.cuadernoId) && id(r.libroId) && estado(r.estado) &&
+    typeof r.vista === "boolean" && Array.isArray(r.paginas) && r.paginas.every(pagina) &&
+    (r.tipo === "general" || (r.tipo === "capitulo" && typeof r.cfi === "string") || (r.tipo === "pasaje" && id(r.notaId)));
+  if (i?.schemaVersion !== VERSION_INDICE || i.dispositivoId !== autor || !Number.isFinite(Date.parse(i.escritoEn)) ||
+      !Array.isArray(i.registros) || !i.registros.every(registro)) throw new Error("El índice de hojas a mano no es válido.");
+  return i;
+}
+
+/** Primero lo último que se escribió: si dos dispositivos conocen la misma página, vale el más reciente. */
+export const masRecientes = <T extends { indice: IndiceEscritas }>(recibidos: T[]) =>
+  [...recibidos].sort((a, b) => Date.parse(b.indice.escritoEn) - Date.parse(a.indice.escritoEn));
+
+export const tieneTinta = (e: Pick<Escrita, "paginas"> | undefined) => !!e && e.paginas.some(p => p.escrita);
 
 /** Un título para Las notas: una línea, sin caracteres raros y de 1 a 200 letras. */
 export function etiqueta(texto: string | undefined, limite: number, siFalta: string): string {

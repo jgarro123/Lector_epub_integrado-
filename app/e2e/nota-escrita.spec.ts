@@ -1,7 +1,9 @@
 // El puente con Las notas, con una app simulada: qué se le pide, qué se ve al volver y que
 // ninguna nota con tinta se trate como vacía (docs/nota-escrita.md).
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { abrir, cajon, paginaLimpia, seleccionar } from "./ayudas-cajon";
+import { mostrarBarras } from "./barras";
+import { crearDrive } from "./drive-simulado";
 import { enLasNotas, escribir, simulada, simularLasNotas, TABLET, volver } from "./ayudas-lasnotas";
 
 const globo = (page: Page) => page.locator("#globo-nota");
@@ -164,7 +166,7 @@ test.describe("en la tablet", () => {
     await escribir(page);
     await enLasNotas(page, s => { s.ocupada = 1; });
     await volver(page);
-    await expect(globo(page).locator(".explicacion-escrita")).toHaveText("Hay una hoja escrita a mano.");
+    await expect(globo(page).locator(".explicacion-escrita")).toContainText("Hay una hoja escrita a mano.");
     await expect(globo(page).locator("img")).toBeVisible(); // al reintentar
 
     await enLasNotas(page, s => { Object.values(s.cuadernos)[0].estado = "papelera"; });
@@ -193,4 +195,104 @@ test.describe("en la tablet", () => {
     await cajon(page);
     await expect(page.locator(".ficha-a-mano")).toHaveCount(1);
   });
+
+  test("lo escrito aquí se ve en el PC, también sin internet, y allí no se puede perder", async ({ page, context, browser }) => {
+    test.setTimeout(90_000);
+    const drive = crearDrive();
+    await drive.conectar(context);
+    // La sesión de Google se da por hecha: dentro de la app el inicio pasa por el navegador del sistema.
+    await conSesion(page);
+    await page.locator("#esquina-pagina").click();
+    await page.locator("#btn-anotar-marcador").click();
+    await lapiz(page, "#globo-nota").click();
+    await expect.poll(async () => (await simulada(page))?.pedidas.length).toBe(1);
+    await escribir(page, "#336699");
+    await volver(page);
+    await expect(globo(page).locator("img")).toBeVisible();
+    await page.locator("#btn-cerrar-globo").click();
+    await mostrarBarras(page);
+    await page.locator("#btn-biblioteca").click();
+    await sincronizar(page, "Activar sincronización");
+    const hojas = () => [...drive.archivos.values()].filter(f => f.name.endsWith(".webp"));
+    expect(hojas()).toHaveLength(1);
+
+    const pc = await browser.newContext({ userAgent: undefined, viewport: { width: 1000, height: 700 } });
+    try {
+      await drive.conectar(pc);
+      const otra = await pc.newPage();
+      await otra.goto(new URL("/", page.url()).href);
+      await conSesion(otra);
+      await sincronizar(otra, "Activar sincronización");
+      await expect(otra.locator(".libro:not([data-descarga])")).toHaveCount(1);
+      await otra.locator(".libro-abrir").click();
+      await expect(otra.locator("#btn-cajon-capitulo")).toBeEnabled();
+      await cajon(otra);
+      await expect(otra.locator(".ficha-a-mano")).toHaveText("Escrita a mano");
+      drive.red(false);
+      await otra.locator("#lista-cajon .ficha-cajon").click();
+      const imagen = globo(otra).locator(".paginas-escritas img");
+      await expect(imagen).toBeVisible();
+      expect(await color(imagen)).toEqual([0x33, 0x66, 0x99]);
+      await expect(globo(otra).locator(".btn-lapiz")).toBeHidden();
+      await otra.screenshot({ path: "test-results/escrita-en-pc.png" });
+      // Sin una sola letra, pero con tinta: la esquina abre la nota en vez de quitar el marcador.
+      await otra.locator("#btn-cerrar-globo").click();
+      await paginaLimpia(otra);
+      const esquina = otra.locator("#esquina-pagina");
+      await expect(esquina).toHaveAttribute("title", "Ver la nota del marcador");
+      await esquina.click();
+      await expect(imagen).toBeVisible();
+      drive.red(true);
+
+      // Seguir escribiendo en la tablet sube la imagen nueva sola y retira la anterior.
+      await enLasNotas(page, s => {
+        const [c] = Object.values(s.cuadernos);
+        c.marca = "otra";
+        Object.assign(c.paginas[0], { marca: "otra", tono: "#aa3311" });
+      });
+      const [antes] = hojas();
+      await volver(page, false);
+      await expect.poll(() => hojas().map(f => f.name !== antes.name), { timeout: 15_000 }).toEqual([true]);
+      await otra.locator("#btn-cerrar-globo").click();
+      await mostrarBarras(otra);
+      await otra.locator("#btn-biblioteca").click();
+      await sincronizar(otra, "Sincronizar ahora");
+      await otra.locator(".libro-abrir").click();
+      await expect(otra.locator("#btn-cajon-capitulo")).toBeEnabled();
+      await cajon(otra);
+      await otra.locator("#lista-cajon .ficha-cajon").click();
+      await expect.poll(() => color(imagen)).toEqual([0xaa, 0x33, 0x11]);
+    } finally {
+      await pc.close();
+    }
+  });
+});
+
+async function conSesion(page: Page) {
+  await page.evaluate(() => new Promise<void>((listo, fallo) => {
+    const bd = indexedDB.open("mi-lector");
+    bd.onerror = () => fallo(bd.error);
+    bd.onsuccess = () => {
+      const tx = bd.result.transaction("datos", "readwrite");
+      tx.objectStore("datos").put({ accessToken: "A", refreshToken: "R", expiraEn: Date.now() + 3_600_000 }, "sesion-google");
+      tx.oncomplete = () => { bd.result.close(); listo(); };
+    };
+  }));
+}
+
+async function sincronizar(page: Page, boton: string) {
+  await page.locator("#sello-drive").click();
+  await expect(page.locator("#btn-sincronizar")).toHaveText(boton);
+  await page.locator("#btn-sincronizar").click();
+  await expect(page.locator("#drive-estado")).toHaveText("Sincronización completada.", { timeout: 15_000 });
+  await page.locator("#btn-cerrar-drive").click();
+}
+
+/** El color del centro de la hoja, redondeado: WebP lo cambia un poco al comprimir. */
+const color = (imagen: Locator) => imagen.evaluate(async el => {
+  const img = el as HTMLImageElement;
+  await img.decode();
+  const lienzo = new OffscreenCanvas(1, 1).getContext("2d")!;
+  lienzo.drawImage(img, img.naturalWidth / 2, img.naturalHeight / 2, 1, 1, 0, 0, 1, 1);
+  return [...lienzo.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(v => Math.round(v / 17) * 17);
 });

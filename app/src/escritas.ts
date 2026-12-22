@@ -1,8 +1,15 @@
 // Lo escrito a mano, visto desde MI lector: qué hojas hay, si tienen tinta y su última imagen.
 // La tinta original vive en Las notas; aquí se guarda una copia para verla dentro del libro.
+// Las de otros dispositivos llegan por Drive (sincronizar-escritas.ts) y aquí solo se muestran.
 // Regla principal: lo que Las notas deja de mostrar NO se borra aquí. Podría ser la única copia.
-import { cargarHoja, cargarNota, guardarEscrita, guardarNota, listarEscritas, listarNotas } from "./almacen";
-import { crearEscrita, esDeLaNota, idNotaGeneral, paginasVisibles, tieneTinta, type Escrita, type PaginaEscrita } from "./core/escritas";
+import {
+  cargarHoja, cargarHojaRecibida, cargarNota, guardarEscrita, guardarNota, hojasRecibidas, listarEscritas, listarNotas,
+  listarRecibidos,
+} from "./almacen";
+import {
+  crearEscrita, esDeLaNota, idNotaGeneral, masRecientes, paginasVisibles, tieneTinta,
+  type Escrita, type EscritaPublicada, type PaginaEscrita,
+} from "./core/escritas";
 import { crearEntradaCuaderno, editarNota, restaurarNota, type Nota } from "./core/notas";
 import { Ocupada, type CuadernoLeido, type EstadoLasNotas, type LasNotas, type Peticion } from "./las-notas";
 
@@ -11,6 +18,8 @@ const REINTENTOS = 6;
 export class Escritas {
   private porId = new Map<string, Escrita>();
   private faltan = new Set<string>(); // se vieron alguna vez y Las notas ya no las tiene
+  private recibidas: EscritaPublicada[] = []; // de otros dispositivos, primero la más reciente
+  private descargadas = new Map<string, string>(); // página recibida → marca de la imagen que ya está aquí
   private lista: Promise<void>;
   private enCurso?: Promise<void>;
   private repetir = false;
@@ -22,7 +31,10 @@ export class Escritas {
     private alCambiar: () => void = () => {},
     private espera = 1500,
   ) {
-    this.lista = listarEscritas().then(todas => { for (const e of todas) this.porId.set(e.cuadernoId, e); })
+    this.lista = Promise.all([
+      listarEscritas().then(todas => { for (const e of todas) this.porId.set(e.cuadernoId, e); }),
+      this.leerRecibidas(),
+    ]).then(() => {})
       .catch(error => console.error("No se pudieron leer las hojas escritas a mano", error));
   }
 
@@ -35,14 +47,31 @@ export class Escritas {
     return this.lista;
   }
 
+  /** Llegaron hojas de otro dispositivo. */
+  async recibir() {
+    await this.leerRecibidas();
+    this.alCambiar();
+  }
+
+  private async leerRecibidas() {
+    const [recibidos, descargadas] = await Promise.all([listarRecibidos(), hojasRecibidas()]);
+    this.recibidas = masRecientes(recibidos).flatMap(r => r.indice.registros);
+    this.descargadas = descargadas;
+  }
+
+  private deOtros(nota: Nota) {
+    return this.recibidas.filter(e => esDeLaNota(e, nota));
+  }
+
+  /** La hoja de esa nota en la app Las notas de este dispositivo. */
   de(nota: Nota): Escrita | undefined {
     for (const e of this.porId.values()) if (esDeLaNota(e, nota)) return e;
   }
 
   conTinta(nota: Nota): boolean {
-    // La nota del cuaderno a mano solo se crea cuando ya hay tinta. En el PC y el celular todavía no
-    // está la hoja, pero su id basta para saber que no está vacía.
-    return tieneTinta(this.de(nota)) || nota.id === idNotaGeneral(nota.libroId);
+    // La nota del cuaderno a mano solo se crea cuando ya hay tinta. Puede llegar antes que su hoja,
+    // pero su id basta para saber que no está vacía.
+    return tieneTinta(this.de(nota)) || this.deOtros(nota).some(tieneTinta) || nota.id === idNotaGeneral(nota.libroId);
   }
 
   porCuaderno(cuadernoId: string) {
@@ -50,8 +79,18 @@ export class Escritas {
   }
 
   paginas(nota: Nota): PaginaEscrita[] {
-    const e = this.de(nota);
-    return e ? paginasVisibles(e) : [];
+    const propia = this.de(nota);
+    const vistas = new Set(propia?.paginas.map(p => p.paginaId));
+    const paginas = propia ? paginasVisibles(propia) : [];
+    // Una página ya vista no se repite, ni siquiera si aquí se borró: vale lo que dice la fuente más
+    // cercana. Pasa al reinstalar MI lector, que deja en Drive lo que publicó la instalación anterior.
+    for (const e of this.deOtros(nota)) {
+      const nuevas = paginasVisibles(e).filter(p => !vistas.has(p.paginaId));
+      // La marca es la de la imagen que hay aquí, para volver a dibujar cuando se descargue otra.
+      paginas.push(...nuevas.map(p => ({ ...p, marca: this.descargadas.get(p.paginaId) ?? "" })));
+      for (const p of e.paginas) vistas.add(p.paginaId);
+    }
+    return paginas;
   }
 
   /** Lo que conviene explicar junto a la hoja, si algo no está como siempre. */
@@ -59,11 +98,12 @@ export class Escritas {
     const e = this.de(nota);
     if (e && this.faltan.has(e.cuadernoId)) return "Las notas ya no tiene esta hoja. Esta es la última copia.";
     if (e?.estado === "papelera") return "Esta hoja está en la papelera de Las notas. Toca el lápiz para recuperarla.";
+    if (!e && this.deOtros(nota)[0]?.estado === "papelera") return "Esta hoja está en la papelera de Las notas.";
     return "";
   }
 
-  imagen(paginaId: string) {
-    return cargarHoja(paginaId);
+  async imagen(paginaId: string) {
+    return await cargarHoja(paginaId) ?? cargarHojaRecibida(paginaId);
   }
 
   async comprobar(): Promise<EstadoLasNotas> {
@@ -80,7 +120,10 @@ export class Escritas {
       await this.guardar(e);
     }
     const { tipo, cuadernoId, libroId, vista } = e;
-    return this.puente.abrir({ tipo, cuadernoId, libroId, yaVista: vista, ...etiquetas }).catch(fallo);
+    // Si otro dispositivo ya la mostró y aquí no está, Las notas pregunta antes de empezar una en
+    // blanco. Así no aparecen dos hojas distintas para la misma nota sin que nadie se entere.
+    const yaVista = vista || this.deOtros(nota).some(tieneTinta);
+    return this.puente.abrir({ tipo, cuadernoId, libroId, yaVista, ...etiquetas }).catch(fallo);
   }
 
   async recogerVuelta() {

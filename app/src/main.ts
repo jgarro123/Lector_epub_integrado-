@@ -142,7 +142,10 @@ function empezarALeer() {
 // «Me quedo aquí» también es empezar a leer. Se escucha antes que el propio botón.
 $("btn-quedarse").addEventListener("click", empezarALeer, true);
 
-const escritas = new Escritas(dispositivo, puenteConLasNotas(), () => void notas.actualizarEscritas());
+const escritas = new Escritas(dispositivo, puenteConLasNotas(), () => {
+  void notas.actualizarEscritas();
+  void panelDrive.alCambiarEscritas();
+});
 const notas = new PantallaNotas(lector, dispositivo, escritas);
 const sorpresa = new PantallaSorpresa(dispositivo,
   nota => void abrirLibro(nota.libroId, false, () => notas.encontrar(nota.id)),
@@ -469,6 +472,6 @@ if (!reenviarSiEsRetorno()) {
   }, () => notas.hayEditor || !!apertura, async () => {
     if (notas.hayEditor) await notas.guardarPendiente();
     await lecturaEnCurso;
-  }, (id, estado) => biblioteca.actualizarDescarga(id, estado));
+  }, (id, estado) => biblioteca.actualizarDescarga(id, estado), () => escritas.recibir());
   void arrancar().then(() => panelDrive.iniciar());
 }

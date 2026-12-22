@@ -15,7 +15,7 @@ import type { Sesion } from "./google";
 import type { DiaDeLectura, Libro, Progreso } from "./core/modelo";
 import type { Nota } from "./core/notas";
 import type { Paleta } from "./core/paleta";
-import type { Escrita } from "./core/escritas";
+import type { Escrita, EscritaPublicada, IndiceEscritas } from "./core/escritas";
 import { fichaCompartida } from "./core/sincronizacion";
 import { encolar } from "./cola-sync";
 
@@ -266,7 +266,7 @@ export async function obtenerDispositivoId(): Promise<string> {
 
 // --- Hojas escritas a mano (Las notas) ---
 // Van en la tabla "datos" y no en tablas nuevas a propósito: subir VERSION_BD impediría volver a
-// una versión anterior de la app, que ya no podría abrir ni los libros. Todavía no viajan a Drive.
+// una versión anterior de la app, que ya no podría abrir ni los libros.
 const ESCRITA = "escrita:";
 const HOJA = "hoja-escrita:";
 
@@ -283,3 +283,39 @@ export const guardarEscrita = (escrita: Escrita, imagenes: ReadonlyMap<string, B
   });
 
 export const cargarHoja = (paginaId: string) => leer<Blob>(HOJA + paginaId);
+
+// --- Hojas a mano de otros dispositivos, recibidas por Drive ---
+// Aparte de las propias: aquí manda lo que dice Las notas de esta tablet, y allí, la suya.
+export interface IndiceRecibido {
+  id: string; // el archivo de Drive
+  modifiedTime?: string;
+  indice: IndiceEscritas;
+}
+const RECIBIDO = "indice-escritas:";
+const HOJA_RECIBIDA = "hoja-recibida:";
+const PUBLICADAS = "escritas-publicadas";
+const rango = (prefijo: string) => IDBKeyRange.bound(prefijo, prefijo + "\uffff");
+
+export const listarRecibidos = () =>
+  operar<IndiceRecibido[]>(["datos"], "readonly", (tx) => tx.objectStore("datos").getAll(rango(RECIBIDO)));
+export const guardarRecibido = (recibido: IndiceRecibido) => escribir(RECIBIDO + recibido.id, recibido);
+
+/** De qué páginas recibidas hay imagen y con qué marca. Solo mira las claves, sin cargar las imágenes. */
+export async function hojasRecibidas(): Promise<Map<string, string>> {
+  const claves = await operar<string[]>(["datos"], "readonly", (tx) => tx.objectStore("datos").getAllKeys(rango(HOJA_RECIBIDA)));
+  return new Map(claves.map(c => c.slice(HOJA_RECIBIDA.length).split(":") as [string, string]));
+}
+
+/** Cambia la imagen de una página por la nueva. Hasta este momento se sigue viendo la anterior. */
+export const guardarHojaRecibida = (paginaId: string, marca: string, imagen: Blob) =>
+  operar<void>(["datos"], "readwrite", (tx) => {
+    const datos = tx.objectStore("datos");
+    datos.delete(rango(HOJA_RECIBIDA + paginaId + ":"));
+    datos.put(imagen, HOJA_RECIBIDA + paginaId + ":" + marca);
+  });
+export const cargarHojaRecibida = async (paginaId: string) =>
+  (await operar<Blob[]>(["datos"], "readonly", (tx) => tx.objectStore("datos").getAll(rango(HOJA_RECIBIDA + paginaId + ":"))))[0];
+
+/** Lo último que este dispositivo publicó, para no repetirlo si nada cambió. */
+export const cargarPublicadas = () => leer<EscritaPublicada[]>(PUBLICADAS);
+export const guardarPublicadas = (registros: EscritaPublicada[]) => escribir(PUBLICADAS, registros);

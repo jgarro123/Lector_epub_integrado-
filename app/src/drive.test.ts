@@ -46,6 +46,25 @@ function driveFalso() {
 }
 
 describe("Drive", () => {
+  it("sube una imagen sin alterarla y sabe retirarla", async () => {
+    const bytes = new Uint8Array([0, 13, 10, 255, 128]);
+    const pedidas: { metodo: string; url: string; cuerpo?: Uint8Array }[] = [];
+    const drive = new Drive(async () => "TOKEN", async (url, opciones = {}) => {
+      const cuerpo = opciones.body instanceof Blob ? new Uint8Array(await new Response(opciones.body).arrayBuffer()) : undefined;
+      pedidas.push({ metodo: opciones.method ?? "GET", url: String(url), cuerpo });
+      return new Response(opciones.method === "DELETE" ? null : JSON.stringify({ id: "i1", name: "a.webp" }),
+        { status: opciones.method === "DELETE" ? 204 : 200 });
+    });
+    expect((await drive.crearImagen("a.webp", new Blob([bytes]))).id).toBe("i1");
+    const { cuerpo } = pedidas[0];
+    const texto = new TextDecoder("latin1").decode(cuerpo);
+    expect(texto).toContain('{"name":"a.webp","parents":["appDataFolder"]}');
+    const inicio = texto.indexOf("image/webp\r\n\r\n") + "image/webp\r\n\r\n".length;
+    expect([...cuerpo!.slice(inicio, inicio + bytes.length)]).toEqual([...bytes]);
+    await drive.borrar("i1");
+    expect(pedidas[1]).toMatchObject({ metodo: "DELETE", url: "https://www.googleapis.com/drive/v3/files/i1" });
+  });
+
   it("crea un JSON en la carpeta oculta de la app y lo vuelve a leer", async () => {
     const falso = driveFalso();
     const drive = new Drive(async () => "TOKEN", falso.pedir);

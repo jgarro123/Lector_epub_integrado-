@@ -4,12 +4,13 @@ import { estadoSello } from "./core/navegacion";
 import { isTauri } from "@tauri-apps/api/core";
 import { ConexionGoogle } from "./conexion";
 import { Drive } from "./drive";
-import { cargarArchivo } from "./almacen";
+import { cargarArchivo, obtenerDispositivoId } from "./almacen";
 import { detectarPlataforma } from "./actualizaciones";
 import { retornoTauri, retornoVentana } from "./retorno-oauth";
 import { alGuardarCambio } from "./cola-sync";
 import { cuentaActiva, descargasPendientes, estadoSync, hayPendientes, elegirVersion } from "./almacen-sync";
 import { abrirDesdeDrive, sincronizarDrive } from "./sincronizar-drive";
+import { hayEscritasPorSubir, sincronizarEscritas } from "./sincronizar-escritas";
 import { ColaDescargas, type EstadoDescarga } from "./cola-descargas";
 import type { Libro } from "./core/modelo";
 import { leerMetadatos } from "./metadatos";
@@ -27,6 +28,7 @@ const nombreEstilo = (estilo?: string) =>
 export function montarPanelDrive(
   alRecibir: () => Promise<void>, editando: () => boolean, terminarGuardado: () => Promise<void>,
   alDescargar: (id: string, estado: EstadoDescarga | "local") => void,
+  alRecibirEscritas: () => Promise<void>,
 ) {
   const sello = $("sello-drive");
   const panel = $("panel-drive");
@@ -58,6 +60,7 @@ export function montarPanelDrive(
   let fallo: "red" | "otro" | undefined;
   const bajando = new Set<string>();
   let avisosSync: string[] = [];
+  let avisosEscritas: string[] = [];
   let avisosVisibles: string[] = [];
   const descargas = new ColaDescargas(async (libro, signal) => {
     if (!drive) throw new Error("Conecta Google Drive para descargar este libro.");
@@ -94,7 +97,7 @@ export function montarPanelDrive(
 
   function pintarAvisos() {
     const avisos = $("drive-avisos");
-    const textos = [...avisosSync, ...descargas.avisos()];
+    const textos = [...avisosSync, ...avisosEscritas, ...descargas.avisos()];
     // Evitar que el lector de pantalla anuncie los mismos avisos por cada portada.
     if (textos.length === avisosVisibles.length && textos.every((t, i) => t === avisosVisibles[i])) return;
     avisosVisibles = textos;
@@ -277,27 +280,39 @@ export function montarPanelDrive(
     clearTimeout(espera);
     await ocupado("Sincronizando…", async () => {
       // Dos ventanas de la misma instalación comparten el archivo de escritura.
-      const ejecutar = () => sincronizarDrive(drive, equipo, manual);
-      const ciclo = navigator.locks ? await navigator.locks.request("mi-lector-drive", ejecutar) : await ejecutar();
+      const enTurno = <T>(accion: () => Promise<T>): Promise<T> =>
+        navigator.locks ? navigator.locks.request("mi-lector-drive", accion) as Promise<T> : accion();
+      const ciclo = await enTurno(() => sincronizarDrive(drive, equipo, manual));
       ultima = ciclo.escritoEn;
-      aviso = ciclo.conflictos.length ? "Hay ediciones distintas de una nota. Revisa las versiones." :
-        ciclo.avisos.length ? "Sincronización con avisos." : "Sincronización completada.";
       if (ciclo.descargas || ciclo.conflictos.length) await alRecibir();
       // También en ciclos sin JSON nuevos: pueden quedar libros de un intento anterior.
       descargas.actualizar(await descargasPendientes());
+      // Las notas ya están a salvo y a la vista. Las hojas a mano pesan más y van después.
+      const escritas = await enTurno(async () =>
+        sincronizarEscritas(drive, ciclo.inventario, await obtenerDispositivoId()));
+      avisosEscritas = escritas.avisos;
+      if (escritas.cambio) await alRecibirEscritas();
+      aviso = ciclo.conflictos.length ? "Hay ediciones distintas de una nota. Revisa las versiones." :
+        ciclo.avisos.length || avisosEscritas.length ? "Sincronización con avisos." : "Sincronización completada.";
       return aviso;
     });
   }
+
+  const hayPorEnviar = async () => !!await hayPendientes() || hayEscritasPorSubir();
 
   btnSync.onclick = () => void sincronizar(true);
   async function alSalir() {
     if (!drive || !await cuentaActiva()) return;
     await terminarGuardado();
-    if (await hayPendientes()) await sincronizar(false, true);
+    if (await hayPorEnviar()) await sincronizar(false, true);
   }
   return {
     alSalir,
     cerrar,
+    /** Se copió algo de Las notas: enviarlo sin esperar al próximo ciclo. */
+    async alCambiarEscritas() {
+      if (drive && await cuentaActiva() && await hayEscritasPorSubir()) programar();
+    },
     iniciar() {
       if (!drive) return;
       descargas.pausar(document.hidden);
@@ -311,7 +326,7 @@ export function montarPanelDrive(
         else volver();
       });
       setInterval(async () => {
-        if (!document.hidden && await cuentaActiva() && await hayPendientes()) volver();
+        if (!document.hidden && await cuentaActiva() && await hayPorEnviar()) volver();
       }, 3 * 60_000);
       volver();
     },

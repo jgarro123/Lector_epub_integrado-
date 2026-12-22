@@ -17,6 +17,11 @@ export const rutas = {
   dispositivo: (dispositivoId: string) => `dispositivos/${dispositivoId}.json`,
   notas: (libroId: string, autorId: string) => `notas/${libroId}/${autorId}.json`,
   paletas: (dispositivoId: string) => `paletas/${dispositivoId}.json`,
+  // Las hojas a mano. La marca va en el nombre: una imagen nunca se reescribe, y así quien lee el
+  // índice nunca recibe otra distinta de la que se le anunció.
+  escritas: (dispositivoId: string) => `escritas/${dispositivoId}.json`,
+  hojaEscrita: (dispositivoId: string, paginaId: string, marca: string) =>
+    `escritas/${dispositivoId}/${paginaId}-${marca}.webp`,
   grafo: (libroId: string, autorId: string) => `grafo/${libroId}/${autorId}.json`,
 };
 
