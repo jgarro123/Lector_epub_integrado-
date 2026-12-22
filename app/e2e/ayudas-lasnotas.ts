@@ -11,7 +11,7 @@ export interface Simulada {
   estado: string; // lo que responde al comprobar: lista, no-instalada…
   ocupada: number; // cuántas imágenes responderá «ocupada» antes de entregarlas
   cuadernos: Record<string, { estado: string; marca: string; paginas: PaginaSimulada[] }>;
-  pedidas: { tipo: string; cuadernoId: string; libroId: string; yaVista: boolean; libro: string; nombre: string; cita?: string }[];
+  pedidas: { tipo: string; cuadernoId: string; libroId: string; yaVista: boolean; libro: string; nombre: string; cita?: string; portada?: string }[];
   imagenes: number;
   vuelta?: { cuadernoId: string; libroId?: string };
 }

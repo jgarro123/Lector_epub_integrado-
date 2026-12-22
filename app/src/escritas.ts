@@ -3,7 +3,7 @@
 // Las de otros dispositivos llegan por Drive (sincronizar-escritas.ts) y aquí solo se muestran.
 // Regla principal: lo que Las notas deja de mostrar NO se borra aquí. Podría ser la única copia.
 import {
-  cargarHoja, cargarHojaRecibida, cargarNota, guardarEscrita, guardarNota, hojasRecibidas, listarEscritas, listarNotas,
+  cargarHoja, cargarHojaRecibida, cargarLibro, cargarNota, guardarEscrita, guardarNota, hojasRecibidas, listarEscritas, listarNotas,
   listarRecibidos,
 } from "./almacen";
 import {
@@ -123,7 +123,10 @@ export class Escritas {
     // Si otro dispositivo ya la mostró y aquí no está, Las notas pregunta antes de empezar una en
     // blanco. Así no aparecen dos hojas distintas para la misma nota sin que nadie se entere.
     const yaVista = vista || this.deOtros(nota).some(tieneTinta);
-    return this.puente.abrir({ tipo, cuadernoId, libroId, yaVista, ...etiquetas }).catch(fallo);
+    // Va en cada petición: así también la reciben las carpetas creadas antes de que existiera.
+    const portada = await cargarLibro(libroId).then(libro => libro?.portada)
+      .catch(error => void console.warn("No se pudo leer la portada", error));
+    return this.puente.abrir({ tipo, cuadernoId, libroId, yaVista, ...etiquetas, portada }).catch(fallo);
   }
 
   async recogerVuelta() {

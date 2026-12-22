@@ -72,7 +72,14 @@ Un `Intent` explícito al paquete `io.github.jgarro123.lasnotas`, acción `io.gi
 | `yaVista` | sí | `true` si MI lector ya vio alguna vez esta hoja (regla 3) |
 | `libro`, `nombre` | sí | Etiquetas iniciales, de 1 a 200 caracteres |
 | `cita` | no | Franja sobre la hoja, recortada a 300 caracteres |
-| `portada` | no | `content://` con permiso temporal de lectura. Etapa 3 |
+| `portada` | no | Texto con un `content://` de solo lectura, para la carpeta del libro. Ver abajo |
+
+**Portada.** Sigue siendo el contrato 1: una versión de Las notas que no la conozca la ignora, y MI lector no la envía si el libro no tiene.
+- La dirección es `content://io.github.jgarro123.milector.fileprovider/portadas/{libroId}`. Va en el dato `portada` y, la misma, en el `ClipData` del `Intent`, que es lo que concede el permiso.
+- Es un JPEG, PNG o WebP de 1 MB como máximo; lo normal es un JPEG de 320 px de ancho y unos 50 KB.
+- Se envía cada vez que se abre una nota del libro, para que también llegue a las carpetas que ya existían.
+- El permiso es temporal y el archivo está en la caché de MI lector: Las notas debe copiarla enseguida, sin retrasar la hoja. Si falta, no se deja leer o está dañada, conserva lo que tuviera la carpeta.
+- Cualquier app puede enviar la petición: solo se acepta esa dirección exacta, con el `libroId` de la propia petición, y se comprueban tipo, peso y medidas antes de decodificarla.
 
 Reglas para Las notas:
 1. **Abrir o crear es una sola operación y una sola escritura:** las carpetas que falten, el cuaderno y su primera página. Un corte no puede dejar un cuaderno sin páginas.
@@ -227,7 +234,7 @@ Decisiones tomadas al programar:
 
 ### Etapa 3: mejoras
 
-- Portada del libro en su carpeta y sus cuadernos. MI lector ya guarda una miniatura.
+- Portada del libro en su carpeta. MI lector ya la envía (§4.2), en la rama `claude/nota-escrita-1ec964`; falta que Las notas la reciba y la muestre.
 - Libro y hoja lado a lado.
 - Mostrar notas a mano en «Una nota te encuentra».
 - En Las notas, retomar su copia en Drive y decidir si estos cuadernos generan allí un PDF cada uno.

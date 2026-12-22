@@ -2,7 +2,8 @@
 // El servicio de las hojas a mano, con Las notas simulada y la base de datos de mentira.
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cargarHoja, cargarNota, guardarNota, listarEscritas } from "./almacen";
+import * as almacen from "./almacen";
+import { cargarHoja, cargarNota, guardarLibro, guardarNota, listarEscritas } from "./almacen";
 import { crearEscrita, idNotaGeneral } from "./core/escritas";
 import { crearEntradaCuaderno, crearNotaCapitulo, crearSubrayado } from "./core/notas";
 import { Escritas } from "./escritas";
@@ -68,6 +69,22 @@ describe("hojas escritas a mano", () => {
     await sinPuente.preparadas();
     expect(sinPuente.conTinta(nota)).toBe(true);
     expect(await cargarHoja("p1")).toBeInstanceOf(Blob);
+  });
+
+  it("envía la portada del libro y, si no se puede leer, abre la nota sin ella", async () => {
+    const { s, puente } = simulada();
+    const nota = crearSubrayado({ ...datos, ancla, color: "#abcdef" });
+    const escritas = servicio(puente);
+    await escritas.abrir(nota, etiquetas);
+    // Llega después, como en un libro recién descargado de Drive: vale para la siguiente vez.
+    await guardarLibro({
+      libroId, titulo: "Libro", autor: "", nombreArchivo: "libro.epub", tamano: 1,
+      anadidoEn: "2026-12-22T00:00:00.000Z", schemaVersion: 1, portada: new Blob(["portada"], { type: "image/jpeg" }),
+    }, new Blob(["epub"]));
+    await escritas.abrir(nota, etiquetas);
+    vi.spyOn(almacen, "cargarLibro").mockRejectedValueOnce(new Error("sin base de datos"));
+    expect(await escritas.abrir(nota, etiquetas)).toBe("lista");
+    expect(await Promise.all(s.pedidas.map(p => p.portada?.text()))).toEqual([undefined, "portada", undefined]);
   });
 
   it("solo pide las imágenes que cambiaron y avisa solo si hubo cambios", async () => {

@@ -1,6 +1,7 @@
 // El puente con Las notas, con una app simulada: qué se le pide, qué se ve al volver y que
 // ninguna nota con tinta se trate como vacía (docs/nota-escrita.md).
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { fileURLToPath } from "node:url";
 import { abrir, cajon, paginaLimpia, seleccionar } from "./ayudas-cajon";
 import { mostrarBarras } from "./barras";
 import { crearDrive } from "./drive-simulado";
@@ -40,6 +41,7 @@ test.describe("en la tablet", () => {
     expect(primera).toMatchObject({ tipo: "pasaje", yaVista: false, libro: "Libro de prueba" });
     expect(primera.cuadernoId).toMatch(/^milector-pasaje-[a-z0-9-]+$/);
     expect(primera.cita).toContain("Párrafo 1");
+    expect(primera.portada).toBeUndefined(); // este libro no trae: la nota se abre igual
 
     await escribir(page);
     await volver(page);
@@ -57,6 +59,24 @@ test.describe("en la tablet", () => {
     await expect(page.locator('.regla-marca[data-con-nota="true"]')).toHaveCount(1);
     await cajon(page);
     await expect(page.locator("#lista-cajon .ficha-a-mano")).toHaveText("Escrita a mano");
+  });
+
+  test("la petición lleva la portada del libro", async ({ page }) => {
+    await page.locator("#selector").setInputFiles(fileURLToPath(new URL("./fixtures/con-portada.epub", import.meta.url)));
+    await expect(page.locator("#titulo-libro")).toHaveText("Libro con portada");
+    await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
+    await cajon(page);
+    await page.locator("#btn-cajon-capitulo").click();
+    await lapiz(page, "#hoja-capitulo").click();
+    await expect.poll(async () => (await simulada(page))?.pedidas.length).toBe(1);
+    const [pedida] = (await simulada(page)).pedidas;
+    expect(pedida.libro).toBe("Libro con portada");
+    const ancho = await page.evaluate(async base64 => {
+      const imagen = await fetch("data:image/jpeg;base64," + base64).then(r => r.blob()).then(createImageBitmap);
+      return imagen.width;
+    }, pedida.portada);
+    expect(ancho).toBeGreaterThan(0);
+    expect(ancho).toBeLessThanOrEqual(320);
   });
 
   test("si Android cerró la app, «Volver al libro» abre la nota desde cero", async ({ page }) => {

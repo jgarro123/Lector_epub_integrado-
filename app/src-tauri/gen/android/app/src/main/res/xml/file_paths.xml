@@ -2,4 +2,6 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
   <external-path name="my_images" path="." />
   <cache-path name="my_cache_images" path="." />
+  <!-- Las que se prestan a Las notas para la carpeta de cada libro (docs/nota-escrita.md §4.2). -->
+  <cache-path name="portadas" path="portadas/" />
 </paths>

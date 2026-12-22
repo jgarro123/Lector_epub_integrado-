@@ -15,6 +15,7 @@ export interface Peticion {
   libro: string;
   nombre: string;
   cita?: string;
+  portada?: Blob; // para la carpeta del libro; la nota se abre igual sin ella
 }
 
 export interface Vuelta {
@@ -46,9 +47,31 @@ async function leer<T>(orden: string, datos?: Record<string, unknown>): Promise<
   return respuesta;
 }
 
+// La portada de la biblioteca es una miniatura de unos 50 KB. Si algún día no se pudo reducir, se guardó la
+// imagen original: una enorme, o de un formato que Android no abre, no merece retrasar la nota.
+const MAXIMO_PORTADA = 1024 * 1024;
+const TIPOS_PORTADA = ["image/jpeg", "image/png", "image/webp"];
+
+/** La portada en base64, que es como viaja hasta el complemento. undefined si no se puede enviar. */
+export async function prepararPortada(portada?: Blob): Promise<string | undefined> {
+  if (!portada?.size || portada.size > MAXIMO_PORTADA || !TIPOS_PORTADA.includes(portada.type)) return;
+  try {
+    const bytes = new Uint8Array(await portada.arrayBuffer());
+    let texto = "";
+    // Por trozos: pasar todos los bytes de una vez agotaría los argumentos de la función.
+    for (let i = 0; i < bytes.length; i += 8192) texto += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return btoa(texto);
+  } catch (error) {
+    console.warn("No se pudo preparar la portada", error);
+  }
+}
+
 const complemento: LasNotas = {
   comprobar: async () => (await llamar<{ estado: EstadoLasNotas }>("comprobar")).estado,
-  abrir: async peticion => (await llamar<{ estado: EstadoLasNotas }>("abrir", { contrato: CONTRATO, ...peticion })).estado,
+  async abrir({ portada, ...peticion }) {
+    const datos = { contrato: CONTRATO, ...peticion, portada: await prepararPortada(portada) };
+    return (await llamar<{ estado: EstadoLasNotas }>("abrir", datos)).estado;
+  },
   async recogerVuelta() {
     const { cuadernoId, libroId } = await llamar<Partial<Vuelta>>("recoger_vuelta");
     return cuadernoId ? { cuadernoId, libroId } : undefined;

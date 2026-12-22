@@ -1,6 +1,7 @@
 package io.github.jgarro123.milector
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -8,13 +9,16 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
+import android.util.Log
 import android.webkit.WebView
+import androidx.core.content.FileProvider
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.Executors
 
@@ -84,11 +88,35 @@ class LasNotasPlugin(private val activity: Activity) : Plugin(activity) {
     }
     intent.putExtra("contrato", CONTRATO)
     intent.putExtra("yaVista", datos.optBoolean("yaVista"))
+    adjuntarPortada(intent, datos)
     try {
       activity.startActivity(intent)
       responder(invoke, "lista")
     } catch (e: Exception) {
       invoke.reject("No se pudo abrir Las notas", e)
+    }
+  }
+
+  // La portada es un adorno: si algo falla, la nota se abre sin ella. Son unos 50 KB, así que escribirla
+  // aquí no se nota; en `fondo` tendría que esperar a que terminaran de copiarse las hojas.
+  private fun adjuntarPortada(intent: Intent, datos: JSObject) {
+    try {
+      // El id será el nombre de un archivo: sin comprobarlo podría apuntar a otra carpeta.
+      val libro = datos.getString("libroId", null)?.takeIf(ID::matches) ?: return
+      val imagen = datos.getString("portada", null) ?: return
+      val carpeta = File(activity.cacheDir, "portadas").apply { mkdirs() }
+      val archivo = File(carpeta, libro)
+      // Con otro nombre hasta que esté entera: Las notas podría estar leyendo la anterior.
+      val nueva = File(carpeta, "$libro.nueva")
+      nueva.writeBytes(Base64.decode(imagen, Base64.NO_WRAP))
+      check(nueva.renameTo(archivo)) { "No se pudo guardar la portada" }
+      val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", archivo)
+      intent.putExtra("portada", uri.toString())
+      // Android solo da permiso sobre lo que va en ClipData, no sobre una dirección escrita en un dato.
+      intent.clipData = ClipData.newRawUri("portada", uri)
+      intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    } catch (e: Exception) {
+      Log.w("LasNotas", "La nota se abre sin la portada", e)
     }
   }
 
