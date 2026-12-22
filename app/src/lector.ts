@@ -11,9 +11,12 @@ import { ArrastreSeleccion, primeraPalabra, seleccionarRango, PULSACION_MS, TOLE
 import { grupoDeSeccion, masAdelante, type Coincidencia, type GrupoBusqueda } from "./core/busqueda";
 import type { CapituloLibro } from "./core/mapa";
 import type { Ancla, EstiloMarca, Nota } from "./core/notas";
+import { buscarPasaje, prepararSeccion, type SeccionPreparada } from "./core/pasaje";
 import { RuedaPagina } from "./core/rueda";
 import { Saltos, type EstadoSalto, type Partida } from "./core/saltos";
 import { leerNotaAlPie } from "./nota-al-pie";
+import { rangoDe, signosDe, textoDe } from "./texto-libro";
+import { Tiradores } from "./tiradores";
 
 // foliate-js está escrito en JavaScript y no trae "tipos" de TypeScript.
 // Aquí describimos solo la parte que usamos, para que TypeScript nos ayude a no equivocarnos.
@@ -87,6 +90,18 @@ interface VistaFoliate extends HTMLElement {
 /** Solo al tocar una herramienta calculamos el CFI y el contexto del pasaje. */
 export type Seleccion = () => Ancla;
 
+/** Un sitio del libro que se parece a lo leído en una foto. */
+export interface PasajeEncontrado {
+  cfi: string;
+  parecido: number; // de 0 a 1
+  capitulo: string;
+  adelante: boolean; // más allá de donde va la lectura
+  extracto: { pre: string; match: string; post: string };
+}
+
+// Cuántos sitios se ofrecen para elegir. Más no caben en la pantalla ni en la paciencia.
+const MAXIMO_PASAJES = 8;
+
 /** Cómo se dibuja una marca. */
 export type Marca =
   | { cfi: string; estilo: "margen" }
@@ -137,6 +152,7 @@ export class Lector {
   private fracciones: number[] = [];
   private longitud?: Promise<number>;
   private consulta?: symbol;
+  private texto?: Promise<SeccionPreparada[]>; // para buscar lo leído en una foto; se olvida al cerrar
   private ultimaFraccion = 0; // dónde se está leyendo: sirve de fracción aproximada al subrayar
   private docSeleccion: Document | null = null; // documento (capítulo) con la selección actual
   private fraccionInicio = 0;
@@ -149,6 +165,9 @@ export class Lector {
     () => this.avanzando ? undefined : this.vista?.lastLocation?.range,
     () => this.continuarSeleccion(),
   );
+  // Solo con un pasaje propuesto por la app: una selección hecha con el dedo ya tiene sus manijas.
+  private propuesta = false;
+  private tiradores: Tiradores;
   private eventos: EventosLector;
 
   constructor(
@@ -156,6 +175,8 @@ export class Lector {
     eventos: EventosLector | ((ubicacion: Ubicacion) => void),
   ) {
     this.eventos = typeof eventos === "function" ? { alMoverse: eventos } : eventos;
+    this.tiradores = new Tiradores(contenedor, () => this.avanzando ? undefined : this.vista?.lastLocation?.range,
+      rango => this.arrastre.seleccionar(rango));
   }
 
   /** Abre un libro y, si se indica, salta a la última posición guardada. Devuelve el título. */
@@ -196,6 +217,7 @@ export class Lector {
       }
       paginaAnterior = pagina;
       seccionAnterior = seccion;
+      this.tiradores.colocar();
       this.eventos.alMoverse(ubicacion);
     });
     // Cada capítulo se carga en su propio documento: le enseñamos a responder a las flechas
@@ -422,11 +444,7 @@ export class Lector {
     if (!vista) return;
     const turno = this.consulta = Symbol();
     const capitulos = this.capitulos();
-    // Mientras se pueda «Volver», el límite es el sitio de lectura y no la página
-    // consultada: saltar adelante no debe destapar lo que aún no se ha leído.
-    const partida = this.saltos.primera;
-    const actual = partida?.fraccion ?? this.fraccionActual;
-    const pagina = partida ? partida.pagina : this.ubicacionActual();
+    const { actual, pagina } = this.limiteLeido();
     const iterador = vista.search({
       query: texto, matchCase: false, matchDiacritics: false, matchWholeWords: false,
       drawOptions: { color: "var(--apoyo)", width: 1.4 },
@@ -449,6 +467,89 @@ export class Lector {
         })),
       };
     }
+  }
+
+  // Mientras se pueda «Volver», el límite es el sitio de lectura y no la página
+  // consultada: saltar adelante no debe destapar lo que aún no se ha leído.
+  private limiteLeido() {
+    const partida = this.saltos.primera;
+    return { actual: partida?.fraccion ?? this.fraccionActual, pagina: partida ? partida.pagina : this.ubicacionActual() };
+  }
+
+  /**
+   * Prepara el texto del libro para buscar lo leído en una foto. Va sección a sección y cede el paso
+   * entre una y otra, para que la pantalla siga respondiendo.
+   */
+  prepararTexto() {
+    const vista = this.vista;
+    if (!vista) return Promise.resolve([]);
+    return this.texto ??= (async () => {
+      const secciones: SeccionPreparada[] = [];
+      let pausa = performance.now();
+      for (const seccion of vista.book.sections) {
+        if (this.vista !== vista) break;
+        let preparada: SeccionPreparada = { letras: "", inicios: [] };
+        try {
+          const doc = await seccion.createDocument?.();
+          if (doc) preparada = prepararSeccion(textoDe(doc).trozos);
+        } catch {
+          // Una sección ilegible no impide buscar en las demás.
+        }
+        secciones.push(preparada); // siempre una por sección: el orden es su número
+        if (performance.now() - pausa > 24) {
+          await new Promise(r => setTimeout(r));
+          pausa = performance.now();
+        }
+      }
+      return secciones;
+    })();
+  }
+
+  /** Los sitios que se parecen a lo leído en una foto, primero los más cercanos a la lectura. */
+  async buscarPasaje(leido: string): Promise<PasajeEncontrado[]> {
+    const vista = this.vista;
+    if (!vista) return [];
+    const secciones = await this.prepararTexto();
+    if (this.vista !== vista) return [];
+    const capitulos = this.capitulos();
+    const { actual, pagina } = this.limiteLeido();
+    const cercanos = buscarPasaje(secciones, leido).map(hallazgo => {
+      const desde = this.fracciones[hallazgo.seccion] ?? 0, hasta = this.fracciones[hallazgo.seccion + 1] ?? 1;
+      const fraccion = desde + (hasta - desde) * hallazgo.desde / secciones[hallazgo.seccion].letras.length;
+      return { ...hallazgo, inicio: desde, final: hasta, lejos: Math.abs(fraccion - actual) };
+    }).sort((a, b) => a.lejos - b.lejos).slice(0, MAXIMO_PASAJES);
+
+    const pasajes: PasajeEncontrado[] = [];
+    for (const { seccion, desde, hasta, parecido, inicio, final } of cercanos) {
+      const doc = await vista.book.sections[seccion].createDocument!();
+      const rango = rangoDe(doc, textoDe(doc), desde, hasta, signosDe(leido));
+      if (!rango || this.vista !== vista) continue;
+      const cfi = vista.getCFI(seccion, rango);
+      const { prefijo, sufijo } = contexto(rango, doc);
+      pasajes.push({
+        cfi, parecido, capitulo: grupoDeSeccion(capitulos, seccion, inicio, "").titulo,
+        adelante: masAdelante(inicio, final, actual, cfi, pagina),
+        extracto: { pre: prefijo, match: rango.toString().replace(/\s+/g, " ").replace(/\u00ad/g, ""), post: sufijo },
+      });
+    }
+    return pasajes;
+  }
+
+  /**
+   * Va a un pasaje y lo deja seleccionado, como si se hubiera hecho con el dedo. La barra de siempre
+   * decide si se subraya: aquí no se guarda nada.
+   */
+  async proponerPasaje(cfi: string) {
+    this.limpiarSeleccion();
+    await this.saltarAUbicacion(cfi);
+    const vista = this.vista;
+    const destino = vista?.resolveCFI(cfi);
+    const doc = vista?.renderer.getContents().find(c => c.index === destino?.index)?.doc;
+    const rango = doc && destino?.anchor?.(doc);
+    if (!rango) throw new Error("No se encontró el pasaje en la página.");
+    this.propuesta = true;
+    doc.defaultView?.focus();
+    this.arrastre.seleccionar(rango);
   }
 
   // Foliate perfila los resultados. El fondo adicional distingue el actual
@@ -687,9 +788,15 @@ export class Lector {
     clearTimeout(this.esperaSeleccion);
     this.arrastre.cancelar();
     this.tramos = [];
+    this.terminarPropuesta();
     this.docSeleccion?.getSelection()?.removeAllRanges();
     this.docSeleccion = null;
     this.eventos.alSeleccionar?.(null);
+  }
+
+  private terminarPropuesta() {
+    this.propuesta = false;
+    this.tiradores.ocultar();
   }
 
   get haySeleccion() {
@@ -729,6 +836,8 @@ export class Lector {
       if (!rango) return;
       if (rango.startContainer.ownerDocument === doc) {
         rango.setStart(inicio.startContainer, inicio.startOffset);
+        // Un pasaje propuesto puede llegar ya más allá de la página nueva: avanzar no lo recorta.
+        if (inicio.compareBoundaryPoints(Range.END_TO_END, rango) > 0) rango.setEnd(inicio.endContainer, inicio.endOffset);
       } else if (tramo) {
         this.tramos.push(tramo);
         this.fraccionInicio = fraccionValida(nueva.fraction ?? this.ultimaFraccion);
@@ -912,6 +1021,7 @@ export class Lector {
       if (this.docSeleccion === doc) {
         this.docSeleccion = null;
         this.tramos = [];
+        this.terminarPropuesta();
         this.eventos.alSeleccionar?.(null);
       }
       return;
@@ -922,6 +1032,7 @@ export class Lector {
     const fraccion = this.fraccionInicio;
     const tramos = this.tramos.slice();
     this.docSeleccion = doc;
+    if (this.propuesta) this.tiradores.mostrar(rango);
     // Leer el contexto recorre el capítulo. No lo hacemos en cada movimiento del dedo.
     this.eventos.alSeleccionar?.(() => {
       const ultimo = anclar(vista, index, rango, fraccion, cita);
@@ -940,6 +1051,7 @@ export class Lector {
     clearTimeout(this.esperaSeleccion);
     this.arrastre.cancelar();
     this.tramos = [];
+    this.terminarPropuesta();
     this.limpiarBusqueda();
     this.vista?.close();
     // Durante open o init el elemento ya está montado, pero aún no es this.vista.
@@ -947,6 +1059,7 @@ export class Lector {
     this.vista = null;
     this.fracciones = [];
     this.longitud = undefined;
+    this.texto = undefined;
     this.pausaLectura = false;
     this.saltos.olvidar();
     this.eventos.alCambiarSalto?.(null);

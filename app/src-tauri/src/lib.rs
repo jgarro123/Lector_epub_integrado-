@@ -96,11 +96,23 @@ fn las_notas() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .build()
 }
 
+// Fotografiar una página de papel y leer sus palabras (FotoPlugin.kt). También es solo de Android.
+fn foto() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("foto")
+        .setup(|_app, _api| {
+            #[cfg(target_os = "android")]
+            _api.register_android_plugin("io.github.jgarro123.milector", "FotoPlugin")?;
+            Ok(())
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(las_notas())
+        .plugin(foto())
         .manage(EsperaOauth::default())
         .invoke_handler(tauri::generate_handler![oauth_abrir_puerto, oauth_esperar_retorno])
         .run(tauri::generate_context!())

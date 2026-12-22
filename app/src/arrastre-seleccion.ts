@@ -9,7 +9,7 @@ interface Punto { x: number; y: number }
 
 /** Convierte las coordenadas de pantalla en las del capítulo. El iframe contiene
  * varias columnas y se desplaza hacia la izquierda al avanzar en el libro. */
-function palabra(doc: Document, punto: Punto): Range | null {
+export function palabra(doc: Document, punto: Punto): Range | null {
   const marco = doc.defaultView?.frameElement?.getBoundingClientRect();
   if (!marco) return null;
   const x = punto.x - marco.left;
@@ -93,6 +93,12 @@ export class ArrastreSeleccion {
     clearTimeout(this.manija);
     this.salirDelBorde();
     this.gesto = undefined;
+  }
+
+  /** Una selección hecha por la app: no es una manija de Android que llegó al final de la página. */
+  seleccionar(rango: Range) {
+    this.generadas.add(rango);
+    seleccionarRango(rango);
   }
 
   private salirDelBorde() {
@@ -223,9 +229,6 @@ export class ArrastreSeleccion {
         rango.setEnd(destino.endContainer, destino.endOffset);
       }
     }
-    if (!rango.collapsed) {
-      this.generadas.add(rango);
-      seleccionarRango(rango);
-    }
+    if (!rango.collapsed) this.seleccionar(rango);
   }
 }

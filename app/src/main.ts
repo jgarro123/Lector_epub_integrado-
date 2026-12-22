@@ -15,6 +15,8 @@ import { anadirLibro, completarColores, guardarPosicion, migrarDesdeV01, quitarL
 import { colorDePortada, leerMetadatos } from "./metadatos";
 import { PantallaBiblioteca } from "./pantalla-biblioteca";
 import { PantallaBusqueda } from "./pantalla-busqueda";
+import { camaraDelDispositivo } from "./camara";
+import { libroDeLaFoto, PantallaFoto } from "./pantalla-foto";
 import { PantallaNotas } from "./pantalla-notas";
 import { PantallaIndice } from "./pantalla-indice";
 import { PantallaSorpresa } from "./pantalla-sorpresa";
@@ -113,6 +115,8 @@ const lector = new Lector(zona, {
     $("volver-salto").hidden = !estado;
     $("volver-salto").dataset.estado = estado ?? "";
     if (estado !== "flotante" && busqueda.navegando) busqueda.cerrar();
+    // Se volvió, se decidió quedarse o se pasó de página: la foto ya no hace falta.
+    if (estado !== "flotante") foto.terminar();
   },
   alRecuperarLectura(partida) {
     const id = libroActual;
@@ -151,6 +155,7 @@ const sorpresa = new PantallaSorpresa(dispositivo,
   nota => void abrirLibro(nota.libroId, false, () => notas.encontrar(nota.id)),
   () => elegirPestana("pestana-notas"));
 const busqueda = new PantallaBusqueda(lector, () => notas.cerrarHojas(), barras);
+const foto = new PantallaFoto(lector, camaraDelDispositivo(), () => libroActual, () => notas.cerrarHojas());
 new PantallaIndice(lector, () => notas.cerrarHojas());
 $("btn-cerrar-nota-pie").onclick = () => cerrarHoja();
 const acomodar = () => acomodarPagina(zona, lector, notas.pasajeAbierto);
@@ -166,6 +171,7 @@ function cerrarAlTocar() {
 // Una sola regla para Esc y para el botón Atrás de Android: cerrar lo último que se abrió.
 // «Volver a donde ibas» no entra aquí: mover el libro no es cerrar algo.
 function cerrarLoUltimo() {
+  if (foto.cerrar()) return true;
   if (notas.retrocederEspina()) return true;
   if (panelDrive.cerrar()) return true;
   if (busqueda.listaVisible) busqueda.cerrar();
@@ -205,6 +211,7 @@ async function mostrarBiblioteca() {
   consultando = false;
   posicionAlArrancar = undefined;
   busqueda.olvidarLibro();
+  foto.olvidar();
   await notas.cerrar(); // guarda antes la nota que se estuviera escribiendo
   // Un lector oculto puede emitir ubicaciones al volver a mostrarse y atribuir
   // su avance al libro siguiente. Cerrarlo también libera el EPUB en memoria.
@@ -263,6 +270,7 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol, c
   // Foliate anuncia el primer porcentaje antes de terminar de inicializar la vista.
   // Hasta entonces el lector todavía no puede identificar el capítulo de la nota.
   busqueda.olvidarLibro();
+  foto.olvidar();
   botonCapitulo.disabled = true;
   notas.actualizarPagina();
   verVista("lector");
@@ -445,7 +453,15 @@ async function arrancar() {
   window.addEventListener("focus", () => void alVolverALaApp());
 
   const abierto = await cargarLibroAbierto();
+  // Android cerró la app con la cámara abierta: se vuelve a ese libro, donde iba, con su foto.
+  const fotografiado = vuelta ? undefined : libroDeLaFoto();
   if (vuelta) await verNotaEscrita(vuelta);
+  else if (fotografiado && await cargarLibro(fotografiado)) {
+    if (fotografiado === abierto) {
+      await abrirLibro(abierto, true);
+      if (libroActual === abierto) await foto.recuperar();
+    } else await abrirLibro(fotografiado, false, () => foto.recuperar());
+  }
   else if (abierto) await abrirLibro(abierto, true);
   else await mostrarBiblioteca();
 }
