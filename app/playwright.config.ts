@@ -6,6 +6,9 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
+  // Cada una abre su Edge. Por defecto serían 8 a la vez, que agotan la memoria de este PC (16 GB) y
+  // hacen fallar pruebas sanas. Con 3 pasa el conjunto entero en unos 3 minutos (medido el 2026-12-23).
+  workers: 3,
   reporter: "list",
   use: {
     // Puerto propio para las pruebas (no el 1420 de desarrollo): así nunca prueban por error
