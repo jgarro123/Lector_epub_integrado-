@@ -1,7 +1,7 @@
 # 008 · Biblioteca: buscar, ordenar y ficha del libro
 
-Estado: pendiente
-Rama: codex/008-biblioteca (desde la rama de la 006)
+Estado: en curso (Claude, sesión «Biblioteca», por encargo de Juan del 2026-12-23)
+Rama: la de esa sesión. Las pruebas se escriben, pero las ejecuta la sesión coordinadora (CLAUDE.md)
 Integrar: sí
 Publicar: no
 Orden: 006 → 009 → 003 → 011 → 007 → 008 → 010 (actualizado el 2026-12-18)

@@ -504,6 +504,7 @@ que también pueda aparecer una nota de hace unas semanas. Así se elige la nota
   tocarlo.
 - La hace foliate (`view.search`, con opciones de tildes y mayúsculas). No hace falta un índice propio.
 - **Buscar con una foto** (Android, 2026-12-22): en la misma hoja, una cámara para fotografiar una página del libro de papel, señalar unas palabras y dejar ese pasaje listo para subrayar. Ver [`foto-subrayado.md`](foto-subrayado.md).
+- **Cuadernos con enlaces** (Juan, 2026-12-23): al anotar un pasaje se elige si la nota queda suelta, en el cuaderno del capítulo o en el del libro. En los cuadernos cada nota lleva un enlace a su pasaje, en los dos sentidos, también con Las notas. Ver [`cuadernos-enlazados.md`](cuadernos-enlazados.md).
 
 *F. La biblioteca: encontrar libros sin saturar.*
 - Una sola caja de búsqueda, que busca en el título y el autor.

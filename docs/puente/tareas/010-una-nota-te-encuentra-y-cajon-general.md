@@ -1,7 +1,7 @@
 # 010 · Una nota te encuentra y el cajón general
 
-Estado: pendiente (solo queda el fichero de todas las notas; la nota aleatoria ya funciona)
-Rama: codex/010-cajon-general (desde la rama de la 008)
+Estado: en curso (Claude, sesión de experiencia, por encargo de Juan del 2026-12-23): solo queda el fichero de todas las notas
+Rama: la de esa sesión. Las pruebas se escriben, pero las ejecuta la sesión coordinadora (CLAUDE.md)
 Integrar: sí
 Publicar: no
 Orden: 006 → 009 → 003 → 011 → 007 → 008 → 010 (actualizado el 2026-12-18)
@@ -13,8 +13,10 @@ Orden: 006 → 009 → 003 → 011 → 007 → 008 → 010 (actualizado el 2026-
 - `vistaEn` se guarda en la tabla `datos` (`notas-vistas`) y no pasa por la cola de Drive.
 - La pestaña NOTAS ya se ve. Lo que se decidió está en la especificación, §8.3 «D ter».
 
-**Queda por hacer:** solo el fichero de todas las notas (`#fichero-notas`: libro, tipo, texto) y sus pruebas. Antes hay que
-decidir con Juan cómo se llega a él sin quitarle el sitio a la nota que te encuentra.
+**Queda por hacer:** solo el fichero de todas las notas (`#fichero-notas`: libro, tipo, texto) y sus pruebas.
+
+**Cómo se llega (coordinación, 2026-12-23; Juan delegó la decisión y puede cambiarla):** la nota que te encuentra sigue siendo lo
+primero de NOTAS. Debajo, una sola línea discreta, «Todas tus notas», abre el fichero. Sin conteos ni cifras.
 
 ## Objetivo
 La sorpresa que Juan imaginó desde el principio: al entrar a NOTAS, **una nota suya lo encuentra**, con su contexto

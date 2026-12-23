@@ -1,0 +1,100 @@
+# Cuadernos con enlaces al libro
+
+> Pedido por Juan el 2026-12-23. El detalle técnico quedó a criterio de Claude. Lo marcado **[propuesta]** puede cambiar sin rehacer lo demás.
+
+## 1. Qué es
+
+Al subrayar y tomar una nota, Juan elige dónde vive esa nota:
+
+| Destino | Dónde queda | Enlace |
+|---|---|---|
+| **Suelta** | En el subrayado, como hoy | No hace falta: ya está en el pasaje |
+| **Cuaderno del capítulo** | Con las demás notas de ese capítulo | Un enlace al pasaje exacto |
+| **Cuaderno del libro** | En el cuaderno general | Un enlace al pasaje exacto |
+
+Un cuaderno puede juntar muchas notas y cada una lleva a su parte del libro. **El enlace funciona en los dos sentidos:** del cuaderno al pasaje y del pasaje a su nota en el cuaderno. Vale para lo tecleado en MI lector y para lo escrito a mano en Las notas.
+
+**Ejemplo.** Juan subraya «adarga antigua», toca «Nota» y elige «Cuaderno del capítulo». Escribe. En el cuaderno queda su nota con «↗ adarga antigua». Un mes después toca ese enlace y el libro se abre en ese pasaje. Si toca el subrayado, ve la nota y puede ir al cuaderno.
+
+## 2. Reglas
+
+1. **«Suelta» es el valor inicial** y nada cambia para quien no elige. Elegir destino cuesta un toque, en la misma ventana de la nota. No se añade una pantalla.
+2. **Cambiar de destino no pierde texto.** Primero se guarda en el sitio nuevo y después se quita del anterior. Si algo falla en medio, queda repetido, nunca perdido.
+3. **Una nota con tinta no se muda.** Su hoja es un cuaderno propio en Las notas. Al elegir un cuaderno se añade allí la entrada con el enlace, y la hoja sigue en el pasaje.
+4. **Seguir un enlace es un salto:** no cuenta como lectura, no mueve el avance y deja «Volver», como la lupa.
+5. **Borrar el subrayado no borra la entrada,** y su enlace sigue llevando al lugar. Borrar la entrada no borra el subrayado. Los dos ofrecen «Deshacer».
+6. Un pasaje tiene como máximo una entrada en cada cuaderno. Volver a elegirlo abre la que ya existe.
+7. Las entradas de hoy, sin enlace, siguen igual y conviven con las nuevas.
+
+## 3. Cómo se guarda en MI lector
+
+Una entrada enlazada es una nota `nota_libro`, como las del cuaderno de hoy, con:
+
+| Campo | Valor |
+|---|---|
+| `enlaces` | `[id de la nota del pasaje]`. El campo ya existe y se sincroniza |
+| `ancla` | Copia de la del pasaje, para que el enlace siga vivo si se borra el subrayado |
+| `capituloCfi` (nuevo, opcional) | El CFI de inicio del capítulo. Si falta, la entrada es del cuaderno del libro |
+| `capitulo` | El título del capítulo |
+
+- **El enlace se guarda en un solo lado, la entrada.** Lo que hay al otro lado se calcula buscando qué entradas apuntan a esa nota. Dos copias podrían contradecirse al sincronizar.
+- **No se añade ningún `tipo` ni se sube `schemaVersion`:** la app publicada rechaza el archivo entero si no los conoce. Un dispositivo sin actualizar mostrará las entradas de capítulo en el cuaderno del libro: fuera de sitio, pero sin perderlas. Debe probarse.
+- `ancla` y `capituloCfi` se validan al leer de Drive solo si están, y sin rechazar lo que la 0.9.2 aceptaba.
+- **La nota de capítulo que ya existe** (`nota_capitulo`, una por capítulo) no se convierte: sigue siendo el texto libre del capítulo, arriba, y las entradas van debajo.
+- El capítulo es el del pasaje, no el que esté en pantalla. Un subrayado que cruza dos usa el del comienzo.
+- Todo lo que pregunta por `nota_libro` debe seguir bien: cajón, mapa, espina, sorpresa, aviso de deshacer y el cuaderno a mano (`general-{libroId}`), que no es una entrada enlazada.
+
+## 4. En la pantalla [propuesta]
+
+- **Ventana de la nota:** tres opciones cortas, «Suelta · Capítulo · Libro», junto a la nota. Los colores deben seguir siempre a la vista (0.9.2).
+- **Subrayado con una entrada:** su ventana muestra el texto de la entrada, editable allí mismo, y «Ver en el cuaderno».
+- **Entrada del cuaderno:** la cita corta, con el color del subrayado, es el enlace. Las del capítulo van por su orden en el libro; las del cuaderno del libro conservan su orden por fecha.
+- Los nombres visibles son «Cuaderno del capítulo» y «Cuaderno del libro».
+
+## 5. Escrito a mano, en Las notas
+
+Los cuadernos ya existen: `milector-general-{libroId}` y `milector-capitulo-{clave}`. Lo nuevo es que dentro de sus hojas haya **enlaces**: una etiqueta con la cita que, al tocarla, vuelve al libro en ese pasaje.
+
+**Sigue siendo el contrato 1.** MI lector deja de leer las hojas si `contrato` no es exactamente 1, así que subirlo dejaría ciegas a las versiones ya instaladas. Se añade de forma opcional, como la portada.
+
+### 5.1 Saber si Las notas lo admite
+`/notas` añade a los extras del cursor `funciones`, un texto con nombres separados por comas. Con `enlaces` presente, se puede usar lo de abajo. Sin él, MI lector pide actualizar Las notas al elegir un cuaderno a mano, y lo tecleado funciona igual.
+
+### 5.2 Ida: `ABRIR_NOTA`
+Con `tipo` `general` o `capitulo`, dos datos opcionales más, que van juntos:
+
+| Dato | Uso |
+|---|---|
+| `enlaceId` | El id de la **entrada** del cuaderno. Cumple `[a-z0-9-]{1,100}` |
+| `enlaceTexto` | La cita, de 1 a 300 caracteres |
+
+- Si el cuaderno ya tiene ese `enlaceId`, se abre en su página y se señala. No se crea otro ni se cambia su texto.
+- Si no, se añade el enlace en un sitio libre, sin tapar nada escrito, y se deja lista esa parte para escribir. Dónde exactamente lo decide Las notas.
+- Añadir el enlace, y el cuaderno o la página si faltan, es una sola escritura. Se puede deshacer.
+- Si está en la papelera, ofrece restaurar, como en `docs/nota-escrita.md` §4.2.
+
+### 5.3 Vuelta: `VER_NOTA`
+Tocar el enlace guarda y lanza `VER_NOTA` con los datos de siempre más `enlaceId`. MI lector busca esa entrada y salta a su `ancla`. Si ya no existe, abre el libro y lo explica. Debe distinguirse un toque de seguir escribiendo encima.
+
+### 5.4 Leer los enlaces
+Consulta nueva: `/notas/{cuadernoId}/enlaces`, con las columnas `enlaceId`, `paginaId`, `izquierda`, `arriba`, `ancho` y `alto`. Las cuatro últimas son fracciones de 0 a 1 de la imagen de la página. «Ocupado» y la seguridad, igual que las demás.
+
+Con eso MI lector pone una zona que se puede tocar sobre la imagen, y **el enlace también funciona en el PC y el celular**. Las zonas viajan en el índice `escritas/{dispositivoId}.json`, en un campo opcional de cada página.
+
+- El dibujo del enlace forma parte de la imagen y de la `marca`.
+- Un enlace que falta no significa que se borró: rige la regla de §4.4 de `docs/nota-escrita.md`.
+- Una entrada escrita solo a mano no tiene texto, pero **no está vacía**: `estaVacia` debe contar que su enlace existe en la hoja.
+
+## 6. Etapas
+
+1. **Tecleado, en MI lector** (§3 y §4). Es útil por sí solo y no depende de Las notas.
+2. **A mano, entre las dos apps** (§5). Cada lado se puede publicar antes que el otro sin romper nada.
+
+## 7. Pruebas que no pueden faltar
+
+- Los tres destinos, cambiar entre ellos y que ningún texto se pierda si falla el guardado.
+- El enlace en los dos sentidos, sin mover el avance y con «Volver».
+- Borrar un lado y el otro, y «Deshacer».
+- Un pasaje que cruza capítulos y dos capítulos con el mismo título.
+- Un archivo con entradas nuevas leído con las reglas de la 0.9.2.
+- Las notas sin `funciones`, ocupada, con el enlace borrado y con el cuaderno en la papelera.

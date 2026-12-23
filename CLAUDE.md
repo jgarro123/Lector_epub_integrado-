@@ -32,6 +32,14 @@ Te dejo un caso para la fase 5. Si Juan hace una consulta sobre un pasaje que ya
 - Las pruebas no dependen de internet: GitHub y otros servicios se simulan (`page.route`, `fetch` inyectado).
 - Si una prueba falla, se arregla el código o la prueba con criterio. Nunca se desactiva ni se borra para poder compilar.
 
+## Quién ejecuta las pruebas (Juan, 2026-12-23)
+
+Varias sesiones probando a la vez agotan el PC y hacen fallar pruebas sanas. Por eso **las pruebas las ejecuta una sola sesión, la que coordina** («Buenos días»).
+- Las demás escriben el código **y sus pruebas**, comprueban los tipos con `npx tsc --noEmit` y hacen commit en su rama. No ejecutan Vitest, Playwright ni `npm run verificar`, no compilan, no suben ni publican.
+- Al terminar, avisan a la coordinadora: rama, commit, qué cambió, qué pruebas nuevas hay y qué les preocupa.
+- La coordinadora une las ramas, ejecuta `npm run verificar` completo sobre el conjunto y devuelve cada fallo a quien le toca. Después publica.
+- La regla de oro no cambia: nada se compila ni se publica sin que pase `npm run verificar`. Solo cambia quién lo ejecuta. Decir «sin ejecutar» no es decir «pasan».
+
 ## Comandos (en `app/`)
 
 - `npm test`: pruebas unitarias.

@@ -160,6 +160,10 @@ escritas/{dispositivoId}/{paginaId}-{marca}.webp    las imágenes
 - Una versión anterior de MI lector ignora esta carpeta.
 - **No se añade un `tipo` nuevo a las notas:** la app publicada rechaza el archivo completo si encuentra uno desconocido, y dejaría de sincronizar ese libro.
 
+### 4.6 Enlaces dentro de los cuadernos
+
+Ampliación opcional del contrato 1, pedida por Juan el 2026-12-23: [`cuadernos-enlazados.md`](cuadernos-enlazados.md), §5.
+
 ## 5. Que ninguna nota se pierda
 
 | Situación | Qué ocurre |
