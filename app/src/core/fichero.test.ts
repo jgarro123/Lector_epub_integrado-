@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { construirFichero, epocaDe, filtrarFichero } from "./fichero";
+import { construirFichero, epocaDe, faltanLibros, filtrarFichero } from "./fichero";
 import { crearEntradaCuaderno, crearMarcador, crearNotaMargen, crearSubrayado, type Nota } from "./notas";
 
 const AHORA = new Date(2026, 11, 22, 12);
@@ -52,6 +52,18 @@ describe("construirFichero", () => {
     expect(construir([
       subrayado("a", { borrado: true }), subrayado("b", { autor: "claude" }), subrayado("c", { tipo: "consulta" }), subrayado("d", { libroId: "otro" }),
     ])).toEqual([]);
+  });
+});
+
+describe("faltanLibros", () => {
+  const faltan = (...notas: Nota[]) => faltanLibros(notas, LIBROS, () => false);
+  it("avisa si hay notas de un libro que no está en este equipo", () => {
+    expect(faltan(subrayado("a"))).toBe(false);
+    expect(faltan(subrayado("a"), subrayado("b", { libroId: "otro" }))).toBe(true);
+  });
+  it("no cuenta lo que tampoco se mostraría si el libro estuviera", () => {
+    const enBlanco = { ...crearEntradaCuaderno(base("c", "otro")), ancla: undefined };
+    expect(faltan(subrayado("a", { libroId: "otro", borrado: true }), subrayado("b", { libroId: "otro", autor: "claude" }), enBlanco)).toBe(false);
   });
 });
 

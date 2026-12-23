@@ -2116,6 +2116,8 @@ body[data-vista="lector"] #estado-libro { display: none; }
 #tipos-fichero [aria-pressed="true"] { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
 #fichero-sin-resultados { padding: var(--e6) 0; text-align: center; font: italic 17px var(--letra-pagina); color: var(--tenue); }
 
+#fichero-libros-ausentes { max-width: 34em; margin-top: var(--e6); text-align: center; font: italic 15px/1.5 var(--letra-pagina); color: var(--tenue); }
+
 #lista-fichero h3 { display: flex; align-items: center; gap: var(--e2); margin: var(--e4) 0 var(--e2); font: 600 10.5px var(--letra-archivo); letter-spacing: .14em; text-transform: uppercase; }
 #lista-fichero h3::after { content: ""; flex: 1; border-top: 1px solid var(--borde); }
 #lista-fichero ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e2); }
