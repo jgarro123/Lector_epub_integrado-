@@ -52,6 +52,13 @@ export class LetraAMano {
     }));
   }
 
+  /** Olvida los recortes de una nota, y también los que aún esperaban turno. */
+  soltar(notaId: string) {
+    for (const guardados of [this.listas, this.enCurso]) {
+      for (const clave of guardados.keys()) if (clave.split("|")[1] === notaId) guardados.delete(clave);
+    }
+  }
+
   vaciar() {
     this.listas.clear();
     this.enCurso.clear();

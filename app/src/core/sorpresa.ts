@@ -57,7 +57,7 @@ export function elegirNota(notas: readonly Nota[], vistas: ReadonlyMap<string, s
 
 const NUMEROS = ["cero", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez",
   "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte"];
-const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
+export const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
   "octubre", "noviembre", "diciembre"];
 const anos = (n: number) => `${NUMEROS[n] ?? "muchos"} ${n === 1 ? "año" : "años"}`;
 

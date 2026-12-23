@@ -2106,6 +2106,74 @@ body[data-vista="lector"] #estado-libro { display: none; }
   #acciones-encuentro button { flex: none; }
 }
 
+/* «Todas tus notas»: una línea discreta bajo la nota que te encuentra. */
+#btn-todas-las-notas:not([hidden]) {
+  flex: none; align-self: center; min-height: 48px; margin-bottom: var(--e2); padding: 0 var(--e4);
+  border: 0; box-shadow: none; background: none; color: var(--tenue); font: italic 16px var(--letra-pagina);
+  letter-spacing: 0; text-transform: none; text-decoration: underline 1px; text-underline-offset: 5px; text-decoration-color: var(--borde);
+}
+#vista-notas[data-fichero] > :not(#fichero-notas) { display: none; }
+#fichero-notas { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 0 var(--e5) var(--e6); }
+#fichero-notas > * { max-width: 680px; margin-inline: auto; }
+#cabecera-fichero {
+  position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: var(--e3);
+  padding: var(--e2) 0 var(--e3); background: var(--papel);
+}
+#btn-volver-encuentro { grid-area: 1 / 1; justify-self: start; min-width: 48px; min-height: 48px; margin-left: -14px; padding: 0; border: 0; box-shadow: none; background: none; font-size: 26px; line-height: 1; }
+#titulo-fichero { grid-area: 1 / 1; align-self: center; margin: 0 0 0 38px; font: 600 11px var(--letra-archivo); letter-spacing: .14em; text-transform: uppercase; pointer-events: none; }
+#buscar-fichero {
+  grid-row: 2; min-width: 0; min-height: 44px; padding-inline: var(--e1); color: var(--tinta);
+  border: 0; border-bottom: 1.5px solid var(--tinta); background: transparent; font: italic 17px var(--letra-pagina);
+}
+#buscar-fichero::placeholder { color: var(--tenue); }
+#buscar-fichero::-webkit-search-cancel-button { filter: grayscale(1) brightness(.6); }
+#btn-filtrar-fichero { grid-row: 2; min-height: 44px; padding: 0 var(--e3); font-size: 10.5px; letter-spacing: .06em; }
+/* con filtros puestos: en negativo y con un punto rojo, aunque el panel esté cerrado, como en el cajón */
+#btn-filtrar-fichero.con-filtros { background: var(--tinta); color: var(--papel); }
+#btn-filtrar-fichero.con-filtros::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--acento); vertical-align: 1px; }
+#filtros-fichero:not([hidden]) { grid-column: 1 / -1; display: grid; gap: var(--e2); padding-top: var(--e3); }
+#filtro-libro { min-width: 0; min-height: 44px; padding: 0 var(--e2); background: var(--papel); color: var(--tinta); border: 1px solid var(--borde); border-radius: 0; font: italic 16px var(--letra-pagina); }
+#tipos-fichero { display: flex; flex-wrap: wrap; gap: var(--e1); }
+#tipos-fichero button { min-height: 44px; padding: 0 var(--e2); border: 1px solid var(--borde); background: none; box-shadow: none; color: var(--tinta); font-size: 10.5px; letter-spacing: .04em; }
+#tipos-fichero [aria-pressed="true"] { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+#fichero-sin-resultados { padding: var(--e6) 0; text-align: center; font: italic 17px var(--letra-pagina); color: var(--tenue); }
+
+#lista-fichero h3 { display: flex; align-items: center; gap: var(--e2); margin: var(--e4) 0 var(--e2); font: 600 10.5px var(--letra-archivo); letter-spacing: .14em; text-transform: uppercase; }
+#lista-fichero h3::after { content: ""; flex: 1; border-top: 1px solid var(--borde); }
+#lista-fichero ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e2); }
+/* Lo que está fuera de la pantalla no se calcula: con cientos de fichas se nota al deslizar. */
+.ficha-nota { content-visibility: auto; contain-intrinsic-size: auto 110px; }
+.ficha-nota button {
+  display: grid; gap: var(--e2); width: 100%; padding: var(--e3) var(--e4); text-align: left; white-space: normal; overflow-wrap: anywhere;
+  background: var(--superficie); color: var(--tinta); border: 1px solid var(--borde); border-left: 3px solid var(--color, var(--borde)); box-shadow: none;
+  font: 17px/1.4 var(--letra-pagina); letter-spacing: 0; text-transform: none;
+}
+.ficha-nota button:active { transform: none; }
+.ficha-nota small { font: 600 9.5px var(--letra-archivo); letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); }
+.ficha-nota q { quotes: none; font-style: italic; }
+.ficha-nota :is(q, .ficha-texto) { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.ficha-voz { display: grid; gap: var(--e2); min-width: 0; }
+.ficha-nota q + .ficha-voz { padding-left: var(--e3); border-left: 2px solid var(--tinta); }
+.ficha-pie { display: flex; justify-content: space-between; gap: var(--e3); font-size: 13.5px; color: var(--tenue); }
+.ficha-pie cite { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ficha-pie time { flex: none; }
+.letra-fichero:not(.lista) { font-style: italic; color: var(--tenue); }
+.letra-fichero canvas { display: block; width: 100%; max-width: 480px; height: auto; }
+/* La tinta se funde con el cartón de la ficha y, de noche, se aclara: como en la espina. */
+.letra-fichero canvas[data-papel="claro"] { mix-blend-mode: multiply; }
+html[data-modo="oscuro"] .letra-fichero canvas[data-papel="claro"] { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
+
+/* Teléfono acostado: la línea va bajo los botones, y en el fichero todo cabe en una fila. */
+@media (max-height: 540px) and (orientation: landscape) {
+  #vista-notas:not([hidden], [data-fichero]) { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto; }
+  #encuentro { grid-row: 1 / span 2; }
+  #btn-todas-las-notas:not([hidden]) { grid-area: 2 / 2; justify-self: center; }
+  #cabecera-fichero { grid-template-columns: auto 1fr auto; padding-block: var(--e1); }
+  #titulo-fichero { margin-right: var(--e2); }
+  #buscar-fichero, #btn-filtrar-fichero { grid-row: 1; }
+  #filtros-fichero:not([hidden]) { grid-template-columns: minmax(0, 1fr) auto; padding-top: var(--e2); }
+}
+
 /* La fichita diaria: una ficha que asoma, un poco torcida */
 #sorpresa-diaria:not([hidden]) {
   position: relative; width: 100%; max-width: 720px; margin: 0 auto 46px; display: flex; align-items: stretch;

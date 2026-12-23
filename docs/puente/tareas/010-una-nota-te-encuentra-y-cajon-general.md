@@ -1,7 +1,7 @@
 # 010 · Una nota te encuentra y el cajón general
 
-Estado: en curso (Claude, sesión de experiencia, por encargo de Juan del 2026-12-23): solo queda el fichero de todas las notas
-Rama: la de esa sesión. Las pruebas se escriben, pero las ejecuta la sesión coordinadora (CLAUDE.md)
+Estado: en curso (Claude, sesión de experiencia, por encargo de Juan del 2026-12-23): el fichero está programado; faltan las pruebas conjuntas
+Rama: `claude/cajon-general`. Las pruebas se escriben, pero las ejecuta la sesión coordinadora (CLAUDE.md)
 Integrar: sí
 Publicar: no
 Orden: 006 → 009 → 003 → 011 → 007 → 008 → 010 (actualizado el 2026-12-18)
@@ -13,7 +13,10 @@ Orden: 006 → 009 → 003 → 011 → 007 → 008 → 010 (actualizado el 2026-
 - `vistaEn` se guarda en la tabla `datos` (`notas-vistas`) y no pasa por la cola de Drive.
 - La pestaña NOTAS ya se ve. Lo que se decidió está en la especificación, §8.3 «D ter».
 
-**Queda por hacer:** solo el fichero de todas las notas (`#fichero-notas`: libro, tipo, texto) y sus pruebas.
+- **El fichero de todas las notas (2026-12-23):** `app/src/core/fichero.ts`, `app/src/pantalla-fichero.ts` y
+  `e2e/fichero.spec.ts`. Lo que se decidió está en la especificación, §8.3 «D quater».
+
+**Queda por hacer:** ejecutar las pruebas junto con los demás trabajos y probarlo en la tablet con las notas de verdad.
 
 **Cómo se llega (coordinación, 2026-12-23; Juan delegó la decisión y puede cambiarla):** la nota que te encuentra sigue siendo lo
 primero de NOTAS. Debajo, una sola línea discreta, «Todas tus notas», abre el fichero. Sin conteos ni cifras.

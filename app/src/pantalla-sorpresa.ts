@@ -56,7 +56,7 @@ export class PantallaSorpresa {
   }
 
   private get visible() {
-    return document.body.dataset.vista === "biblioteca" && !this.vista.hidden;
+    return document.body.dataset.vista === "biblioteca" && !this.vista.hidden && !this.vista.hasAttribute("data-fichero");
   }
 
   private get actual() {

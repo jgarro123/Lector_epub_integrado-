@@ -20,6 +20,7 @@ import { libroDeLaFoto, PantallaFoto } from "./pantalla-foto";
 import { PantallaNotas } from "./pantalla-notas";
 import { PantallaIndice } from "./pantalla-indice";
 import { PantallaSorpresa } from "./pantalla-sorpresa";
+import { PantallaFichero } from "./pantalla-fichero";
 import { Escritas } from "./escritas";
 import { avisarEscritas } from "./hoja-escrita";
 import { puenteConLasNotas, type Vuelta } from "./las-notas";
@@ -27,6 +28,7 @@ import { acomodarPagina } from "./acomodar-pagina";
 import { avanceDeOtro } from "./avance-de-otro";
 import { estadoSync } from "./almacen-sync";
 import { escucharAtras } from "./atras";
+import type { Nota } from "./core/notas";
 import { abrirDescarga, buscarActualizacion } from "./actualizaciones";
 import { montarPanelDrive } from "./panel-drive";
 import { reenviarSiEsRetorno } from "./retorno-oauth";
@@ -40,7 +42,9 @@ import { abrirHoja, cerrarHoja, hayHojaAbierta, montarHojas } from "./hojas";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const elegirPestana = montarPestanas(id => {
-  if (id === "pestana-notas") void sorpresa.entrar();
+  if (id !== "pestana-notas") return;
+  void sorpresa.entrar();
+  void fichero.entrar();
 });
 const barras = montarBarras();
 const pantalla = pantallaDelDispositivo();
@@ -150,13 +154,17 @@ function empezarALeer() {
 $("btn-quedarse").addEventListener("click", empezarALeer, true);
 
 const escritas = new Escritas(dispositivo, puenteConLasNotas(), () => {
+  void fichero.actualizar();
   void notas.actualizarEscritas();
   void panelDrive.alCambiarEscritas();
 });
 const notas = new PantallaNotas(lector, dispositivo, escritas);
-const sorpresa = new PantallaSorpresa(dispositivo,
-  nota => void abrirLibro(nota.libroId, false, () => notas.encontrar(nota.id)),
-  () => elegirPestana("pestana-notas"));
+const leerAhi = (nota: Nota) => void abrirLibro(nota.libroId, false, () => notas.encontrar(nota.id));
+const sorpresa = new PantallaSorpresa(dispositivo, leerAhi, () => {
+  elegirPestana("pestana-notas");
+  void fichero.entrar();
+});
+const fichero = new PantallaFichero(escritas, leerAhi);
 const busqueda = new PantallaBusqueda(lector, () => notas.cerrarHojas(), barras);
 const foto = new PantallaFoto(lector, camaraDelDispositivo(), () => libroActual, () => notas.cerrarHojas());
 new PantallaIndice(lector, () => notas.cerrarHojas());
@@ -182,7 +190,7 @@ function cerrarLoUltimo() {
   else if (hayHojaAbierta() || notas.cerrando) void notas.cerrarUna();
   else if (lector.haySeleccion) lector.limpiarSeleccion();
   else if (busqueda.navegando) busqueda.cerrar();
-  else return false;
+  else return fichero.cerrar();
   return true;
 }
 
@@ -203,7 +211,8 @@ const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
 // Las dos pestañas: los libros y la nota que te encuentra.
 async function mostrarFichero() {
   await biblioteca.mostrar();
-  await sorpresa.actualizar().catch(error => console.error("No se pudo mostrar la nota", error));
+  await Promise.all([sorpresa.actualizar(), fichero.actualizar()])
+    .catch(error => console.error("No se pudieron mostrar las notas", error));
 }
 
 async function mostrarBiblioteca() {
@@ -412,7 +421,7 @@ $("btn-anterior").addEventListener("click", () => lector.anterior());
 $("btn-siguiente").addEventListener("click", () => lector.siguiente());
 document.addEventListener("keydown", (ev) => {
   if (libroActual) lector.teclado(ev);
-  else if (ev.key === "Escape") panelDrive.cerrar();
+  else if (ev.key === "Escape" && !ev.defaultPrevented) cerrarLoUltimo();
 });
 
 // Pregunta a GitHub si hay una versión nueva. Va por su cuenta: no espera a que cargue ningún libro.
