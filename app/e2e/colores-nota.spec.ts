@@ -97,26 +97,28 @@ async function tocarColor(page: Page, n: number) {
   return (await boton.getAttribute("data-color"))!;
 }
 
+async function unaMarca(page: Page) {
+  await abrir(page);
+  await seleccionar(page);
+  await page.locator("#colores-seleccion button").first().click();
+  await expect(page.locator(".regla-marca")).toHaveCount(1);
+}
+
 for (const [aparato, width, height] of [
   ["teléfono", 390, 844], ["teléfono girado", 844, 390], ["tablet", 800, 1280], ["tablet girada", 1280, 800],
 ] as const) {
-  test(`${aparato}: un toque en la marca y otro en el color`, async ({ page }, info) => {
-    test.setTimeout(60_000);
-    await page.setViewportSize({ width, height });
-    await abrir(page);
-    await seleccionar(page);
-    await page.locator("#colores-seleccion button").first().click();
-    await expect(page.locator(".regla-marca")).toHaveCount(1);
-    for (const [i, { caso, contenido, tinta }] of CASOS.entries()) {
+  // Una prueba por caso: juntas tardaban tanto que con el PC ocupado se agotaba el tiempo.
+  test.describe(`${aparato}: un toque en la marca y otro en el color`, () => {
+    test.use({ viewport: { width, height } });
+    for (const [i, { caso, contenido, tinta }] of CASOS.entries()) test(caso, async ({ page }) => {
+      await unaMarca(page);
       await dejar(page, contenido, tinta);
       await tocarMarca(page, tinta);
-      await page.screenshot({ path: info.outputPath(`${i}.png`) });
-      expect.soft(await fueraDeAlcance(page), caso).toEqual([]);
-      if (info.errors.length) continue; // sin colores a la vista no hay nada que tocar
+      expect(await fueraDeAlcance(page)).toEqual([]);
       const [antes] = await leer(page);
       const color = await tocarColor(page, 1 + i % 4);
-      await expect.poll(async () => (await leer(page))[0].color, { message: caso }).toBe(color);
-      await expect.poll(() => enElLibro(page), { message: caso }).toBe(color);
+      await expect.poll(async () => (await leer(page))[0].color).toBe(color);
+      await expect.poll(() => enElLibro(page)).toBe(color);
       const [despues] = await leer(page);
       expect({ ...despues, color: antes.color, version: 0, actualizadoEn: "" }).toEqual({ ...antes, version: 0, actualizadoEn: "" });
       // Sigue ahí al volver a abrir el libro.
@@ -124,15 +126,8 @@ for (const [aparato, width, height] of [
       await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
       await tocarMarca(page, tinta);
       await expect(page.locator(`#colores-globo [data-color="${color}"]`)).toHaveAttribute("aria-pressed", "true");
-    }
+    });
   });
-}
-
-async function unaMarca(page: Page) {
-  await abrir(page);
-  await seleccionar(page);
-  await page.locator("#colores-seleccion button").first().click();
-  await expect(page.locator(".regla-marca")).toHaveCount(1);
 }
 
 test("con el teclado abierto se cambia el color y se sigue escribiendo en el mismo punto", async ({ page }, info) => {
