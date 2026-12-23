@@ -4,16 +4,24 @@
 // y migrar el libro de la v0.1. La base de datos se imita en memoria con fake-indexeddb.
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { anadirLibro, cargarBiblioteca, completarColores, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
 import {
+  anadirLibro, cargarBiblioteca, cargarFicha, completarColores, completarFicha, completarFichas, marcarTerminado,
+  migrarDesdeV01, quitarLibro, registrarLectura,
+} from "./biblioteca";
+import {
+  cambiarLibro,
   cargarArchivo,
+  cargarLibro,
   cargarLibroAbierto,
   cargarLibroV01,
   cargarProgreso,
   guardarLibroAbierto,
+  guardarNota,
   listarLecturas,
   listarLibros,
+  listarNotasDeLibro,
 } from "./almacen";
+import { crearEntradaCuaderno } from "./core/notas";
 import { colorDesdeId } from "./core/color";
 import type { Metadatos } from "./core/modelo";
 
@@ -124,6 +132,67 @@ describe("quitarLibro", () => {
     expect(await cargarArchivo(libro.libroId)).toBeUndefined();
     expect(await cargarProgreso(libro.libroId)).toBeUndefined();
     expect(await cargarLibroAbierto()).toBeUndefined();
+  });
+});
+
+describe("terminar un libro", () => {
+  it("pone y quita la marca, con el día en que se llegó al final", async () => {
+    const { libro } = await anadirLibro(new File(["T"], "t.epub"), metadatosFalsos);
+    await registrarLectura(libro.libroId, { cfi: "fin", fraccion: 1 }, "pc", new Date("2026-12-10T20:00:00"));
+    await marcarTerminado(libro.libroId, true, new Date("2026-12-20T09:00:00"));
+    expect(await cargarLibro(libro.libroId)).toMatchObject({ terminadoEn: "2026-12-10", titulo: "Pedro Páramo" });
+    const ficha = await cargarFicha(libro.libroId, () => false, new Date("2026-12-20T10:00:00"));
+    expect(ficha?.experiencia).toMatchObject({ estado: "terminado", porcentaje: 100, dias: 1 });
+
+    await marcarTerminado(libro.libroId, false, new Date("2026-12-21T09:00:00"));
+    expect((await cargarLibro(libro.libroId))?.terminadoEn).toBeNull();
+  });
+
+  it("quitar el libro conserva sus notas y, al volver a añadirlo, sigue terminado", async () => {
+    const { libro } = await anadirLibro(new File(["N"], "n.epub"), metadatosFalsos);
+    await guardarNota(crearEntradaCuaderno({ libroId: libro.libroId, dispositivoId: "pc" }));
+    await marcarTerminado(libro.libroId, true);
+    await quitarLibro(libro.libroId);
+    expect(await listarNotasDeLibro(libro.libroId)).toHaveLength(1);
+    const { libro: otraVez } = await anadirLibro(new File(["N"], "n.epub"), metadatosFalsos);
+    expect(otraVez.terminadoEn).toMatch(/^\d{4}-\d\d-\d\d$/);
+  });
+});
+
+describe("los datos de la ficha", () => {
+  const datos = { editorial: "Editorial" };
+
+  it("se guardan al añadir el libro", async () => {
+    const { libro } = await anadirLibro(new File(["D"], "d.epub"), async () => ({ titulo: "T", autor: "", datos }));
+    expect((await cargarLibro(libro.libroId))?.datos).toEqual(datos);
+  });
+
+  it("completan los libros antiguos sin pisar lo que cambió mientras se leía el EPUB", async () => {
+    const { libro } = await anadirLibro(new File(["L"], "l.epub"), metadatosFalsos);
+    await completarFichas(async () => {
+      await marcarTerminado(libro.libroId, true);
+      return datos;
+    }, () => true);
+    expect(await cargarLibro(libro.libroId)).toMatchObject({ datos, terminadoEn: expect.any(String) });
+    // Ya completa, no se vuelve a leer.
+    expect(await completarFicha(libro.libroId, async () => { throw new Error("no debía leerlo"); })).toBe(false);
+  });
+
+  it("espera si se abre un libro y deja de insistir con un EPUB que no se puede leer", async () => {
+    const { libro } = await anadirLibro(new File(["M"], "m.epub"), metadatosFalsos);
+    let lecturas = 0;
+    const falla = async () => { lecturas++; throw new Error("dañado"); };
+    await completarFichas(falla, () => false);
+    expect(lecturas).toBe(0);
+    for (let i = 0; i < 5; i++) await completarFichas(falla, () => true);
+    expect(lecturas).toBe(3);
+    // Si la persona abre su ficha, sí se vuelve a probar.
+    expect(await completarFicha(libro.libroId, async () => datos)).toBe(true);
+  });
+
+  it("no hay nada que cambiar en un libro que ya no está", async () => {
+    expect(await cambiarLibro("nadie", l => l)).toBeUndefined();
+    expect(await cargarFicha("nadie", () => false)).toBeUndefined();
   });
 });
 

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
 const PRUEBA = path.join(FIXTURES, "prueba.epub");
 const CON_PORTADA = path.join(FIXTURES, "con-portada.epub");
+const FICHA = path.join(FIXTURES, "ficha.epub"); // con editorial, año, ISBN, sinopsis y páginas de papel
 
 // GitHub "responde" que no hay versiones: las pruebas no dependen de internet.
 async function preparar(page: Page) {
@@ -16,6 +17,17 @@ async function preparar(page: Page) {
 }
 
 const tarjetas = (page: Page) => page.locator("#lista-libros .libro");
+const titulos = (page: Page) => page.locator("#lista-libros .libro-titulo");
+const verFicha = async (page: Page, titulo: string) => {
+  await tarjetas(page).filter({ hasText: titulo }).locator(".btn-info-libro").click();
+  await expect(page.locator("#nombre-libro")).toHaveText(titulo);
+};
+// Varios libros a la vez se añaden sin abrir ninguno.
+const conLibros = async (page: Page, libros: string[]) => {
+  await preparar(page);
+  await page.locator("#selector").setInputFiles(libros);
+  await expect(tarjetas(page)).toHaveCount(libros.length);
+};
 
 test("añadir un libro lo abre, y al volver aparece en la biblioteca con su progreso", async ({ page }) => {
   await preparar(page);
@@ -108,7 +120,8 @@ test("quitar un libro pide un segundo toque", async ({ page }) => {
   await page.locator("#selector").setInputFiles([PRUEBA, CON_PORTADA]);
   await expect(tarjetas(page)).toHaveCount(2);
 
-  const quitar = tarjetas(page).filter({ hasText: "Libro con portada" }).locator(".libro-quitar");
+  await verFicha(page, "Libro con portada");
+  const quitar = page.locator("#btn-quitar-libro");
   await quitar.click();
   await expect(quitar).toHaveText("¿Quitar de este dispositivo? Tus notas se conservan");
   await expect(tarjetas(page)).toHaveCount(2); // el primer toque no borra nada
@@ -174,4 +187,79 @@ test("guarda el color de la portada y el día de lectura", async ({ page }) => {
       }),
   );
   expect(dias).toHaveLength(1);
+});
+
+test("con dos libros la búsqueda espera tras la lupa, y busca sin tildes", async ({ page }) => {
+  await conLibros(page, [CON_PORTADA, FICHA]);
+  await expect(page.locator("#buscar-libros")).toBeHidden();
+  await page.locator("#btn-buscar-libros").click();
+  await page.locator("#buscar-libros").fill("avila");
+  await expect(titulos(page)).toHaveText(["Cuaderno de mareas"]);
+  await page.locator("#buscar-libros").fill("nada parecido");
+  await expect(page.locator("#biblioteca-sin-resultados")).toBeVisible();
+  await page.locator("#btn-ver-todos").click();
+  await expect(tarjetas(page)).toHaveCount(2);
+});
+
+test("ordenar por título se recuerda al volver a abrir la app", async ({ page }) => {
+  await conLibros(page, [CON_PORTADA, FICHA, PRUEBA]);
+  await page.locator("#btn-buscar-libros").click();
+  await page.locator("#btn-filtrar-libros").click();
+  await page.locator('[data-orden="titulo"]').click();
+  const enOrden = ["Cuaderno de mareas", "Libro con portada", "Libro de prueba"];
+  await expect(titulos(page)).toHaveText(enOrden);
+  await page.reload();
+  await expect(titulos(page)).toHaveText(enOrden);
+});
+
+test("la ficha dice qué libro es y si las páginas son de papel o estimadas", async ({ page }) => {
+  await conLibros(page, [CON_PORTADA, FICHA]);
+  await verFicha(page, "Cuaderno de mareas");
+  const dato = (nombre: string) => page.locator(`#hoja-libro [data-dato="${nombre}"]`);
+  await expect(dato("edicion")).toHaveText("Editorial de Prueba, 2015");
+  await expect(dato("paginas")).toHaveText("212 páginas en papel");
+  await expect(page.locator("#parrafos-sinopsis p")).toHaveCount(2);
+  await expect(dato("estado")).toHaveText("Todavía no lo has empezado.");
+  await expect(page.locator("#btn-notas-libro")).toBeHidden(); // aún no tiene notas que ver
+  await page.locator("#mas-datos-libro summary").click();
+  await expect(dato("identificador")).toHaveText("9780000000002");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#hoja-libro")).toBeHidden();
+  await verFicha(page, "Libro con portada");
+  await expect(dato("paginas")).toContainText("estimada");
+});
+
+test("terminar un libro lo lleva al filtro Terminados, y se puede deshacer", async ({ page }) => {
+  await conLibros(page, [CON_PORTADA, FICHA]);
+  await verFicha(page, "Cuaderno de mareas");
+  await page.locator("#btn-terminado").click();
+  await expect(page.locator("#sello-terminado")).toBeVisible();
+  await page.locator("#btn-cerrar-ficha-libro").click();
+  await page.locator("#btn-buscar-libros").click();
+  await page.locator("#btn-filtrar-libros").click();
+  await page.locator('[data-filtro="terminados"]').click();
+  await expect(titulos(page)).toHaveText(["Cuaderno de mareas"]);
+  await verFicha(page, "Cuaderno de mareas");
+  await page.locator("#btn-terminado").click();
+  await expect(tarjetas(page)).toHaveCount(0);
+});
+
+test("tocar un autor en la ficha enseña sus libros", async ({ page }) => {
+  await conLibros(page, [CON_PORTADA, FICHA]);
+  await verFicha(page, "Cuaderno de mareas");
+  await page.locator("#autores-libro button", { hasText: "Tomás Ruiz" }).click();
+  await expect(page.locator("#hoja-libro")).toBeHidden();
+  await expect(page.locator("#filtro-autor")).toHaveText("Tomás Ruiz");
+  await expect(titulos(page)).toHaveText(["Cuaderno de mareas"]);
+  await page.locator("#filtro-autor").click();
+  await expect(tarjetas(page)).toHaveCount(2);
+});
+
+test("tocar fuera cierra la ficha sin abrir el libro que hay debajo", async ({ page }) => {
+  await conLibros(page, [CON_PORTADA, FICHA]);
+  await verFicha(page, "Cuaderno de mareas");
+  // Por la esquina: a la derecha está la ficha, encima de la tarjeta.
+  await tarjetas(page).filter({ hasText: "Libro con portada" }).locator(".libro-abrir").click({ position: { x: 10, y: 10 } });
+  await expect(page.locator("#hoja-libro")).toBeHidden();
+  await expect(page.locator("body")).toHaveAttribute("data-vista", "biblioteca");
 });

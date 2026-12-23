@@ -4,28 +4,44 @@
 import { makeBook } from "foliate-js/view.js";
 import { nombresDeAutores, textoEpub } from "./core/biblioteca";
 import { colorDominante } from "./core/color";
-import type { Metadatos } from "./core/modelo";
+import type { DatosEpub, Metadatos } from "./core/modelo";
+import { datosDelEpub } from "./datos-epub";
 
 const ANCHO_MINIATURA = 320; // píxeles; de sobra para una tarjeta de biblioteca
 
-export async function leerMetadatos(archivo: Blob): Promise<Metadatos> {
+// Abre el EPUB, saca de él lo que haga falta y lo cierra siempre.
+async function conLibro<T>(archivo: Blob, sacar: (libro: any) => Promise<T>): Promise<T> {
   // foliate mira el nombre del archivo para saber qué formato es: le damos uno si no lo trae.
   const conNombre = archivo instanceof File ? archivo : new File([archivo], "libro.epub");
   const libro = await makeBook(conNombre);
   try {
-    const m = libro.metadata ?? {};
-    const idioma = Array.isArray(m.language) ? m.language[0] : m.language;
-    const portada: Blob | null = await libro.getCover?.().catch(() => null);
-    return {
-      titulo: textoEpub(m.title),
-      autor: nombresDeAutores(m.author),
-      idioma: idioma || undefined,
-      portada: portada ? await miniatura(portada) : undefined,
-      color: portada ? await colorDePortada(portada) : undefined,
-    };
+    return await sacar(libro);
   } finally {
     libro.destroy?.();
   }
+}
+
+/** Lo justo para la tarjeta de la biblioteca. */
+export const leerMetadatos = (archivo: Blob): Promise<Metadatos> => conLibro(archivo, metadatosDe);
+
+/** Los datos de la ficha. Para estimar las páginas recorre todo el texto del libro. */
+export const leerDatos = (archivo: Blob): Promise<DatosEpub> => conLibro(archivo, datosDelEpub);
+
+/** Todo a la vez, al añadir un libro. Si los datos fallan, el libro se añade igual y se reintentan luego. */
+export const leerMetadatosYDatos = (archivo: Blob): Promise<Metadatos> =>
+  conLibro(archivo, async (libro) => ({ ...(await metadatosDe(libro)), datos: await datosDelEpub(libro).catch(() => undefined) }));
+
+async function metadatosDe(libro: any): Promise<Metadatos> {
+  const m = libro.metadata ?? {};
+  const idioma = Array.isArray(m.language) ? m.language[0] : m.language;
+  const portada: Blob | null = await libro.getCover?.().catch(() => null);
+  return {
+    titulo: textoEpub(m.title),
+    autor: nombresDeAutores(m.author),
+    idioma: idioma || undefined,
+    portada: portada ? await miniatura(portada) : undefined,
+    color: portada ? await colorDePortada(portada) : undefined,
+  };
 }
 
 // Reduce una imagen a ANCHO_MINIATURA de ancho, conservando la proporción.

@@ -109,6 +109,30 @@ export const actualizarLibro = (libro: Libro) =>
     encolar(tx, { tipo: "biblioteca", fila: fichaCompartida(libro) });
   });
 
+/**
+ * Cambia la ficha de un libro sobre lo que haya guardado en ese momento, en una sola transacción.
+ * Leer los datos de un EPUB tarda, y entretanto pudo marcarse como terminado o llegar algo de Drive.
+ * Si `cambiar` no devuelve nada, la ficha se queda como está.
+ */
+export async function cambiarLibro(
+  libroId: string, cambiar: (libro: Libro) => Libro | undefined,
+): Promise<Libro | undefined> {
+  let resultado: Libro | undefined;
+  await operar<void>(["libros", "datos"], "readwrite", (tx) => {
+    const libros = tx.objectStore("libros");
+    const consulta = libros.get(libroId);
+    consulta.onsuccess = () => {
+      const actual: Libro | undefined = consulta.result;
+      const nuevo = actual && cambiar(actual);
+      resultado = nuevo ?? actual;
+      if (!nuevo) return;
+      libros.put(nuevo);
+      encolar(tx, { tipo: "biblioteca", fila: fichaCompartida(nuevo) });
+    };
+  });
+  return resultado;
+}
+
 export const cargarLibro = (libroId: string) =>
   operar<Libro | undefined>(["libros"], "readonly", (tx) => tx.objectStore("libros").get(libroId));
 
@@ -123,15 +147,39 @@ export async function cargarArchivo(libroId: string): Promise<Blob | undefined> 
 }
 
 /** Quita un libro de este dispositivo: su ficha, su archivo y su progreso.
- *  Sus días de lectura se conservan: son tu historia, aunque el libro ya no esté. */
+ *  Sus notas y sus días de lectura no se tocan, y se recuerda si estaba terminado: son tu
+ *  historia, aunque el libro ya no esté. */
 export const borrarLibro = (libroId: string) =>
   operar<void>(["libros", "archivos", "progreso", "datos"], "readwrite", (tx) => {
-    for (const tabla of ["libros", "archivos", "progreso"]) tx.objectStore(tabla).delete(libroId);
     const datos = tx.objectStore("datos");
+    const libros = tx.objectStore("libros");
+    const ficha = libros.get(libroId);
+    ficha.onsuccess = () => {
+      const { terminadoEn, marcaEn } = (ficha.result ?? {}) as Partial<Libro>;
+      if (marcaEn) datos.put({ terminadoEn, marcaEn } satisfies MarcaTerminado, TERMINADO + libroId);
+      libros.delete(libroId);
+    };
+    tx.objectStore("archivos").delete(libroId);
+    tx.objectStore("progreso").delete(libroId);
     datos.put(libroId, "quitado:" + libroId);
-    datos.delete("pendiente:biblioteca:" + libroId);
+    // Terminar un libro y quitarlo enseguida es lo normal: la marca aún debe llegar a los demás
+    // dispositivos. Solo se descarta el envío si el EPUB no llegó a subirse, porque ya no está.
+    const pendiente = datos.get("pendiente:biblioteca:" + libroId);
+    pendiente.onsuccess = () => {
+      if (!pendiente.result?.fila.driveFileId) datos.delete("pendiente:biblioteca:" + libroId);
+    };
     datos.delete("pendiente:progreso:" + libroId);
   });
+
+export type MarcaTerminado = Pick<Libro, "terminadoEn" | "marcaEn">;
+const TERMINADO = "terminado:";
+/** La marca de terminado de un libro que se quitó, para devolvérsela si se vuelve a añadir. */
+export const cargarMarcaTerminado = (libroId: string) => leer<MarcaTerminado>(TERMINADO + libroId);
+
+/** Cuántas veces se intentó leer los datos de cada EPUB sin conseguirlo. Solo de este dispositivo. */
+const INTENTOS = "fichas-intentadas";
+export const cargarIntentos = async () => (await leer<Record<string, number>>(INTENTOS)) ?? {};
+export const guardarIntentos = (intentos: Record<string, number>) => escribir(INTENTOS, intentos);
 
 // --- Progreso de lectura ---
 export const guardarProgreso = (progreso: Progreso) =>

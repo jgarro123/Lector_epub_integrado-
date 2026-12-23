@@ -95,8 +95,32 @@ function combinarBiblioteca(libros: FichaLibro[]): FichaLibro[] {
   // Una segunda importación del mismo EPUB aún sin subir no invalida su vínculo.
   const conArchivo = recientes(fichas.filter(l => l.driveFileId), l => l.libroId, fecha);
   const archivos = new Map(conArchivo.map(l => [l.libroId, l.driveFileId]));
-  return vigentes.map(l => l.driveFileId || !archivos.has(l.libroId) ? l :
-    { ...l, driveFileId: archivos.get(l.libroId) });
+  // Gana una ficha entera, pero lo que solo sabe otra copia no se pierde. Hace falta porque la
+  // 0.9.2 no conoce estos campos: si allí se vuelve a añadir el libro, su ficha es la más reciente
+  // y no los trae. Los datos salen del propio EPUB, así que basta un criterio estable; la marca de
+  // terminado tiene su propia fecha.
+  const datos = new Map<string, FichaLibro["datos"]>();
+  for (const { libroId, datos: d } of fichas) {
+    if (d && comparar(jsonEstable(d), jsonEstable(datos.get(libroId) ?? "")) > 0) datos.set(libroId, d);
+  }
+  const marcas = new Map(recientes(
+    fichas.flatMap(({ libroId, terminadoEn = null, marcaEn }) => marcaEn && conFecha(marcaEn) ? [{ libroId, terminadoEn, marcaEn }] : []),
+    m => m.libroId, m => m.marcaEn).map(m => [m.libroId, m]));
+  return vigentes.map(l => {
+    const ficha = { ...l, ...marcas.get(l.libroId) };
+    if (!ficha.driveFileId && archivos.has(l.libroId)) ficha.driveFileId = archivos.get(l.libroId);
+    if (datos.has(l.libroId)) ficha.datos = datos.get(l.libroId);
+    return ficha;
+  });
+}
+
+/** Una marca con la fecha estropeada se ignora: no puede detener toda la sincronización. */
+function conFecha(fecha: string) {
+  try {
+    return Number.isFinite(instante(fecha));
+  } catch {
+    return false;
+  }
 }
 
 function combinarNotas(fuentes: Aporte[]) {

@@ -12,9 +12,10 @@ import {
   obtenerDispositivoId,
   olvidarLibroAbierto,
 } from "./almacen";
-import { anadirLibro, completarColores, guardarPosicion, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
-import { colorDePortada, leerMetadatos } from "./metadatos";
+import { anadirLibro, completarColores, completarFichas, guardarPosicion, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
+import { colorDePortada, leerDatos, leerMetadatos, leerMetadatosYDatos } from "./metadatos";
 import { PantallaBiblioteca } from "./pantalla-biblioteca";
+import { PantallaFichaLibro } from "./pantalla-ficha-libro";
 import { PantallaBusqueda } from "./pantalla-busqueda";
 import { camaraDelDispositivo } from "./camara";
 import { libroDeLaFoto, PantallaFoto } from "./pantalla-foto";
@@ -185,7 +186,7 @@ function cerrarAlTocar() {
 function cerrarLoUltimo() {
   if (foto.cerrar()) return true;
   if (notas.retrocederEspina()) return true;
-  if (panelDrive.cerrar()) return true;
+  if (panelDrive.cerrar() || fichaLibro.cerrar()) return true;
   if (busqueda.listaVisible) busqueda.cerrar();
   // Una segunda pulsación mientras se guarda la nota cierra después el cajón al que se vuelve.
   else if (hayHojaAbierta() || notas.cerrando) void notas.cerrarUna();
@@ -202,16 +203,28 @@ montarPagina(lector, pantalla, () => notas.cerrarHojas());
 const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
   abrir: (libroId) => abrirLibro(libroId),
   estadoDescarga: (id) => panelDrive.estadoDescarga(id),
+  verFicha: (libroId) => void fichaLibro.abrir(libroId),
+});
+
+const fichaLibro = new PantallaFichaLibro(dispositivo, {
+  abrir: (libroId) => void abrirLibro(libroId),
+  // Ver las notas no es leer: el libro se abre de consulta y no mueve el avance.
+  verNotas: (libroId) => void abrirLibro(libroId, false, async () => barras.notas()),
+  verAutor: (nombre) => biblioteca.buscador.verAutor(nombre),
   quitar: async (libroId) => {
     await quitarLibro(libroId);
     panelDrive.quitarDescarga(libroId);
     await mostrarFichero();
   },
+  alCambiar: () => biblioteca.mostrar(),
+  leerDatos,
+  conTinta: (nota) => escritas.conTinta(nota),
 });
 
 // Las dos pestañas: los libros y la nota que te encuentra.
 async function mostrarFichero() {
   await biblioteca.mostrar();
+  await fichaLibro.actualizar();
   await Promise.all([sorpresa.actualizar(), fichero.actualizar()])
     .catch(error => console.error("No se pudieron mostrar las notas", error));
 }
@@ -234,6 +247,18 @@ async function mostrarBiblioteca() {
   progreso.textContent = "";
   verVista("biblioteca");
   await mostrarFichero();
+  completarLosDatos();
+}
+
+// Los libros añadidos con versiones anteriores no tienen los datos de su ficha. Se leen mientras la
+// biblioteca está a la vista: recorrer un EPUB entero haría ir a tirones la página que se esté leyendo.
+let completando = false;
+function completarLosDatos() {
+  if (completando) return;
+  completando = true;
+  void completarFichas(leerDatos, () => !libroActual && !apertura)
+    .catch(error => console.error("No se pudieron completar las fichas", error))
+    .finally(() => { completando = false; });
 }
 
 /** Con `consulta`, el libro se abre solo para ver una nota: ella la muestra cuando ya está listo. */
@@ -386,12 +411,13 @@ selector.addEventListener("change", async () => {
   const fallidos: string[] = [];
   for (const archivo of archivos) {
     try {
-      anadidos.push((await anadirLibro(archivo, leerMetadatos)).libro.libroId);
+      anadidos.push((await anadirLibro(archivo, leerMetadatosYDatos)).libro.libroId);
     } catch (error) {
       console.error(`No se pudo añadir ${archivo.name}`, error);
       fallidos.push(archivo.name);
     }
   }
+  biblioteca.buscador.verTodos(); // que lo recién añadido no quede tras un filtro
   const estado = $("estado-libro");
   estado.hidden = true;
   // Con un solo libro, se abre directamente; con varios, se muestra la biblioteca.

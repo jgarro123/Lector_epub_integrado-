@@ -122,7 +122,9 @@ Es una **lista de fichas** (decidido con el usuario), no una cuadrícula. Se con
 - La **primera ficha** es el último libro leído: va grande, bajo la pestaña «Leyendo ahora», con la portada ligeramente girada y el agujero de la varilla del fichero.
 - Las demás, bajo la pestaña «Biblioteca»: portada pequeña, autor y signatura en el primer renglón, título y porcentaje en el segundo, barra de progreso en el tercero.
 - Sin portada, se dibuja un lomo del color del libro (`--color-libro`, que calcula el backend) con el título.
-- «Quitar» va discreto en la esquina; al primer toque se vuelve un sello de advertencia.
+- En la esquina, un botón pequeño (una «i» en un círculo) abre la **ficha del libro**. «Quitar» vive ahí, al final; al primer toque se vuelve un sello de advertencia.
+- **Encontrar un libro** (PROVISIONAL, tarea 008). Con menos de seis libros solo hay una lupa a la altura del rótulo, sin ocupar sitio; con seis o más, la búsqueda es un renglón a la vista. «Filtrar» abre una ficha con los filtros y el orden, como en el cajón. Lo que esté puesto se ve como etiqueta, y al buscar o cambiar el orden todas las fichas son iguales: ninguna va destacada.
+- **La ficha del libro** (PROVISIONAL, tarea 008) usa la hoja de las notas. Orden: portada, título, autores (enlaces), edición y páginas; la historia contada en frases, sin cifras; las acciones; la sinopsis; «Más datos» plegado y «Quitar». Un libro terminado lleva su sello.
 
 ## 6. Claude y los colores del usuario
 

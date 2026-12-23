@@ -1,6 +1,6 @@
 # 008 · Biblioteca: buscar, ordenar y ficha del libro
 
-Estado: en curso (Claude, sesión «Biblioteca», por encargo de Juan del 2026-12-23)
+Estado: en curso (Claude, sesión «Biblioteca», por encargo de Juan del 2026-12-23): código y pruebas entregados; falta que la coordinadora ejecute `verificar`
 Rama: la de esa sesión. Las pruebas se escriben, pero las ejecuta la sesión coordinadora (CLAUDE.md)
 Integrar: sí
 Publicar: no
@@ -106,3 +106,29 @@ Funcional y mínimo, en el bloque PROVISIONAL. La sesión de diseño viste la fi
 - La miniatura «Tu año».
 - Las estanterías y colecciones.
 - Editar los metadatos a mano.
+
+## Cómo quedó (2026-12-23)
+
+La tarea se escribió para la 0.4. Esto es lo que se adaptó y lo que se decidió por Juan:
+
+- **Los controles no estorban.** Con un libro no hay ninguno; con menos de seis, solo una lupa; con seis o más, la caja
+  de búsqueda está a la vista. Los filtros y el orden van dentro de «Filtrar», como en el cajón.
+- **Los filtros reparten todos los libros.** «Leyendo» es tener avance **o** días de lectura; «Sin empezar», ni una cosa
+  ni la otra. Con la definición original, un libro quitado y vuelto a añadir no salía en ninguno.
+- **La búsqueda va por palabras sueltas** en el título y el autor: «soledad garcia» también encuentra.
+- **La historia se cuenta con frases.** Los días leídos, el tiempo, el porcentaje y los totales se calculan en
+  `resumirExperiencia` (`core/biblioteca.ts`) y están probados, pero no se pintan. Cada frase lleva su `data-dato`:
+  `lugar`, `inicio`, `ultima`, `estado`, `equipos` y `marcas`.
+- **Qué día se terminó:** el último en que se llegó al final (97 % o más); si no consta, el último día leído. No es el día
+  en que se tocó el botón (§2.2.1, punto 5).
+- **Páginas:** 1800 caracteres con espacios por página estimada (`CARACTERES_POR_PAGINA`), redondeadas a decenas. Las
+  reales son la última página numerada de la lista del EPUB, y dicen «en papel».
+- **«Ver sus notas»** solo aparece si hay alguna, y abre el libro de consulta: no mueve el avance.
+- **Quitar un libro** no toca sus notas ni sus días. Además recuerda si estaba terminado y deja salir esa marca hacia los
+  demás dispositivos.
+- **Los libros antiguos se completan con la biblioteca a la vista**, no al arrancar: recorrer los EPUB daría tirones a la
+  página que se esté leyendo. Tras tres intentos fallidos se deja de insistir, salvo que se abra su ficha.
+
+**Campos nuevos en la ficha compartida**, opcionales y sin subir `schemaVersion`: `datos`, `terminadoEn` (día, o `null` si
+se quitó la marca), `marcaEn` y `actualizadoEn`. `core/archivos-sync.ts` no cambió: son las mismas reglas de la 0.9.2. Al
+combinar (`core/sincronizacion.ts`), los datos y la marca se recuperan de cualquier copia, aunque gane otra ficha.

@@ -19,6 +19,27 @@ export interface Libro {
   tamano: number; // bytes del EPUB
   anadidoEn: string; // fecha ISO
   schemaVersion: number;
+  // Desde la 0.10, para la ficha del libro (tarea 008). Son opcionales y no suben schemaVersion:
+  // la 0.9.2 los acepta y los conserva sin conocerlos.
+  actualizadoEn?: string; // fecha ISO del último cambio hecho a mano en la ficha
+  datos?: DatosEpub;
+  // Día (AAAA-MM-DD) en que se terminó, confirmado por la persona. Quitar la marca escribe null en
+  // vez de borrar el campo: al combinar copias, un campo que falta se completaría con el viejo.
+  terminadoEn?: string | null;
+  marcaEn?: string; // fecha ISO en que se puso o se quitó esa marca: manda la más reciente
+}
+
+/** Lo que el EPUB dice de sí mismo. Todo puede faltar: hay libros muy mal etiquetados. */
+export interface DatosEpub {
+  autores?: string[]; // uno por uno, para poder filtrar por cada uno
+  editorial?: string;
+  publicado?: string; // el año, «1967»
+  sinopsis?: string; // sin HTML, un párrafo por línea
+  temas?: string[];
+  isbn?: string;
+  identificador?: string; // el que traiga el libro si no hay ISBN
+  capitulos?: number;
+  paginas?: { cuantas: number; reales: boolean }; // reales: las numeró la edición impresa
 }
 
 /** Dónde va la lectura de un libro. Gana la más reciente (§5), nunca "la más avanzada" (§3.3). */
@@ -38,6 +59,7 @@ export interface Metadatos {
   idioma?: string;
   portada?: Blob;
   color?: string; // color dominante de la portada, si la hay
+  datos?: DatosEpub; // solo al añadirlo: para eso hay que recorrer todo el texto
 }
 
 /**
