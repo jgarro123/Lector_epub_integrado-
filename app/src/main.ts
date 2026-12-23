@@ -32,6 +32,7 @@ import { montarPanelDrive } from "./panel-drive";
 import { reenviarSiEsRetorno } from "./retorno-oauth";
 import "./fuentes";
 import { montarPagina } from "./pantalla-pagina";
+import { pantallaDelDispositivo } from "./pantalla-encendida";
 import { montarBarras, montarPestanas } from "./navegacion";
 import { abrirHoja, cerrarHoja, hayHojaAbierta, montarHojas } from "./hojas";
 
@@ -42,6 +43,7 @@ const elegirPestana = montarPestanas(id => {
   if (id === "pestana-notas") void sorpresa.entrar();
 });
 const barras = montarBarras();
+const pantalla = pantallaDelDispositivo();
 const zona = $("zona-lectura");
 const selector = $<HTMLInputElement>("selector");
 const titulo = $("titulo-libro");
@@ -64,6 +66,7 @@ const dispositivo = obtenerDispositivoId(); // promesa: se resuelve una vez y se
 function verVista(vista: "biblioteca" | "lector") {
   barras.ocultar();
   document.body.dataset.vista = vista;
+  pantalla.alLeer(vista === "lector");
 }
 
 const lector = new Lector(zona, {
@@ -185,7 +188,7 @@ function cerrarLoUltimo() {
 
 // Ajustes de lectura: colores, letra, tamaño y márgenes de la página.
 // Si el dispositivo cambia entre claro y oscuro, el libro abierto se vuelve a pintar al momento.
-montarPagina(lector, () => notas.cerrarHojas());
+montarPagina(lector, pantalla, () => notas.cerrarHojas());
 
 const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
   abrir: (libroId) => abrirLibro(libroId),

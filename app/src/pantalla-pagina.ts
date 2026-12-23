@@ -7,6 +7,7 @@ import { buscarFuente, CATALOGO, cssFuentes, pilaCss } from "./catalogo-fuentes"
 import { elegirTema, escucharTema, iniciarTema, leerPreferencia, TEMAS, temaActual, type PreferenciaModo } from "./tema";
 import { estilosLibro } from "./tema-libro";
 import { abrirHoja, cerrarHoja } from "./hojas";
+import type { PantallaEncendida } from "./pantalla-encendida";
 import {
   ANCHOS,
   atributosPaginador,
@@ -32,7 +33,7 @@ const $ = (id: string) => document.getElementById(id) as HTMLElement;
  * Arranca el tema y la página, los aplica al libro y monta el panel «Aa».
  * Si el dispositivo pasa de claro a oscuro, el libro se vuelve a pintar solo.
  */
-export function montarPagina(lector: LectorPintable, guardarYCerrar: () => Promise<void>): void {
+export function montarPagina(lector: LectorPintable, pantalla: PantallaEncendida, guardarYCerrar: () => Promise<void>): void {
   const tipo = tipoDeDispositivo(matchMedia("(pointer: coarse)").matches);
   let pagina = leerPagina(tipo);
 
@@ -54,7 +55,7 @@ export function montarPagina(lector: LectorPintable, guardarYCerrar: () => Promi
   compacta.addEventListener("change", pintarLibro);
 
   const panel = $("panel-pagina");
-  panel.innerHTML = marcado(tipo);
+  panel.innerHTML = marcado(tipo, pantalla.disponible);
 
   // Pone cada botón como elegido o no, y los valores visibles. No redibuja el panel,
   // para que la fila de letras no pierda su desplazamiento.
@@ -73,6 +74,7 @@ export function montarPagina(lector: LectorPintable, guardarYCerrar: () => Promi
     marcar("[data-guiones]", () => pagina.guiones);
     marcar("[data-grosor]", (b) => b.dataset.grosor === pagina.grosor);
     marcar("[data-parrafos]", (b) => b.dataset.parrafos === pagina.parrafos);
+    marcar("[data-encendida]", (b) => (b.dataset.encendida === "si") === pantalla.activa);
     const fuente = buscarFuente(pagina.fuente);
     $("pagina-fuente").textContent = fuente.nombre;
     $("pagina-tam").textContent = `${pagina.tam} px`;
@@ -103,6 +105,10 @@ export function montarPagina(lector: LectorPintable, guardarYCerrar: () => Promi
       const pref = leerPreferencia();
       elegirTema({ tema: d.tema ?? pref.tema, modo: (d.modo as PreferenciaModo) ?? pref.modo });
       return reflejar(); // elegirTema avisa a escucharTema, que vuelve a pintar el libro
+    }
+    if (d.encendida) {
+      pantalla.elegir(d.encendida === "si");
+      return reflejar();
     }
     if (d.fuente) cambiar({ fuente: d.fuente });
     if (d.paso) cambiar({ tam: pagina.tam + Number(d.paso) });
@@ -143,7 +149,7 @@ const icoLineas = (sep: number) =>
 const icoMargen = (m: number) =>
   `<span class="ico ico-margen" aria-hidden="true" style="padding:0 ${m}px">${[0, 1, 2].map(() => "<i></i>").join("")}</span>`;
 
-function marcado(tipo: string): string {
+function marcado(tipo: string, conPantalla: boolean): string {
   const temas = TEMAS.map(
     (t) => `<button class="pagina-tema" data-tema="${t.id}">
       <span class="muestras" aria-hidden="true">${[t.claro.papel, t.claro.tinta, t.claro.acento, t.claro.apoyo]
@@ -185,6 +191,7 @@ function marcado(tipo: string): string {
       ${opciones("Párrafos", '<button data-parrafos="sangria">Sangría</button><button data-parrafos="espacio">Espacio</button>')}
       <div class="pagina-seccion"><h3>Grosor<span id="pagina-grosor-nota"></span></h3><div class="pagina-opciones">
         <button data-grosor="fino">Fino</button><button data-grosor="normal">Normal</button><button data-grosor="firme">Firme</button></div></div>
+      ${conPantalla ? opciones("Pantalla al leer", '<button data-encendida="si">Siempre encendida</button><button data-encendida="no">Se apaga sola</button>') : ""}
     </div>
     </details>
     <div class="pagina-pie"><button id="btn-restablecer-pagina">Volver a lo de partida</button></div>`;

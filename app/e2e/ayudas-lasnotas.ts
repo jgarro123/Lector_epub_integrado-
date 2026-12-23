@@ -36,8 +36,9 @@ export async function simularLasNotas(page: Page) {
       __TAURI_INTERNALS__: {
         transformCallback: () => ++n,
         unregisterCallback: () => {},
-        invoke: async (orden: string, datos: { cuadernoId?: string; paginaId?: string }) => {
+        invoke: async (orden: string, datos: { cuadernoId?: string; paginaId?: string; encendida?: boolean }) => {
           if (orden === "plugin:app|version") return "0.5.3";
+          if (orden === "plugin:pantalla|mantener") return void Object.assign(window, { pantallaEncendida: datos.encendida });
           if (!orden.startsWith("plugin:lasnotas|")) return;
           const s = leer();
           const guardar = () => localStorage.setItem("simulada", JSON.stringify(s));

@@ -178,6 +178,7 @@ Decidido con el usuario el 2026-12-14: los ajustes de lectura se abren **mientra
 - **Opciones:** letra (11), tamaño de 14 a 32 px sobre una regla de imprenta con A− y A+, interlineado (1,3 a 1,9), márgenes (estrecho, medio o amplio), letras por línea (45 a 75), una o dos columnas, justificada o en bandera, guiones, grosor (fino, normal o firme) y párrafos con sangría o con espacio. Además, tema y modo (como el dispositivo, claro u oscuro).
 - **Cómo llega al libro:** la tipografía va por CSS (`cssPagina`). Los márgenes, el ancho y las columnas van como atributos del paginador de foliate (`atributosPaginador`): `margin` (arriba y abajo), `gap` (a los lados), `max-inline-size` (≈ letras × tamaño × 0,5) y `max-column-count`.
 - **Grosor:** de noche, 30 unidades menos. Las letras estáticas solo traen 400 y 700, y EB Garamond y Alegreya no bajan de 400.
+- **Pantalla al leer** (PROVISIONAL, en «Más ajustes» y solo en Android): «Siempre encendida», de partida, o «Se apaga sola». Con un libro delante, la pantalla no se apaga ni se atenúa; en la biblioteca, en otra app o al bloquear, manda Android. Lo pidió Juan el 2026-12-22. Está en `pantalla-encendida.ts` y se guarda en `mi-lector.pantalla-encendida`.
 
 ### El catálogo de letras
 
