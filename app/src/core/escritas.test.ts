@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { crearEscrita, esDeLaNota, etiqueta, idNotaGeneral, nombreDeCapitulo, paginasVisibles, tieneTinta, type Escrita } from "./escritas";
+import { prepararEntrada } from "./cuadernos";
+import {
+  crearEscrita, crearIndice, esDeLaNota, esSuHoja, etiqueta, idNotaGeneral, leerIndice, nombreDeCapitulo, paginasDeLaNota, paginasVisibles,
+  tieneTinta, type Escrita, type PaginaEscrita,
+} from "./escritas";
 import { crearEntradaCuaderno, crearMarcador, crearNotaCapitulo, crearSubrayado, estaVacia } from "./notas";
 
 const libroId = "ab".repeat(32);
@@ -87,5 +91,43 @@ describe("los nombres que verá Juan en Las notas", () => {
     expect(nombreDeCapitulo(3, 40, "La cueva")).toBe("03 · La cueva");
     expect(nombreDeCapitulo(3, 126, "La cueva")).toBe("003 · La cueva");
     expect(nombreDeCapitulo(3, 9, undefined)).toBe("03 · Capítulo");
+  });
+});
+
+describe("la hoja de una entrada con enlace", () => {
+  const pasaje = crearSubrayado({ ...datos, id: "p", ancla, color: "#abcdef" });
+  const entrada = (cuaderno: "capitulo" | "libro") => prepararEntrada([pasaje],
+    { pasaje, cuaderno, capitulo: { cfi: ancla.cfi, etiqueta: "I" } }, "", { dispositivoId: "tablet" });
+  const enlace = (enlaceId: string) => ({ enlaceId, izquierda: 0.1, arriba: 0.2, ancho: 0.5, alto: 0.05 });
+  const pagina = (paginaId: string, ...ids: string[]): PaginaEscrita =>
+    ({ paginaId, marca: "1", escrita: true, estado: "activa", enlaces: ids.map(enlace) });
+
+  it("es la de su cuaderno, no una propia", async () => {
+    const [cap, libro] = [entrada("capitulo"), entrada("libro")];
+    const delCapitulo = await crearEscrita(cap), general = await crearEscrita(libro);
+    expect(delCapitulo).toEqual(await crearEscrita(crearNotaCapitulo({ ...datos, ancla, capitulo: "I" })));
+    expect(general.cuadernoId).toBe("milector-general-" + libroId);
+    expect([esSuHoja(delCapitulo, cap), esSuHoja(general, cap), esSuHoja(general, libro), esSuHoja(delCapitulo, libro)])
+      .toEqual([true, false, true, false]);
+    // La nota del capítulo y el cuaderno a mano siguen siendo los dueños de la hoja entera.
+    expect([esDeLaNota(delCapitulo, cap), esDeLaNota(general, libro)]).toEqual([false, false]);
+  });
+
+  it("solo son suyas las páginas donde está su enlace", async () => {
+    const una = entrada("libro");
+    const hoja = { ...await crearEscrita(una), paginas: [pagina("a", "otra"), pagina("b", "otra", una.id), pagina("c")] };
+    expect(paginasDeLaNota(hoja, una).map(p => p.paginaId)).toEqual(["b"]);
+    expect(paginasDeLaNota(hoja, crearEntradaCuaderno({ ...datos, id: idNotaGeneral(libroId) }))).toHaveLength(3);
+  });
+
+  it("los enlaces viajan en el índice, y uno que no cabe en la imagen lo invalida", async () => {
+    const una = entrada("libro");
+    const { marca: _m, ...hoja } = { marca: "", ...await crearEscrita(una), paginas: [pagina("a", una.id)] };
+    const indice = JSON.parse(JSON.stringify(crearIndice("tablet", "2026-12-23T00:00:00.000Z", [hoja])));
+    expect(leerIndice(indice, "tablet").registros[0].paginas[0].enlaces).toEqual([enlace(una.id)]);
+    indice.registros[0].paginas[0].enlaces[0].ancho = 3;
+    expect(() => leerIndice(indice, "tablet")).toThrow();
+    delete indice.registros[0].paginas[0].enlaces; // como los escribía la versión anterior
+    expect(() => leerIndice(indice, "tablet")).not.toThrow();
   });
 });

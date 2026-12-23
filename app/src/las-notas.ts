@@ -2,10 +2,10 @@
 // solo traduce sus respuestas. En Windows, en el celular y en el navegador no hay puente.
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { detectarPlataforma } from "./actualizaciones";
-import { CONTRATO, type EstadoEscrita, type TipoEscrita } from "./core/escritas";
+import { CONTRATO, type EnlaceEscrito, type EstadoEscrita, type TipoEscrita } from "./core/escritas";
 
 /** Por qué no se pudo usar Las notas. "lista" significa que todo está en orden. */
-export type EstadoLasNotas = "lista" | "no-instalada" | "antigua" | "desconocida" | "error";
+export type EstadoLasNotas = "lista" | "sin-enlaces" | "no-instalada" | "antigua" | "desconocida" | "error";
 
 export interface Peticion {
   tipo: TipoEscrita;
@@ -15,16 +15,23 @@ export interface Peticion {
   libro: string;
   nombre: string;
   cita?: string;
+  // El enlace que debe quedar en la hoja de un cuaderno. Los dos van juntos (docs/cuadernos-enlazados.md §5.2).
+  enlaceId?: string;
+  enlaceTexto?: string;
   portada?: Blob; // para la carpeta del libro; la nota se abre igual sin ella
 }
 
 export interface Vuelta {
   cuadernoId: string;
   libroId?: string;
+  enlaceId?: string; // se tocó un enlace de la hoja, o se vuelve de escribir junto a él
 }
 
 export interface CuadernoLeido { cuadernoId: string; estado: EstadoEscrita; marca: string }
 export interface PaginaLeida { paginaId: string; marca: string; escrita: boolean; estado: EstadoEscrita }
+export interface EnlaceLeido extends EnlaceEscrito { paginaId: string }
+/** `funciones`: lo que esta versión de Las notas sabe hacer además del acuerdo original. */
+export interface Lectura { cuadernos: CuadernoLeido[]; funciones: string[] }
 
 /** Se está escribiendo, dibujando o guardando en Las notas: contestará si se pregunta más tarde. */
 export class Ocupada extends Error {}
@@ -33,8 +40,9 @@ export interface LasNotas {
   comprobar(): Promise<EstadoLasNotas>;
   abrir(peticion: Peticion): Promise<EstadoLasNotas>;
   recogerVuelta(): Promise<Vuelta | undefined>;
-  cuadernos(): Promise<CuadernoLeido[]>;
+  cuadernos(): Promise<Lectura>;
   paginas(cuadernoId: string): Promise<PaginaLeida[]>;
+  enlaces(cuadernoId: string): Promise<EnlaceLeido[]>;
   imagen(paginaId: string): Promise<Blob>;
 }
 
@@ -73,16 +81,18 @@ const complemento: LasNotas = {
     return (await llamar<{ estado: EstadoLasNotas }>("abrir", datos)).estado;
   },
   async recogerVuelta() {
-    const { cuadernoId, libroId } = await llamar<Partial<Vuelta>>("recoger_vuelta");
-    return cuadernoId ? { cuadernoId, libroId } : undefined;
+    const { cuadernoId, libroId, enlaceId } = await llamar<Partial<Vuelta>>("recoger_vuelta");
+    return cuadernoId ? { cuadernoId, libroId, enlaceId } : undefined;
   },
   async cuadernos() {
-    const { contrato, cuadernos } = await leer<{ contrato: number; cuadernos: CuadernoLeido[] }>("cuadernos");
+    const { contrato, cuadernos, funciones } =
+      await leer<{ contrato: number; cuadernos: CuadernoLeido[]; funciones?: string }>("cuadernos");
     // Con un acuerdo más nuevo no sabemos qué significan sus datos: mejor no tocar lo guardado.
     if (contrato !== CONTRATO) throw new Error("Las notas habla la versión " + contrato + " del acuerdo.");
-    return cuadernos;
+    return { cuadernos, funciones: (funciones ?? "").split(",").map(f => f.trim()).filter(Boolean) };
   },
   paginas: async cuadernoId => (await leer<{ paginas: PaginaLeida[] }>("paginas", { cuadernoId })).paginas,
+  enlaces: async cuadernoId => (await leer<{ enlaces: EnlaceLeido[] }>("enlaces", { cuadernoId })).enlaces,
   async imagen(paginaId) {
     const { webp } = await leer<{ webp?: string }>("imagen", { paginaId });
     if (!webp) throw new Error("Las notas no entregó la imagen.");
@@ -98,6 +108,7 @@ export function puenteConLasNotas(): LasNotas | undefined {
 
 export const EXPLICACION: Record<Exclude<EstadoLasNotas, "lista">, string> = {
   "no-instalada": "Para escribir a mano hace falta la app Las notas en esta tablet.",
+  "sin-enlaces": "Actualiza Las notas para escribir a mano en un cuaderno. Mientras tanto puedes teclear aquí o elegir «Suelta».",
   antigua: "Actualiza Las notas para poder escribir a mano desde aquí.",
   desconocida: "La app Las notas de esta tablet no es la original. No se le envió nada.",
   error: "No se pudo abrir Las notas. Vuelve a intentarlo.",

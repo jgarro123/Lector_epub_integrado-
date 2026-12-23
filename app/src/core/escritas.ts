@@ -1,6 +1,7 @@
 // Notas escritas a mano en Las notas, la otra app de Juan. Aquí está lo que MI lector recuerda de
 // cada hoja y las reglas para reconocerla, sin pantalla, base de datos ni Android.
 // El acuerdo entre las dos apps está en docs/nota-escrita.md (§4).
+import { esEntradaEnlazada } from "./cuadernos";
 import type { Nota } from "./notas";
 
 /** Versión del acuerdo. Si una app habla una más nueva, la otra pide actualizarse. */
@@ -9,11 +10,21 @@ export const CONTRATO = 1;
 export type TipoEscrita = "general" | "capitulo" | "pasaje";
 export type EstadoEscrita = "activa" | "papelera";
 
+/** Una etiqueta dentro de la hoja que lleva a un pasaje del libro. Las medidas van de 0 a 1 de su imagen. */
+export interface EnlaceEscrito {
+  enlaceId: string; // el id de la entrada del cuaderno
+  izquierda: number;
+  arriba: number;
+  ancho: number;
+  alto: number;
+}
+
 export interface PaginaEscrita {
   paginaId: string;
   marca: string; // cambia si cambia algo visible. Solo se compara por igualdad
   escrita: boolean; // false: la hoja existe, pero nunca se escribió en ella
   estado: EstadoEscrita;
+  enlaces?: EnlaceEscrito[]; // solo en los cuadernos del capítulo y del libro
 }
 
 /** Lo que MI lector sabe de una hoja. La tinta original vive en Las notas. */
@@ -46,15 +57,16 @@ export const idNotaGeneral = (libroId: string) => "general-" + libroId;
  */
 export async function crearEscrita(nota: Nota): Promise<Escrita> {
   const base = { libroId: nota.libroId, vista: false, estado: "activa" as const, paginas: [] };
-  if (nota.tipo === "nota_libro") {
+  // Una entrada enlazada no tiene hoja propia: comparte la de su cuaderno.
+  const capitulo = nota.tipo === "nota_capitulo" ? nota.ancla!.cfi : nota.capituloCfi;
+  if (nota.tipo === "nota_libro" && !capitulo) {
     return { ...base, tipo: "general", cuadernoId: idValido("milector-general-" + nota.libroId) };
   }
-  if (nota.tipo === "nota_capitulo") {
-    const cfi = nota.ancla!.cfi;
-    const bytes = new TextEncoder().encode(nota.libroId + "\n" + cfi);
+  if (capitulo) {
+    const bytes = new TextEncoder().encode(nota.libroId + "\n" + capitulo);
     const resumen = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     const clave = Array.from(resumen, b => b.toString(16).padStart(2, "0")).join("");
-    return { ...base, tipo: "capitulo", cfi, cuadernoId: "milector-capitulo-" + clave };
+    return { ...base, tipo: "capitulo", cfi: capitulo, cuadernoId: "milector-capitulo-" + clave };
   }
   return { ...base, tipo: "pasaje", notaId: nota.id, cuadernoId: idValido("milector-pasaje-" + nota.id) };
 }
@@ -70,6 +82,18 @@ export function esDeLaNota(e: Omit<Escrita, "marca">, nota: Nota): boolean {
     case "capitulo": return nota.tipo === "nota_capitulo" && nota.ancla?.cfi === e.cfi;
     case "pasaje": return nota.id === e.notaId;
   }
+}
+
+/** ¿Es la hoja donde se escribe esta nota? Para una entrada enlazada, la de todo su cuaderno. */
+export function esSuHoja(e: Omit<Escrita, "marca">, nota: Nota): boolean {
+  if (!esEntradaEnlazada(nota)) return esDeLaNota(e, nota);
+  return e.libroId === nota.libroId && (nota.capituloCfi ? e.tipo === "capitulo" && e.cfi === nota.capituloCfi : e.tipo === "general");
+}
+
+/** De esa hoja, lo que es de la nota. De una entrada enlazada, solo las páginas donde está su enlace. */
+export function paginasDeLaNota<P extends PaginaEscrita>(e: Omit<Escrita, "marca" | "paginas"> & { paginas: P[] }, nota: Nota): P[] {
+  if (!esSuHoja(e, nota)) return [];
+  return esEntradaEnlazada(nota) ? e.paginas.filter(p => p.enlaces?.some(l => l.enlaceId === nota.id)) : e.paginas;
 }
 
 /** Las páginas que se muestran: con algo escrito y fuera de la papelera. */
@@ -103,6 +127,12 @@ export const autorDeIndice = (ruta: string) => /^escritas\/([a-zA-Z0-9_-]+)\.jso
 
 export class IndiceMasNuevo extends Error {}
 
+/** Una zona que no cabe en su imagen no se podría tocar donde se ve. */
+export function enlaceValido(l: EnlaceEscrito): boolean {
+  const medida = (v: unknown) => typeof v === "number" && v >= 0 && v <= 1;
+  return VALIDO.test(l?.enlaceId) && medida(l.izquierda) && medida(l.arriba) && medida(l.ancho) && medida(l.alto);
+}
+
 /** Si algo no cuadra se rechaza entero: es mejor conservar lo que ya se tenía que mezclarlo con datos rotos. */
 export function leerIndice(datos: unknown, autor: string): IndiceEscritas {
   const i = datos as IndiceEscritas | null;
@@ -110,7 +140,8 @@ export function leerIndice(datos: unknown, autor: string): IndiceEscritas {
   const estado = (e: unknown) => e === "activa" || e === "papelera";
   const id = (v: unknown) => typeof v === "string" && /^[a-zA-Z0-9_-]+$/.test(v);
   const pagina = (p: PaginaPublicada) => id(p?.paginaId) && typeof p.escrita === "boolean" && estado(p.estado) &&
-    (p.marca === "" || id(p.marca)) && (p.imagen === undefined || id(p.imagen));
+    (p.marca === "" || id(p.marca)) && (p.imagen === undefined || id(p.imagen)) &&
+    (p.enlaces === undefined || (Array.isArray(p.enlaces) && p.enlaces.every(enlaceValido)));
   const registro = (r: EscritaPublicada) => id(r?.cuadernoId) && id(r.libroId) && estado(r.estado) &&
     typeof r.vista === "boolean" && Array.isArray(r.paginas) && r.paginas.every(pagina) &&
     (r.tipo === "general" || (r.tipo === "capitulo" && typeof r.cfi === "string") || (r.tipo === "pasaje" && id(r.notaId)));

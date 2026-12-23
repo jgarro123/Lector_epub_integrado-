@@ -1066,7 +1066,7 @@ html[data-modo="oscuro"] foliate-view { --overlayer-highlight-opacity: 0.3; --ov
 /* Nota del capítulo: el rótulo a máquina y, al lado, el título del capítulo en la letra del libro */
 #hoja-capitulo h2 { font: italic 400 17px/1.3 var(--letra-pagina); letter-spacing: 0; text-transform: none; }
 #hoja-capitulo h2::before {
-  content: "Nota del capítulo · ";
+  content: "Cuaderno del capítulo · ";
   font: 600 11px var(--letra-archivo);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1110,7 +1110,6 @@ html[data-modo="oscuro"] foliate-view { --overlayer-highlight-opacity: 0.3; --ov
 
 /* ---------- Cuaderno: entradas fechadas, como un diario ---------- */
 #cuaderno-vacio { margin: var(--e2) 0; font: italic 17px/1.4 var(--letra-pagina); }
-#lista-cuaderno { list-style: none; margin: 0; padding: 0; }
 .entrada-cuaderno {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2135,6 +2134,29 @@ body[data-vista="lector"] #estado-libro { display: none; }
 #hoja-capitulo:has(.hoja-escrita[data-tinta]), #hoja-cuaderno:has(.hoja-escrita[data-tinta]) { max-height: 80dvh; }
 /* El botón del cuaderno es parte del encabezado; el de una entrada no debe encogerse como «Editar». */
 .entrada-cuaderno .hoja-escrita .btn-lapiz { font-size: inherit; border-color: var(--borde); color: var(--tinta); }
+/* PROVISIONAL · cuadernos con enlaces (docs/cuadernos-enlazados.md). Lo cierra la sesión de diseño. */
+#destinos-nota:not([hidden]) { flex: none; display: flex; margin-top: var(--e3); border: 1.5px solid var(--tinta); }
+#destinos-nota button { position: relative; flex: 1; min-height: 48px; padding: 0 var(--e1); border: 0; box-shadow: none; background: transparent; color: var(--tinta); }
+#destinos-nota button + button { border-left: 1.5px solid var(--tinta); }
+#destinos-nota button[aria-pressed="true"] { background: var(--tinta); color: var(--papel); }
+/* El punto dice que allí ya hay algo escrito. */
+#destinos-nota button[data-con-nota]::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: var(--e1); vertical-align: 2px; border-radius: 50%; background: currentColor; }
+#btn-ver-cuaderno:not([hidden]) { flex: none; align-self: flex-start; min-height: 48px; padding: 0; border-color: transparent; box-shadow: none; background: transparent; color: var(--apoyo); }
+#btn-ver-cuaderno::after { content: " ›"; }
+#globo-nota[data-destino="capitulo"]:not(.de-claude)::before { content: "En el cuaderno del capítulo"; }
+#globo-nota[data-destino="libro"]:not(.de-claude)::before { content: "En el cuaderno del libro"; }
+.pagina-escrita { position: relative; }
+.zona-enlace { position: absolute; min-height: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
+.zona-enlace::after { content: ""; position: absolute; inset: 50% 0 auto; height: max(100%, 48px); transform: translateY(-50%); } /* dedo cómodo */
+.zona-enlace:hover, .zona-enlace:focus-visible { background: color-mix(in oklab, var(--apoyo) 18%, transparent); }
+.lista-entradas { list-style: none; margin: 0; padding: 0; }
+#lista-capitulo:not(:empty) { margin-top: var(--e3); border-top: 1px dashed var(--borde); }
+.entrada-cuaderno .enlace-pasaje { display: block; min-height: 48px; padding: var(--e1) 0; color: var(--tinta); font: italic 16px/1.45 var(--letra-pagina); letter-spacing: 0; text-align: left; text-transform: none; white-space: normal; }
+.enlace-pasaje::before { content: "↗ "; font-style: normal; color: var(--apoyo); }
+.enlace-pasaje span { background: linear-gradient(transparent 12%, color-mix(in oklab, var(--color-nota) var(--fuerza-marca), transparent) 12% 92%, transparent 92%); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.entrada-a-mano { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
+.entrada-cuaderno .entrada-a-mano .btn-lapiz { min-height: 48px; padding: 0 var(--e3); font-size: inherit; border-color: var(--borde); color: var(--tinta); }
+.entrada-cuaderno .borrar-entrada { grid-column: 2; min-height: 48px; }
 .ficha-a-mano { font: 11px var(--letra-archivo); letter-spacing: 0.06em; color: var(--apoyo); }
 #aviso-escritas:not([hidden]) {
   position: fixed;

@@ -5,6 +5,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cargarHojaRecibida, guardarEscrita, listarRecibidos } from "./almacen";
 import { crearEscrita, type Escrita, type PaginaEscrita } from "./core/escritas";
+import { prepararEntrada } from "./core/cuadernos";
 import { crearSubrayado } from "./core/notas";
 import { rutas } from "./core/rutas";
 import type { ArchivoDrive } from "./drive";
@@ -209,5 +210,41 @@ describe("hojas a mano por Drive", () => {
     expect(pc.paginas(nota)).toHaveLength(1);
     expect(pc.aviso(nota)).toBe("Esta hoja está en la papelera de Las notas.");
     expect(await cargarHojaRecibida("p1")).toBeInstanceOf(Blob);
+  });
+});
+
+describe("los enlaces de una hoja por Drive", () => {
+  const zona = { izquierda: 0.1, arriba: 0.2, ancho: 0.5, alto: 0.05 };
+
+  it("llegan al otro dispositivo con su página, y un enlace nuevo vuelve a publicar el índice", async () => {
+    const n = nube();
+    const entrada = prepararEntrada([nota], { pasaje: nota, cuaderno: "libro" }, "", { dispositivoId: "tablet" });
+    const { paginas: _ninguna, ...general } = await crearEscrita(entrada);
+    const con = (marca: string, ...ids: string[]) =>
+      copiada([{ ...pagina("p1", marca), enlaces: ids.map(enlaceId => ({ enlaceId, ...zona })) }], general);
+    await con("a", entrada.id);
+    await ciclo(n, "tablet");
+    await ciclo(n, "pc");
+    const pc = await servicio();
+    expect(pc.conTinta(entrada)).toBe(true);
+    expect(pc.paginas(entrada)).toMatchObject([{ paginaId: "p1", marca: "a", enlaces: [{ enlaceId: entrada.id, ...zona }] }]);
+
+    await con("b", entrada.id, "otra");
+    expect(await hayEscritasPorSubir()).toBe(true);
+    await ciclo(n, "tablet");
+    await ciclo(n, "pc");
+    expect((await servicio()).paginas(entrada)[0].enlaces).toHaveLength(2);
+  });
+
+  it("si la imagen nueva no sube, se siguen anunciando los enlaces de la anterior", async () => {
+    const n = nube();
+    const { paginas: _ninguna, ...general } = await crearEscrita(prepararEntrada([nota], { pasaje: nota, cuaderno: "libro" }, "", { dispositivoId: "tablet" }));
+    await copiada([{ ...pagina("p1", "a"), enlaces: [{ enlaceId: "uno", ...zona }] }], general);
+    await ciclo(n, "tablet");
+    await copiada([{ ...pagina("p1", "b"), enlaces: [{ enlaceId: "uno", ...zona, arriba: 0.9 }] }], general);
+    n.drive.crearImagen.mockRejectedValueOnce(new Error("sin espacio"));
+    await ciclo(n, "tablet");
+    await ciclo(n, "pc");
+    expect((await listarRecibidos())[0].indice.registros[0].paginas[0]).toMatchObject({ marca: "a", enlaces: [{ arriba: 0.2 }] });
   });
 });

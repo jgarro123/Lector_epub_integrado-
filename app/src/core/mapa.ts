@@ -1,4 +1,5 @@
 // El cajón y la espina comparten estas coordenadas. No dependen del tamaño de pantalla.
+import { esEntradaEnlazada } from "./cuadernos";
 import { estaVacia, type Ancla, type EstiloMarca, type Nota } from "./notas";
 
 export interface CapituloLibro {
@@ -23,10 +24,13 @@ export interface MarcaMapa extends Ficha {
   fraccion: number;
   color?: string;
   estilo?: EstiloMarca;
+  // Su nota está en un cuaderno: lo que dice allí, o "" si solo está escrita a mano.
+  enCuaderno?: string;
 }
 
 export interface EntradaMapa extends Ficha {
   tipo: "nota_libro";
+  deCapitulo?: string; // el título, si es del cuaderno de un capítulo
 }
 
 export interface CapituloMapa {
@@ -84,6 +88,11 @@ export function construirMapa(
     etiqueta, desde: fraccion, hasta: orden[i + 1]?.fraccion ?? 1, marcas: [],
   }));
   const cuaderno: EntradaMapa[] = [];
+  const enCuaderno = new Map<string, string>();
+  for (const n of notas) {
+    if (n.borrado || !esEntradaEnlazada(n) || estaVacia(n, conTinta(n))) continue;
+    for (const id of n.enlaces) enCuaderno.set(id, enCuaderno.get(id) || sinMarkdown(n.contenido));
+  }
   for (const nota of notas) {
     if (nota.libroId !== libroId || nota.borrado || nota.tipo === "consulta") continue;
     const contenido = sinMarkdown(nota.contenido);
@@ -95,14 +104,15 @@ export function construirMapa(
       busqueda: normalizar(cita) + "\n" + normalizar(contenido),
     };
     if (nota.tipo === "nota_libro") {
-      cuaderno.push({ ...ficha, tipo: nota.tipo });
+      cuaderno.push({ ...ficha, tipo: nota.tipo, ...(nota.capituloCfi && { deCapitulo: nota.capitulo ?? "" }) });
       continue;
     }
     if (!nota.ancla || !Number.isFinite(nota.ancla.fraccion)) continue;
     const f = Math.max(0, Math.min(1, nota.ancla.fraccion));
     const grupo = grupos.find(c => f < c.hasta) ?? grupos[grupos.length - 1];
+    const alli = enCuaderno.get(nota.id);
     grupo.marcas.push({
-      ...ficha, tipo: nota.tipo, color: nota.color, estilo: nota.estilo,
+      ...ficha, ...(alli !== undefined && { enCuaderno: alli, tieneNota: true }), tipo: nota.tipo, color: nota.color, estilo: nota.estilo,
       fraccion: nota.tipo === "nota_capitulo" ? grupo.desde : f,
     });
   }

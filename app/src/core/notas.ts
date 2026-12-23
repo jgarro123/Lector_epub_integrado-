@@ -24,12 +24,15 @@ export interface Nota {
   dispositivoId: string; // dónde se creó
   tipo: TipoNota;
   capitulo?: string; // título del índice para capítulos y marcadores
-  ancla?: Ancla; // vacía en las notas del cuaderno del libro
+  // El inicio de su capítulo, en una entrada del cuaderno de ese capítulo. Sin él, es del cuaderno del
+  // libro. No cambia nunca: pasar una nota de un cuaderno a otro es crear otra entrada.
+  capituloCfi?: string;
+  ancla?: Ancla; // en el cuaderno del libro, solo si la entrada lleva a un pasaje
   color?: string; // hex; las notas de Claude no usan color (§3.4)
   estilo?: EstiloMarca;
   contenido: string; // Markdown sencillo; "" en un subrayado sin nota
   etiquetas: string[];
-  enlaces: string[]; // ids de otras notas, también de otros libros
+  enlaces: string[]; // ids de otras notas. En una entrada de cuaderno, la del pasaje al que lleva
   respondeA?: string; // id de la nota a la que responde (hilos)
   consulta?: { pregunta: string; estado: "pendiente" | "respondida" };
   creadoEn: string; // INMUTABLE: nunca cambia (§2.2.1)
@@ -39,7 +42,7 @@ export interface Nota {
   schemaVersion: number;
 }
 
-interface DatosNota {
+export interface DatosNota {
   libroId: string;
   dispositivoId: string;
   ahora?: Date;
@@ -146,8 +149,9 @@ export function notasDelLibro(notas: Nota[], libroId: string): Nota[] {
     .sort((a, b) => (a.ancla?.fraccion ?? 0) - (b.ancla?.fraccion ?? 0));
 }
 
+/** Lo del libro completo. Las entradas de un capítulo están en el cuaderno de ese capítulo. */
 export function cuadernoDelLibro(notas: Nota[], libroId: string): Nota[] {
   return notas
-    .filter((n) => n.libroId === libroId && !n.borrado && n.tipo === "nota_libro")
+    .filter((n) => n.libroId === libroId && !n.borrado && n.tipo === "nota_libro" && !n.capituloCfi)
     .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
 }

@@ -10,7 +10,7 @@ fn main() {
         tauri_build::Attributes::new()
             .plugin(
                 "lasnotas",
-                ordenes(&["comprobar", "abrir", "recoger_vuelta", "cuadernos", "paginas", "imagen"]),
+                ordenes(&["comprobar", "abrir", "recoger_vuelta", "cuadernos", "paginas", "enlaces", "imagen"]),
             )
             .plugin("foto", ordenes(&["tomar", "recuperar"]))
             .plugin("pantalla", ordenes(&["mantener"])),

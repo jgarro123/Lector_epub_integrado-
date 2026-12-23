@@ -7,7 +7,8 @@ import { cargarHoja, cargarNota, guardarLibro, guardarNota, listarEscritas } fro
 import { crearEscrita, idNotaGeneral } from "./core/escritas";
 import { crearEntradaCuaderno, crearNotaCapitulo, crearSubrayado } from "./core/notas";
 import { Escritas } from "./escritas";
-import { Ocupada, type CuadernoLeido, type LasNotas, type PaginaLeida, type Peticion } from "./las-notas";
+import { anotarEnCuaderno } from "./notas";
+import { Ocupada, type CuadernoLeido, type EnlaceLeido, type LasNotas, type PaginaLeida, type Peticion } from "./las-notas";
 import { quitarNota } from "./notas";
 
 const libroId = "ab".repeat(32);
@@ -18,13 +19,18 @@ const etiquetas = { libro: "Libro", nombre: "Nota" };
 function simulada() {
   const s = {
     cuadernos: [] as CuadernoLeido[], paginas: {} as Record<string, PaginaLeida[]>,
-    pedidas: [] as Peticion[], imagenes: [] as string[], fallan: new Map<string, Error>(),
+    enlaces: [] as EnlaceLeido[], funciones: [] as string[], pedidas: [] as Peticion[], imagenes: [] as string[], fallan: new Map<string, Error>(),
   };
   const puente: LasNotas = {
     comprobar: async () => "lista",
     abrir: async p => { s.pedidas.push(p); return "lista"; },
     recogerVuelta: async () => undefined,
-    cuadernos: async () => s.cuadernos,
+    cuadernos: async () => ({ cuadernos: s.cuadernos, funciones: s.funciones }),
+    enlaces: async () => {
+      const error = s.fallan.get("enlaces");
+      if (error) throw error;
+      return s.enlaces;
+    },
     paginas: async id => s.paginas[id] ?? [],
     async imagen(id) {
       s.imagenes.push(id);
@@ -216,5 +222,77 @@ describe("hojas escritas a mano", () => {
     s.cuadernos[0].marca = "2";
     await escritas.refrescar();
     expect(await cargarNota(id)).toMatchObject({ borrado: false });
+  });
+});
+
+describe("escribir a mano en un cuaderno", () => {
+  const pasaje = crearSubrayado({ ...datos, id: "p", ancla, color: "#abcdef" });
+  const lugar = { pasaje, cuaderno: "libro" as const };
+  const zona = { izquierda: 0.1, arriba: 0.2, ancho: 0.5, alto: 0.05 };
+  async function preparar() {
+    await guardarNota(pasaje);
+    const entrada = await anotarEnCuaderno(lugar, "", "tablet");
+    const { s, puente } = simulada();
+    const cuadernoId = "milector-general-" + libroId;
+    s.funciones = ["enlaces"];
+    s.cuadernos = [{ cuadernoId, estado: "activa", marca: "a" }];
+    // Las notas aún no cuenta la hoja como escrita: solo tiene el enlace.
+    s.paginas[cuadernoId] = [pagina("p1"), pagina("p2", "1", false)];
+    s.enlaces = [{ paginaId: "p2", enlaceId: entrada.id, ...zona }];
+    return { s, puente, entrada, cuadernoId };
+  }
+
+  it("pide la hoja del cuaderno con el enlace de la entrada", async () => {
+    const { s, puente, entrada, cuadernoId } = await preparar();
+    await servicio(puente).abrir(entrada, { ...etiquetas, enlaceTexto: "texto" });
+    expect(s.pedidas[0]).toMatchObject({ tipo: "general", cuadernoId, enlaceId: entrada.id, enlaceTexto: "texto" });
+    await servicio(puente).abrir(pasaje, etiquetas);
+    expect(s.pedidas[1]).toMatchObject({ tipo: "pasaje" });
+    expect(s.pedidas[1]).not.toHaveProperty("enlaceId");
+  });
+
+  it("una entrada con solo su enlace en la hoja no está vacía, y se ve su página", async () => {
+    const { s, puente, entrada } = await preparar();
+    const escritas = servicio(puente);
+    await escritas.refrescar();
+    expect(escritas.conTinta(entrada)).toBe(true);
+    expect(escritas.paginas(entrada)).toMatchObject([{ paginaId: "p2", enlaces: [{ enlaceId: entrada.id, ...zona }] }]);
+    expect(s.imagenes).toEqual(["p1", "p2"]);
+    expect(escritas.conTinta({ ...entrada, id: "otra" })).toBe(false);
+  });
+
+  it("sin la función, avisa antes de crear nada; al actualizar Las notas se nota sin reiniciar", async () => {
+    const { s, puente } = await preparar();
+    s.funciones = [];
+    const escritas = servicio(puente);
+    expect(await escritas.comprobar(true)).toBe("sin-enlaces");
+    expect(await escritas.comprobar()).toBe("lista"); // la nota suelta funciona igual
+    s.funciones = ["enlaces"];
+    expect(await escritas.comprobar(true)).toBe("lista");
+  });
+
+  it("ocupada, vuelve a preguntar; si los enlaces fallan, las imágenes llegan igual y se reintenta", async () => {
+    const { s, puente, entrada } = await preparar();
+    const cuadernos = puente.cuadernos;
+    puente.cuadernos = vi.fn(cuadernos).mockRejectedValueOnce(new Ocupada());
+    expect(await servicio(puente).comprobar(true)).toBe("lista");
+
+    s.fallan.set("enlaces", new Error("no se pudo"));
+    const escritas = servicio(puente);
+    await escritas.refrescar();
+    expect(s.imagenes).toEqual(["p1"]);
+    expect(escritas.conTinta(entrada)).toBe(false);
+    s.fallan.clear();
+    await escritas.refrescar(); // la marca del cuaderno no cambió, pero faltaba algo
+    expect(escritas.conTinta(entrada)).toBe(true);
+  });
+
+  it("recién vuelto de escribir cuenta con que haya tinta, aunque aún no haya llegado", async () => {
+    const { puente, entrada } = await preparar();
+    const escritas = servicio(puente);
+    expect(escritas.puedeTenerTinta(entrada)).toBe(false);
+    await escritas.abrir(entrada, { ...etiquetas, enlaceTexto: "texto" });
+    expect(escritas.conTinta(entrada)).toBe(false);
+    expect(escritas.puedeTenerTinta(entrada)).toBe(true);
   });
 });

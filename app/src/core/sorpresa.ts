@@ -102,7 +102,7 @@ export function relato(nota: Nota, ahora: Date, equipo?: string): string {
     nota_margen: `La escribiste al margen ${cuando}${lugar}`,
     marcador: `Doblaste esta página ${cuando}${lugar}`,
     nota_capitulo: `La escribiste ${cuando}, sobre ${nota.capitulo ? "«" + nota.capitulo + "»" : "un capítulo"}`,
-    nota_libro: `La escribiste ${cuando}, en el cuaderno del libro`,
+    nota_libro: `La escribiste ${cuando}, en el cuaderno ${nota.capituloCfi ? "de " + (nota.capitulo ? "«" + nota.capitulo + "»" : "un capítulo") : "del libro"}`,
     consulta: `La escribiste ${cuando}`,
   };
   return frases[nota.tipo] + "." + (equipo ? ` Leías en ${equipo}.` : "");
