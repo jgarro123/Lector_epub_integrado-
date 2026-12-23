@@ -24,10 +24,10 @@ export function prepararPez(mapa: Mapa, notas: ReadonlyMap<string, Nota>, aqui: 
     return {
       id: m.notaId, cap, x: m.fraccion, tipo, color, trazo: colorDeTrazo(color),
       estilo: m.estilo === "linea" || m.estilo === "ondulado" ? m.estilo : "fondo",
-      cita: original.ancla!.cita, nota: sinMarkdown(original.contenido), aMano: m.aMano, original,
+      cita: original.ancla!.cita, nota: sinMarkdown(original.contenido) || m.enCuaderno || "", aMano: m.aMano, original,
     };
   }));
-  const cuaderno = mapa.cuaderno.slice(0, 3).map(m => {
+  const cuaderno = mapa.cuaderno.filter(m => m.deCapitulo === undefined).slice(0, 3).map(m => {
     const fecha = new Date(m.creadoEn);
     return {
       iso: m.creadoEn, completa: fecha.toLocaleDateString("es-CO"),

@@ -192,6 +192,32 @@ export async function guardarSiFalta(nueva: Nota): Promise<Nota> {
   return resultado;
 }
 
+/**
+ * Lee las notas de un libro, incluidas las borradas, y guarda las que devuelva `decidir`, todo en la
+ * misma operación: o quedan todas, o ninguna. Nadie puede cambiarlas entre la lectura y la escritura.
+ */
+export async function cambiarNotasDeLibro(libroId: string, decidir: (notas: Nota[]) => Nota[]): Promise<Nota[]> {
+  let cambiadas: Nota[] = [];
+  let fallo: unknown;
+  await operar<void>(["notas", "datos"], "readwrite", (tx) => {
+    const tabla = tx.objectStore("notas");
+    const peticion = tabla.index("porLibro").getAll(libroId);
+    peticion.onsuccess = () => {
+      try {
+        cambiadas = decidir(peticion.result);
+        for (const nota of cambiadas) {
+          tabla.put(nota);
+          encolar(tx, { tipo: "notas", fila: nota });
+        }
+      } catch (error) {
+        fallo = error;
+        tx.abort();
+      }
+    };
+  }).catch(error => { throw fallo ?? error; });
+  return cambiadas;
+}
+
 /** Todas las notas de un libro, incluidas las borradas (el borrado es lógico). */
 export const listarNotasDeLibro = (libroId: string) =>
   operar<Nota[]>(["notas"], "readonly", (tx) => tx.objectStore("notas").index("porLibro").getAll(libroId));

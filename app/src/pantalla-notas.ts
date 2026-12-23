@@ -8,17 +8,20 @@
 import type { Lector, Marca, Seleccion } from "./lector";
 import type { EstiloMarca, Nota } from "./core/notas";
 import { esLarga, estaVacia, ultimoColor } from "./core/notas";
-import { esDeLaNota, etiqueta, type Escrita } from "./core/escritas";
+import {
+  cuadernoDeEntrada, DESTINOS, entradaDePasaje, puedeIrACuaderno, type Cuaderno, type Destino, type Lugar,
+} from "./core/cuadernos";
+import { esDeLaNota, esSuHoja, etiqueta, type Escrita } from "./core/escritas";
 import type { Escritas } from "./escritas";
 import { avisarEscritas, HojaEscrita } from "./hoja-escrita";
 import { EXPLICACION } from "./las-notas";
 import { markdownAHtml } from "./markdown";
-import { anotarMargen, cambiarNota, marcarPagina, paletaDe, quitarNota, recuperarNota, subrayar } from "./notas";
+import { anotarEnCuaderno, anotarMargen, cambiarNota, marcarPagina, mudarNota, paletaDe, quitarNota, recuperarNota, subrayar } from "./notas";
 import { cargarNota, listarNotasDeLibro } from "./almacen";
 import { AvisoDeshacer } from "./aviso-deshacer";
 import { alGuardarCambio } from "./cola-sync";
 import { CajonLibro } from "./cajon-libro";
-import { HojasNotas } from "./hojas-notas";
+import { HojasNotas, NOMBRE_CUADERNO, nombreDelCapitulo } from "./hojas-notas";
 import { abrirHoja, cerrarHoja } from "./hojas";
 import { Marcadores, ubicacionMarcador } from "./marcadores";
 
@@ -26,6 +29,15 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 // Cuánto se espera tras la última tecla para guardar (lo bastante para no guardar a cada letra).
 export const ESPERA_GUARDADO_MS = 600;
+
+// Qué dice el lápiz según dónde va a escribir, para que no haya sorpresas al salir de la app.
+const ROTULO_LAPIZ: Record<Destino, string> = {
+  suelta: "Escribir a mano", capitulo: "Escribir a mano en el capítulo", libro: "Escribir a mano en el libro",
+};
+const VER_CUADERNO: Record<Cuaderno, string> = {
+  capitulo: "Ver en el cuaderno del capítulo", libro: "Ver en el cuaderno del libro",
+};
+const CLAVE_DESTINO = "mi-lector.destino:"; // el último usado en cada libro, en este dispositivo
 
 const ESTILOS: { estilo: EstiloMarca; nombre: string }[] = [
   { estilo: "fondo", nombre: "Fondo" },
@@ -40,6 +52,7 @@ export class PantallaNotas {
   private estilo: EstiloMarca = "fondo"; // el último estilo elegido se mantiene al seguir subrayando
   private color?: string; // lo mismo con el color, mientras el libro esté abierto
   private abierta: Nota | null = null; // nota que muestra el globo
+  private destino: Destino = "suelta"; // dónde se lee y se escribe: en ella misma o en un cuaderno
   private cfiTocado?: string; // puede ser una continuación en otro capítulo
   cerrando = false; // la nota ya no se ve, pero todavía se está guardando
   private desdeCajon = false; // al cerrarla se regresa al cajón
@@ -63,9 +76,16 @@ export class PantallaNotas {
   ) {
     const conTinta = (nota: Nota) => this.escritas.conTinta(nota);
     this.aviso = new AvisoDeshacer(nota => void this.enOrden(() => this.deshacerBorrado(nota)));
-    this.hojas = new HojasNotas(dispositivo, (accion) => this.enOrden(accion), nota => this.avisarBorrado(nota),
-      escritas, (nota, nombre, cita) => this.escribirAMano(nota, nombre, cita));
-    this.hojaGlobo = new HojaEscrita(escritas, () => void this.enOrden(() => this.escribirAbierta()));
+    this.hojas = new HojasNotas(dispositivo, escritas, {
+      enOrden: accion => this.enOrden(accion),
+      alBorrar: nota => this.avisarBorrado(nota),
+      escribir: (nota, nombre, cita) => this.escribirAMano(nota, { nombre, cita }),
+      escribirEntrada: entrada => this.escribirEnCuaderno(cuadernoDeEntrada(entrada), entrada.ancla!.cfi, entrada.ancla!.cita, async () => entrada),
+      seguir: id => void this.seguirEnlace(id),
+      colorDe: entrada => entrada.enlaces.map(id => this.notas.get(id)?.color).find(Boolean),
+    });
+    this.hojaGlobo = new HojaEscrita(escritas, () => void this.enOrden(() => this.escribirAbierta()),
+      id => void this.seguirEnlace(id));
     $("escrita-globo").replaceWith(this.hojaGlobo.caja);
     this.marcadores = new Marcadores(nota => void this.enOrden(async () => {
       await this.cerrarEditores();
@@ -155,6 +175,13 @@ export class PantallaNotas {
     $<HTMLInputElement>("color-amplio-globo").addEventListener("change", (e) =>
       this.cambiarAbierta({ color: (e.target as HTMLInputElement).value }),
     );
+    // Elegir dónde vive la nota no quita el cursor ni esconde el teclado.
+    $("destinos-nota").addEventListener("mousedown", ev => ev.preventDefault());
+    $("destinos-nota").onclick = ev => {
+      const destino = (ev.target as Element).closest<HTMLElement>("[data-destino]")?.dataset.destino as Destino | undefined;
+      if (destino) void this.enOrden(() => this.elegirDestino(destino));
+    };
+    $("btn-ver-cuaderno").onclick = () => void this.enOrden(() => this.verEnCuaderno());
     // Tocar el texto de una nota lo vuelve editable.
     $("globo-contenido").addEventListener("click", () => this.abrirEditor(true));
     // Cambiar el color mientras se escribe no quita el cursor ni esconde el teclado.
@@ -213,7 +240,8 @@ export class PantallaNotas {
     this.notas.clear();
     const marcas = new Map<string, Marca>();
     for (const nota of notas) {
-      if (!nota.ancla || nota.tipo === "nota_capitulo" || nota.tipo === "marcador") continue;
+      // Una entrada de cuaderno recuerda su pasaje, pero no se dibuja en la página: ya está el subrayado.
+      if (!nota.ancla || nota.tipo === "nota_capitulo" || nota.tipo === "marcador" || nota.tipo === "nota_libro") continue;
       this.notas.set(nota.id, nota);
       for (const cfi of tramosDe(nota)) {
         const actual = marcas.get(cfi);
@@ -303,12 +331,17 @@ export class PantallaNotas {
     let encontrada = true;
     await this.enOrden(async () => {
       if (!this.libroId) return;
+      // Se fue desde un pasaje a escribir en un cuaderno: el pasaje sigue abierto, y es donde se vuelve.
+      if (!this.globo.hidden && this.notaActual && esSuHoja(escrita, this.notaActual)) return;
       const nota = this.cajon.todas().find(n => esDeLaNota(escrita, n));
       if (escrita.tipo === "general") {
         // Su nota no existe hasta que la hoja tenga algo escrito, pero el cuaderno sí.
         if (!$("hoja-cuaderno").hidden) return;
         await this.cerrarEditores();
         await this.hojas.abrirCuaderno(this.libroId, nota?.id);
+      } else if (!nota && escrita.tipo === "capitulo" && this.cajon.todas().some(n => n.capituloCfi === escrita.cfi)) {
+        // El cuaderno del capítulo existe aunque nadie haya tecleado nada en él.
+        if (this.hojas.cfiAbierto !== escrita.cfi) await this.abrirCuadernoDeCapitulo(escrita.cfi!);
       } else if (!nota) encontrada = false;
       // Lo normal es que siga abierta tal como se dejó: no hay que mover nada.
       else if (this.abierta?.id !== nota.id && (escrita.tipo === "pasaje" || this.hojas.cfiAbierto !== escrita.cfi)) {
@@ -319,20 +352,168 @@ export class PantallaNotas {
     return encontrada;
   }
 
+  /**
+   * Se tocó un enlace en Las notas, o se volvió de escribir junto a él: abre su pasaje. La entrada
+   * puede estar borrada; su lugar del libro se conserva, y el enlace sigue en la hoja.
+   */
+  async mostrarEnlace(entrada: Nota) {
+    await this.enOrden(async () => {
+      if (!this.libroId || !entrada.ancla) return;
+      const destino = cuadernoDeEntrada(entrada);
+      const pasaje = this.cajon.obtener(entrada.enlaces[0]);
+      // Lo normal es que siga abierto tal como se dejó: no hay que mover nada.
+      if (pasaje && this.abierta?.id === pasaje.id && this.destino === destino) return;
+      await this.cerrarEditores();
+      this.lector.limpiarSeleccion();
+      await this.lector.saltarA(entrada);
+      if (pasaje) this.mostrarGlobo(pasaje, { destino: entrada.borrado ? undefined : destino });
+    });
+  }
+
+  /** Del cuaderno, o de una hoja a mano, a su pasaje. Es un salto: no cuenta como lectura. */
+  private seguirEnlace(id: string) {
+    return this.enOrden(async () => {
+      const entrada = this.cajon.obtener(id) ?? await cargarNota(id);
+      if (!entrada?.ancla || entrada.libroId !== this.libroId) {
+        avisarEscritas("Ese enlace ya no tiene su nota en MI lector.");
+        return;
+      }
+      await this.cerrarEditores();
+      this.lector.limpiarSeleccion();
+      await this.lector.saltarA(entrada);
+    });
+  }
+
   /** Llegó tinta nueva: puede cambiar la esquina, el cajón y la ventana que esté abierta. */
   actualizarEscritas() {
     return this.enOrden(async () => {
       if (!this.libroId) return;
       this.actualizarPagina(this.lector.ubicacionActual());
       this.cajon.reconstruir();
-      if (this.abierta && !this.globo.hidden) this.mostrarHojaEscrita(this.abierta);
+      if (this.abierta && !this.globo.hidden) this.pintarDestino();
       await this.hojas.actualizarEscritas();
     });
   }
 
-  private mostrarHojaEscrita(nota: Nota) {
-    this.hojaGlobo.mostrar(nota);
-    this.globo.toggleAttribute("data-tinta", this.escritas.conTinta(nota));
+  // ---------- Dónde vive la nota (docs/cuadernos-enlazados.md) ----------
+
+  /** Lo que hay en un destino para la nota abierta. Una entrada no existe hasta que tiene algo. */
+  private notaEn(destino: Destino): Nota | undefined {
+    if (!this.abierta || destino === "suelta") return this.abierta ?? undefined;
+    return entradaDePasaje(this.cajon.todas(), this.abierta.id, destino);
+  }
+
+  private get notaActual() {
+    return this.notaEn(this.destino);
+  }
+
+  private hayAlgo(destino: Destino) {
+    const nota = this.notaEn(destino);
+    return !!nota && !estaVacia(nota, this.escritas.conTinta(nota));
+  }
+
+  /** Lo ya escrito manda. En una nota en blanco se propone el último sitio usado en este libro. */
+  private destinoInicial(nota: Nota): Destino {
+    if (!puedeIrACuaderno(nota)) return "suelta";
+    const guardado = localStorage.getItem(CLAVE_DESTINO + nota.libroId) as Destino;
+    const ultimo = DESTINOS.includes(guardado) ? guardado : "suelta";
+    const conAlgo = DESTINOS.filter(d => this.hayAlgo(d));
+    return !conAlgo.length || conAlgo.includes(ultimo) ? ultimo : conAlgo[0];
+  }
+
+  private recordarDestino() {
+    if (this.abierta) localStorage.setItem(CLAVE_DESTINO + this.abierta.libroId, this.destino);
+  }
+
+  private lugar(cuaderno: Cuaderno, pasaje: Nota): Lugar {
+    return { pasaje, cuaderno, capitulo: this.lector.capituloDe(pasaje.ancla!.cfi) ?? undefined };
+  }
+
+  /** Los tres destinos, el lápiz y lo escrito a mano en el que está elegido. No toca el texto. */
+  private pintarDestino() {
+    const { abierta, destino } = this;
+    if (!abierta) return;
+    const grupo = $("destinos-nota");
+    grupo.hidden = !puedeIrACuaderno(abierta);
+    grupo.querySelectorAll<HTMLElement>("[data-destino]").forEach(boton => {
+      const suyo = boton.dataset.destino as Destino;
+      const conNota = this.hayAlgo(suyo);
+      boton.setAttribute("aria-pressed", String(suyo === destino));
+      boton.toggleAttribute("data-con-nota", conNota);
+      boton.setAttribute("aria-label", boton.textContent + (conNota ? ", con nota" : ""));
+    });
+    const actual = this.notaActual;
+    const ver = $("btn-ver-cuaderno");
+    ver.hidden = destino === "suelta" || !actual;
+    ver.textContent = destino === "suelta" ? "" : VER_CUADERNO[destino];
+    // Sin entrada todavía no hay nada que ver, pero el lápiz ya dice adónde va.
+    this.hojaGlobo.mostrar(actual, ROTULO_LAPIZ[destino]);
+    this.globo.toggleAttribute("data-tinta", !!actual && this.escritas.conTinta(actual));
+    this.globo.dataset.destino = destino;
+    $("btn-borrar-nota").textContent = abierta.tipo === "marcador" ? "Quitar marcador" :
+      destino !== "suelta" && actual ? "Borrar entrada" : "Borrar";
+  }
+
+  /**
+   * Un toque en otro destino se lleva allí el texto. Si aquí hay tinta, o allí ya hay algo escrito,
+   * no se muda nada: solo se pasa a ver y escribir en el otro.
+   */
+  private async elegirDestino(destino: Destino) {
+    if (!this.abierta || destino === this.destino) return;
+    const escribiendo = this.editando && document.activeElement === $("editor-nota");
+    await this.guardarGlobo();
+    const pasaje = this.abierta;
+    const cuaderno = destino !== "suelta" ? destino : this.destino as Cuaderno;
+    const cambiadas = await mudarNota({ ...this.lugar(cuaderno, pasaje), de: this.destino, a: destino },
+      nota => this.escritas.puedeTenerTinta(nota), await this.dispositivo);
+    this.incorporar(cambiadas);
+    const mudado = cambiadas.find(n => n.id === pasaje.id);
+    if (mudado) this.recordarPasaje(mudado);
+    this.destino = destino;
+    if (cambiadas.length) this.recordarDestino();
+    this.mostrarNotaActual(escribiendo);
+  }
+
+  // El aviso de lo guardado puede llegar al cajón un instante después de que la operación termine, y
+  // la ventana busca en él lo que tiene que enseñar.
+  private incorporar(notas: readonly Nota[]) {
+    for (const nota of notas) this.cajon.cambiar(this.lector.paraMapa(nota));
+  }
+
+  private async crearEntrada(cuaderno: Cuaderno, pasaje: Nota, contenido: string) {
+    const entrada = await anotarEnCuaderno(this.lugar(cuaderno, pasaje), contenido, await this.dispositivo);
+    this.incorporar([entrada]);
+    return entrada;
+  }
+
+  private recordarPasaje(nota: Nota) {
+    this.notas.set(nota.id, nota);
+    if (this.abierta?.id === nota.id) this.abierta = nota;
+  }
+
+  private mostrarNotaActual(foco: boolean) {
+    this.limpiarAviso();
+    this.pintarDestino();
+    const contenido = this.notaActual?.contenido;
+    if (foco || !contenido) this.abrirEditor(foco);
+    else this.mostrarTexto(contenido);
+  }
+
+  private async verEnCuaderno() {
+    const entrada = this.destino === "suelta" ? undefined : this.notaActual;
+    if (!entrada || !this.libroId) return;
+    await this.cerrarEditores();
+    if (entrada.capituloCfi) await this.abrirCuadernoDeCapitulo(entrada.capituloCfi, entrada);
+    else await this.hojas.abrirCuaderno(this.libroId, entrada.id);
+  }
+
+  /** La hoja de un capítulo se cierra sola al salir de él: si no es el que se ve, primero se va allí. */
+  private async abrirCuadernoDeCapitulo(cfi: string, entrada?: Nota) {
+    if (!this.libroId) return;
+    await this.cerrarEditores();
+    if (this.lector.capituloActual()?.cfi !== cfi) await this.lector.saltarAUbicacion(entrada?.ancla?.cfi ?? cfi);
+    const capitulo = this.lector.capituloDe(cfi);
+    if (capitulo) await this.hojas.abrirCapitulo(this.libroId, capitulo, undefined, entrada?.id);
   }
 
   private async escribirAbierta() {
@@ -340,18 +521,36 @@ export class PantallaNotas {
     if (!nota) return;
     await this.guardarGlobo();
     const cita = nota.ancla?.cita;
-    const siFalta = nota.tipo === "marcador" ? ubicacionMarcador(nota) : "Nota";
-    await this.escribirAMano(async () => nota, etiqueta(cita, 60, siFalta), cita);
+    const { destino } = this;
+    let abierta: boolean;
+    if (destino === "suelta") {
+      const siFalta = nota.tipo === "marcador" ? ubicacionMarcador(nota) : "Nota";
+      abierta = await this.escribirAMano(async () => nota, { nombre: etiqueta(cita, 60, siFalta), cita });
+    } else {
+      // La entrada se guarda antes de salir: Android puede cerrar MI lector mientras se escribe, y
+      // el enlace de la hoja necesita saber adónde volver.
+      abierta = await this.escribirEnCuaderno(destino, nota.ancla!.cfi, cita, () => this.crearEntrada(destino, nota, ""));
+      this.pintarDestino();
+    }
+    if (abierta && puedeIrACuaderno(nota)) this.recordarDestino();
   }
 
-  private async escribirAMano(nota: () => Promise<Nota>, nombre: string, cita?: string) {
+  private escribirEnCuaderno(cuaderno: Cuaderno, cfi: string, cita: string | undefined, entrada: () => Promise<Nota>) {
+    const capitulo = cuaderno === "capitulo" ? this.lector.capituloDe(cfi) : null;
+    const nombre = capitulo ? nombreDelCapitulo(capitulo) : NOMBRE_CUADERNO;
+    return this.escribirAMano(entrada, { nombre, enlaceTexto: etiqueta(cita, 300, "Pasaje") });
+  }
+
+  /** Devuelve si se abrió Las notas. */
+  private async escribirAMano(nota: () => Promise<Nota>, { nombre, cita, enlaceTexto }: { nombre: string; cita?: string; enlaceTexto?: string }) {
     // Primero se comprueba: si no se puede escribir, no debe quedar una nota en blanco.
-    let estado = await this.escritas.comprobar();
+    let estado = await this.escritas.comprobar(!!enlaceTexto);
     if (estado === "lista") estado = await this.escritas.abrir(await nota(), {
       libro: etiqueta($("titulo-libro").textContent ?? "", 200, "Libro"), nombre,
-      cita: etiqueta(cita, 300, "") || undefined,
+      cita: etiqueta(cita, 300, "") || undefined, enlaceTexto,
     });
     if (estado !== "lista") avisarEscritas(EXPLICACION[estado]);
+    return estado === "lista";
   }
 
   private async abrirFicha(id: string) {
@@ -360,7 +559,8 @@ export class PantallaNotas {
     await this.cerrarEditores();
     this.lector.limpiarSeleccion();
     if (nota.tipo === "nota_libro") {
-      await this.hojas.abrirCuaderno(this.libroId, id);
+      if (nota.capituloCfi) await this.abrirCuadernoDeCapitulo(nota.capituloCfi, nota);
+      else await this.hojas.abrirCuaderno(this.libroId, id);
       this.desdeCajon = true;
       return;
     }
@@ -489,9 +689,9 @@ export class PantallaNotas {
 
   // Sin texto, el globo abre directamente el editor; con texto, lo muestra con formato
   // y basta tocarlo para editarlo.
-  private mostrarGlobo(nota: Nota, opciones: { foco?: boolean } = {}) {
-    this.limpiarAviso();
+  private mostrarGlobo(nota: Nota, opciones: { foco?: boolean; destino?: Destino } = {}) {
     this.abierta = nota;
+    this.destino = opciones.destino ?? this.destinoInicial(nota);
     this.barra.hidden = true;
     const marcador = nota.tipo === "marcador";
     $("globo-cita").textContent = marcador ? ubicacionMarcador(nota) : nota.ancla?.cita ?? "";
@@ -505,11 +705,8 @@ export class PantallaNotas {
     $("globo-contador").textContent = `${grupo.findIndex((n) => n.id === nota.id) + 1} de ${grupo.length}`;
     this.pintarAspecto(nota);
     this.globo.toggleAttribute("data-sin-color", !nota.color);
-    $("btn-borrar-nota").textContent = marcador ? "Quitar marcador" : "Borrar";
-    this.mostrarHojaEscrita(nota);
     abrirHoja(this.globo);
-    if (opciones.foco || !nota.contenido) this.abrirEditor(Boolean(opciones.foco));
-    else this.mostrarTexto(nota.contenido);
+    this.mostrarNotaActual(Boolean(opciones.foco));
   }
 
   /** El color y el estilo de la nota en su ficha: la cita, los tampones y los botones de estilo. */
@@ -531,7 +728,7 @@ export class PantallaNotas {
 
   private abrirEditor(foco: boolean) {
     const editor = $<HTMLTextAreaElement>("editor-nota");
-    editor.value = this.abierta?.contenido ?? "";
+    editor.value = this.notaActual?.contenido ?? "";
     $("globo-contenido").hidden = true;
     $("edicion-nota").hidden = false;
     this.globo.classList.toggle("larga", esLarga(editor.value));
@@ -559,13 +756,23 @@ export class PantallaNotas {
     if (!this.abierta || !this.editando) return;
     const editor = $<HTMLTextAreaElement>("editor-nota");
     const contenido = editor.value.trim();
-    if (contenido === this.abierta.contenido) return;
-    // Si queda vacía, se guarda vacía: el subrayado sigue, solo que sin nota.
-    const editada = await cambiarNota(this.abierta.id, { contenido });
-    if (editada.tipo === "marcador") this.marcadores.recordar(editada);
-    else this.notas.set(editada.id, editada);
-    this.globo.classList.toggle("de-claude", editada.autor === "claude");
-    if (this.abierta?.id === editada.id) this.abierta = editada;
+    const { destino, notaActual } = this;
+    if (contenido === (notaActual?.contenido ?? "")) return;
+    if (destino !== "suelta" && !notaActual) {
+      // La primera letra crea la entrada: elegir un cuaderno y no escribir no deja nada en él.
+      await this.crearEntrada(destino, this.abierta, contenido);
+      this.pintarDestino();
+    } else {
+      // Si queda vacía, se guarda vacía: el subrayado sigue, solo que sin nota.
+      const editada = await cambiarNota(notaActual!.id, { contenido });
+      if (editada.tipo === "marcador") {
+        this.marcadores.recordar(editada);
+        if (this.abierta?.id === editada.id) this.abierta = editada;
+      } else if (destino === "suelta") this.recordarPasaje(editada);
+      if (destino === "suelta") this.globo.classList.toggle("de-claude", editada.autor === "claude");
+      this.pintarDestino();
+    }
+    if (puedeIrACuaderno(this.abierta)) this.recordarDestino();
     this.globo.classList.toggle("larga", esLarga(contenido));
     // Puede haber llegado otra tecla mientras IndexedDB escribía la versión anterior.
     if (editor.value.trim() === contenido) this.avisarGuardada();
@@ -610,6 +817,7 @@ export class PantallaNotas {
     this.seleccion = null;
     this.barra.hidden = true;
     this.abierta = null;
+    this.destino = "suelta";
     this.hojaGlobo.vaciar();
     this.cfiTocado = undefined;
     this.desdeCajon = false;
@@ -635,6 +843,15 @@ export class PantallaNotas {
     // Las últimas letras pueden no estar guardadas todavía, y «Deshacer» debe devolverlas también.
     // Si se acaba de vaciar el texto, mejor recuperar lo que había.
     if ($<HTMLTextAreaElement>("editor-nota").value.trim()) await this.guardarGlobo();
+    const entrada = this.destino === "suelta" ? undefined : this.notaActual;
+    if (entrada) {
+      // Se borra lo que se está viendo. El subrayado se queda en el libro.
+      const borrada = await quitarNota(entrada.id);
+      this.abierta = null; // si no, cerrar guardaría otra vez el texto que se acaba de borrar
+      await this.cerrarEditores();
+      if (borrada) this.avisarBorrado(borrada);
+      return;
+    }
     const nota = this.abierta;
     if (!nota) return;
     const borrada = await quitarNota(nota.id);

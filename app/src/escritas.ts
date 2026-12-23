@@ -7,13 +7,15 @@ import {
   listarRecibidos,
 } from "./almacen";
 import {
-  crearEscrita, esDeLaNota, idNotaGeneral, masRecientes, paginasVisibles, tieneTinta,
-  type Escrita, type EscritaPublicada, type PaginaEscrita,
+  crearEscrita, enlaceValido, esSuHoja, idNotaGeneral, masRecientes, paginasDeLaNota, paginasVisibles, tieneTinta,
+  type EnlaceEscrito, type Escrita, type EscritaPublicada, type PaginaEscrita,
 } from "./core/escritas";
+import { esEntradaEnlazada } from "./core/cuadernos";
 import { crearEntradaCuaderno, editarNota, restaurarNota, type Nota } from "./core/notas";
 import { Ocupada, type CuadernoLeido, type EstadoLasNotas, type LasNotas, type Peticion } from "./las-notas";
 
 const REINTENTOS = 6;
+const ENLACES = "enlaces"; // la función de Las notas que hace falta para escribir en un cuaderno
 
 export class Escritas {
   private porId = new Map<string, Escrita>();
@@ -23,6 +25,8 @@ export class Escritas {
   private lista: Promise<void>;
   private enCurso?: Promise<void>;
   private repetir = false;
+  private pedidas = new Set<string>(); // entradas que se abrieron con el lápiz en esta sesión
+  private conEnlaces = false; // ¿admite enlaces la versión instalada de Las notas?
 
   /** `alCambiar` avisa cuando llega tinta nueva, para volver a dibujar lo que esté abierto. */
   constructor(
@@ -60,18 +64,30 @@ export class Escritas {
   }
 
   private deOtros(nota: Nota) {
-    return this.recibidas.filter(e => esDeLaNota(e, nota));
+    return this.recibidas.filter(e => esSuHoja(e, nota));
   }
 
-  /** La hoja de esa nota en la app Las notas de este dispositivo. */
+  /** La hoja donde se escribe esa nota en Las notas de este dispositivo. */
   de(nota: Nota): Escrita | undefined {
-    for (const e of this.porId.values()) if (esDeLaNota(e, nota)) return e;
+    for (const e of this.porId.values()) if (esSuHoja(e, nota)) return e;
   }
 
   conTinta(nota: Nota): boolean {
+    // Una entrada enlazada comparte hoja con las demás: lo suyo son las páginas donde está su enlace.
+    if (esEntradaEnlazada(nota)) {
+      return [this.de(nota), ...this.deOtros(nota)].some(e => e && tieneTinta({ paginas: paginasDeLaNota(e, nota) }));
+    }
     // La nota del cuaderno a mano solo se crea cuando ya hay tinta. Puede llegar antes que su hoja,
     // pero su id basta para saber que no está vacía.
     return tieneTinta(this.de(nota)) || this.deOtros(nota).some(tieneTinta) || nota.id === idNotaGeneral(nota.libroId);
+  }
+
+  /**
+   * ¿Se fue a escribir junto a ella, aunque su tinta todavía no haya llegado? Quien vaya a mover o
+   * quitar una entrada debe contar con eso: entre volver de Las notas y leer la hoja pasan segundos.
+   */
+  puedeTenerTinta(nota: Nota): boolean {
+    return this.pedidas.has(nota.id) || this.conTinta(nota);
   }
 
   porCuaderno(cuadernoId: string) {
@@ -81,11 +97,12 @@ export class Escritas {
   paginas(nota: Nota): PaginaEscrita[] {
     const propia = this.de(nota);
     const vistas = new Set(propia?.paginas.map(p => p.paginaId));
-    const paginas = propia ? paginasVisibles(propia) : [];
+    const visibles = (e: Escrita | EscritaPublicada) => paginasVisibles({ estado: e.estado, paginas: paginasDeLaNota(e, nota) });
+    const paginas = propia ? visibles(propia) : [];
     // Una página ya vista no se repite, ni siquiera si aquí se borró: vale lo que dice la fuente más
     // cercana. Pasa al reinstalar MI lector, que deja en Drive lo que publicó la instalación anterior.
     for (const e of this.deOtros(nota)) {
-      const nuevas = paginasVisibles(e).filter(p => !vistas.has(p.paginaId));
+      const nuevas = visibles(e).filter(p => !vistas.has(p.paginaId));
       // La marca es la de la imagen que hay aquí, para volver a dibujar cuando se descargue otra.
       paginas.push(...nuevas.map(p => ({ ...p, marca: this.descargadas.get(p.paginaId) ?? "" })));
       for (const p of e.paginas) vistas.add(p.paginaId);
@@ -95,6 +112,8 @@ export class Escritas {
 
   /** Lo que conviene explicar junto a la hoja, si algo no está como siempre. */
   aviso(nota: Nota): string {
+    // Los avisos de una hoja compartida van en su cuaderno. Aquí interesan si esta nota tiene algo en ella.
+    if (esEntradaEnlazada(nota) && !this.conTinta(nota)) return "";
     const e = this.de(nota);
     if (e && this.faltan.has(e.cuadernoId)) return "Las notas ya no tiene esta hoja. Esta es la última copia.";
     if (e?.estado === "papelera") return "Esta hoja está en la papelera de Las notas. Toca el lápiz para recuperarla.";
@@ -106,12 +125,25 @@ export class Escritas {
     return await cargarHoja(paginaId) ?? cargarHojaRecibida(paginaId);
   }
 
-  async comprobar(): Promise<EstadoLasNotas> {
-    return this.puente ? this.puente.comprobar().catch(fallo) : "error";
+  /** `conEnlace`: además debe saber poner un enlace en la hoja de un cuaderno. */
+  async comprobar(conEnlace = false): Promise<EstadoLasNotas> {
+    if (!this.puente) return "error";
+    const estado = await this.puente.comprobar().catch(fallo);
+    if (estado !== "lista" || !conEnlace || this.conEnlaces) return estado;
+    // Pudo actualizarse sin cerrar MI lector: se vuelve a preguntar antes de decir que no.
+    for (let intento = 0; ; intento++) {
+      try {
+        this.conEnlaces = (await this.puente.cuadernos()).funciones.includes(ENLACES);
+        return this.conEnlaces ? "lista" : "sin-enlaces";
+      } catch (error) {
+        if (!(error instanceof Ocupada) || intento >= 2) return fallo(error);
+        await new Promise(r => setTimeout(r, this.espera / 3));
+      }
+    }
   }
 
   /** Abre la hoja de esa nota. La anota ANTES de salir: Android puede cerrar MI lector mientras se escribe. */
-  async abrir(nota: Nota, etiquetas: Pick<Peticion, "libro" | "nombre" | "cita">): Promise<EstadoLasNotas> {
+  async abrir(nota: Nota, etiquetas: Pick<Peticion, "libro" | "nombre" | "cita" | "enlaceTexto">): Promise<EstadoLasNotas> {
     if (!this.puente) return "error";
     await this.lista;
     let e = this.de(nota);
@@ -123,10 +155,12 @@ export class Escritas {
     // Si otro dispositivo ya la mostró y aquí no está, Las notas pregunta antes de empezar una en
     // blanco. Así no aparecen dos hojas distintas para la misma nota sin que nadie se entere.
     const yaVista = vista || this.deOtros(nota).some(tieneTinta);
+    const enlace = esEntradaEnlazada(nota) ? { enlaceId: nota.id } : {};
     // Va en cada petición: así también la reciben las carpetas creadas antes de que existiera.
     const portada = await cargarLibro(libroId).then(libro => libro?.portada)
       .catch(error => void console.warn("No se pudo leer la portada", error));
-    return this.puente.abrir({ tipo, cuadernoId, libroId, yaVista, ...etiquetas, portada }).catch(fallo);
+    this.pedidas.add(nota.id);
+    return this.puente.abrir({ tipo, cuadernoId, libroId, yaVista, ...etiquetas, ...enlace, portada }).catch(fallo);
   }
 
   async recogerVuelta() {
@@ -165,7 +199,8 @@ export class Escritas {
 
   /** Devuelve true si Las notas estaba ocupada con alguna hoja. */
   private async leer(puente: LasNotas): Promise<boolean> {
-    const leidos = await puente.cuadernos();
+    const { cuadernos: leidos, funciones } = await puente.cuadernos();
+    this.conEnlaces = funciones.includes(ENLACES);
     await this.reconocer(leidos);
     const presentes = new Set(leidos.map(c => c.cuadernoId));
     const faltan = [...this.porId.values()].filter(e => e.vista && !presentes.has(e.cuadernoId)).map(e => e.cuadernoId);
@@ -209,9 +244,18 @@ export class Escritas {
     const paginas: PaginaEscrita[] = [];
     const imagenes = new Map<string, Blob>();
     let completa = true, ocupada = false;
-    for (const { paginaId, marca, escrita, estado } of await puente.paginas(e.cuadernoId)) {
+    const leidas = await puente.paginas(e.cuadernoId);
+    const enlaces = this.conEnlaces && e.tipo !== "pasaje" ? await this.leerEnlaces(puente, e.cuadernoId) : undefined;
+    if (!enlaces && this.conEnlaces && e.tipo !== "pasaje") completa = false;
+    for (const leida of leidas) {
+      const { paginaId, marca, estado } = leida;
       const anterior = antes.get(paginaId);
       antes.delete(paginaId);
+      // Si no se pudieron leer, se conservan los que ya se conocían.
+      const suyos = enlaces ? enlaces.get(paginaId) : anterior?.enlaces;
+      // Un enlace ya se ve en la imagen, aunque todavía no se haya escrito nada a su lado.
+      const escrita = leida.escrita || !!suyos?.length;
+      const conSuyos = suyos?.length ? { enlaces: suyos } : {};
       if (escrita && anterior?.marca !== marca) {
         try {
           imagenes.set(paginaId, await puente.imagen(paginaId));
@@ -221,11 +265,11 @@ export class Escritas {
           else console.warn("No se pudo copiar una página", error);
           // Se conserva la imagen anterior con su marca, y así se sabe que falta la nueva. Una
           // página sin imagen todavía cuenta como tinta: su nota ya no está vacía.
-          paginas.push(anterior ? { ...anterior, escrita: true, estado } : { paginaId, marca: "", escrita, estado });
+          paginas.push(anterior ? { ...anterior, escrita: true, estado, ...conSuyos } : { paginaId, marca: "", escrita, estado, ...conSuyos });
           continue;
         }
       }
-      paginas.push({ paginaId, marca, escrita, estado });
+      paginas.push({ paginaId, marca, escrita, estado, ...conSuyos });
     }
     // Las que ya no aparecen se conservan al final. Solo la papelera significa que se borró.
     paginas.push(...[...antes.values()].filter(p => p.escrita));
@@ -235,6 +279,21 @@ export class Escritas {
     if (nueva.tipo === "general" && tieneTinta(nueva)) await this.asegurarGeneral(nueva.libroId);
     await this.guardar(nueva, imagenes);
     return ocupada;
+  }
+
+  /** Los enlaces de cada página, o nada si no se pudieron leer: no es motivo para quedarse sin las imágenes. */
+  private async leerEnlaces(puente: LasNotas, cuadernoId: string) {
+    try {
+      const porPagina = new Map<string, EnlaceEscrito[]>();
+      for (const { paginaId, enlaceId, izquierda, arriba, ancho, alto } of await puente.enlaces(cuadernoId)) {
+        const enlace = { enlaceId, izquierda, arriba, ancho, alto };
+        if (enlaceValido(enlace)) porPagina.set(paginaId, [...porPagina.get(paginaId) ?? [], enlace]);
+      }
+      return porPagina;
+    } catch (error) {
+      if (error instanceof Ocupada) throw error; // se vuelve a leer el cuaderno entero
+      console.warn("No se pudieron leer los enlaces de un cuaderno", error);
+    }
   }
 
   // El cuaderno a mano aparece como una entrada más del cuaderno, pero solo cuando ya tiene tinta:

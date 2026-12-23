@@ -6,6 +6,7 @@ import {
   cargarArchivo,
   cargarLibro,
   cargarLibroAbierto,
+  cargarNota,
   cargarProgreso,
   guardarLibroAbierto,
   obtenerDispositivoId,
@@ -301,10 +302,11 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol, c
 }
 
 // «Volver al libro» desde Las notas: la nota de esa hoja, esté donde esté la app.
-async function verNotaEscrita({ cuadernoId, libroId }: Vuelta) {
+async function verNotaEscrita({ cuadernoId, libroId, enlaceId }: Vuelta) {
   await escritas.preparadas();
+  const entrada = enlaceId ? await cargarNota(enlaceId) : undefined;
   const escrita = escritas.porCuaderno(cuadernoId);
-  const id = escrita?.libroId ?? libroId;
+  const id = entrada?.libroId ?? escrita?.libroId ?? libroId;
   if (!id || !await cargarLibro(id)) {
     await mostrarBiblioteca();
     $("estado-libro").textContent = "El libro de esa nota ya no está en este dispositivo. La hoja sigue en Las notas.";
@@ -312,6 +314,8 @@ async function verNotaEscrita({ cuadernoId, libroId }: Vuelta) {
     return;
   }
   const mostrar = async () => {
+    if (entrada?.ancla) return notas.mostrarEnlace(entrada);
+    if (enlaceId) return avisarEscritas("Ese enlace ya no tiene su nota en MI lector.");
     if (!escrita || !await notas.mostrarEscrita(escrita)) {
       avisarEscritas("Esa nota ya no está en MI lector. La hoja sigue en Las notas.");
     }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { construirMapa, finDeTramo, filtrarMapa, marcasDeRegla, ordenarPorFecha } from "./mapa";
+import { prepararEntrada } from "./cuadernos";
 import type { Nota } from "./notas";
 
 const capitulos = [
@@ -103,5 +104,26 @@ describe("fin del tramo", () => {
     const marca = (conTinta: boolean) => construirMapa([n], [], undefined, () => conTinta).capitulos[0].marcas[0];
     expect(marca(false)).toMatchObject({ tieneNota: false, aMano: false });
     expect(marca(true)).toMatchObject({ tieneNota: true, aMano: true });
+  });
+});
+
+describe("pasajes con su nota en un cuaderno", () => {
+  const pasaje = nota(1, "subrayado", 0.2);
+  const entrada = (contenido: string) => ({ ...prepararEntrada([pasaje],
+    { pasaje, cuaderno: "capitulo", capitulo: { cfi: "uno", etiqueta: "Uno" } }, contenido, { dispositivoId: "pc" }), id: "e" });
+
+  it("el pasaje cuenta como comentado y la entrada dice de qué capítulo es, sin otra marca en la regla", () => {
+    const m = construirMapa([pasaje, entrada("La **brújula**")], capitulos);
+    expect(m.capitulos[0].marcas).toHaveLength(1);
+    expect(m.capitulos[0].marcas[0]).toMatchObject({ notaId: "1", tieneNota: true, enCuaderno: "La brújula" });
+    expect(m.cuaderno).toEqual([expect.objectContaining({ notaId: "e", deCapitulo: "Uno", cita: "El océano" })]);
+    expect(filtrarMapa(m, { tipos: ["notas"] }).capitulos[0].marcas).toHaveLength(1);
+  });
+
+  it("escrita solo a mano también cuenta, y vacía no", () => {
+    const con = (tinta: boolean) => construirMapa([pasaje, entrada("")], capitulos, "libro", n => tinta && n.id === "e").capitulos[0].marcas[0];
+    expect(con(true)).toMatchObject({ tieneNota: true, enCuaderno: "" });
+    expect(con(false)).toMatchObject({ tieneNota: false });
+    expect(con(false)).not.toHaveProperty("enCuaderno");
   });
 });

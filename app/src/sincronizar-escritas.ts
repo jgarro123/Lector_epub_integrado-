@@ -17,7 +17,8 @@ type Transporte = Pick<Drive, "leerJson" | "crearJson" | "actualizarJson" | "cre
 
 /** Lo que se publica de una hoja, sin los ids de las imágenes. */
 function publicar({ marca: _local, paginas, ...e }: Escrita): EscritaPublicada {
-  return { ...e, paginas: paginas.map(({ paginaId, marca, escrita, estado }) => ({ paginaId, marca, escrita, estado })) };
+  return { ...e, paginas: paginas.map(({ paginaId, marca, escrita, estado, enlaces }) =>
+    ({ paginaId, marca, escrita, estado, ...(enlaces?.length && { enlaces }) })) };
 }
 
 // Una hoja que se abrió y quedó en blanco no le dice nada a los demás dispositivos.
@@ -75,7 +76,9 @@ async function subir(
     const rutaPrevia = previa && rutas.hojaEscrita(dispositivoId, p.paginaId, previa.marca);
     if (!previa?.imagen || enDrive.get(rutaPrevia!) !== previa.imagen) return { ...p, marca: "" };
     vigentes.add(rutaPrevia!);
-    return { ...p, marca: previa.marca, imagen: previa.imagen };
+    // Con sus propios enlaces: los nuevos señalarían un sitio equivocado de la imagen anterior.
+    const { enlaces: _nuevos, ...resto } = p;
+    return { ...resto, marca: previa.marca, imagen: previa.imagen, ...(previa.enlaces && { enlaces: previa.enlaces }) };
   }
 
   const registros: EscritaPublicada[] = [];

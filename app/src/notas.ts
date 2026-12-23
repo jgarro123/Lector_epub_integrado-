@@ -5,8 +5,9 @@ import {
   borrarNota, crearEntradaCuaderno, crearMarcador, crearNotaCapitulo, crearNotaMargen, crearSubrayado,
   cuadernoDelLibro, editarNota, notasDelLibro, restaurarNota, type Ancla, type CambiosNota, type EstiloMarca, type Nota,
 } from "./core/notas";
+import { mudarTexto, prepararEntrada, type Destino, type Lugar } from "./core/cuadernos";
 import { PALETA_INICIAL, usarColor } from "./core/paleta";
-import { cargarNota, cargarPaleta, guardarSiFalta, guardarNota, guardarPaleta, listarNotasDeLibro } from "./almacen";
+import { cambiarNotasDeLibro, cargarNota, cargarPaleta, guardarSiFalta, guardarNota, guardarPaleta, listarNotasDeLibro } from "./almacen";
 
 /** Las notas vivas de un libro, en el orden en que aparecen. */
 export async function notasDe(libroId: string): Promise<Nota[]> {
@@ -36,6 +37,23 @@ export async function nuevaEntrada(libroId: string, dispositivoId: string): Prom
   const nota = crearEntradaCuaderno({ libroId, dispositivoId });
   await guardarNota(nota);
   return nota;
+}
+
+/** La entrada de un pasaje en un cuaderno, con ese texto. Si ya existe, es la misma. */
+export async function anotarEnCuaderno(lugar: Lugar, contenido: string, dispositivoId: string, ahora = new Date()): Promise<Nota> {
+  let entrada: Nota | undefined;
+  await cambiarNotasDeLibro(lugar.pasaje.libroId, notas => {
+    const antes = new Set(notas);
+    entrada = prepararEntrada(notas, lugar, contenido, { dispositivoId, ahora });
+    return antes.has(entrada) ? [] : [entrada]; // sin cambios no hay nada que guardar ni que enviar
+  });
+  return entrada!;
+}
+
+/** Pasa el texto de una nota a otro sitio. Devuelve las notas que cambiaron. */
+export function mudarNota(lugar: Omit<Lugar, "cuaderno"> & { de: Destino; a: Destino }, conTinta: (nota: Nota) => boolean,
+  dispositivoId: string, ahora = new Date()): Promise<Nota[]> {
+  return cambiarNotasDeLibro(lugar.pasaje.libroId, notas => mudarTexto(notas, lugar, conTinta, { dispositivoId, ahora }));
 }
 
 /** Los 5 colores a mano de un libro (los de partida si aún no se ha subrayado nada). */

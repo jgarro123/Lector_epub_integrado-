@@ -703,6 +703,20 @@ export class Lector {
     };
   }
 
+  /** El capítulo de un pasaje, que puede no ser el que se ve. Si el pasaje cruza dos, el del comienzo. */
+  capituloDe(cfi: string) {
+    if (!this.vista) return null;
+    const { index } = this.vista.resolveCFI(cfi);
+    const actual = this.capituloActual();
+    if (actual?.posicion === index + 1) return actual;
+    const fraccion = this.fracciones[index];
+    if (fraccion === undefined) return null;
+    return {
+      cfi: this.vista.getCFI(index), fraccion, etiqueta: grupoDeSeccion(this.capitulos(), index, fraccion, "").titulo,
+      posicion: index + 1, total: this.vista.book.sections.length,
+    };
+  }
+
   /** Un marcador apunta al inicio del texto visible. El número de página cambia
    * con la letra o al girar el dispositivo, pero ese punto del EPUB sigue ahí. */
   paginaActual(): { ancla: Ancla; capitulo: string } | null {

@@ -2,8 +2,9 @@
 // Pruebas del servicio de notas contra la base de datos simulada.
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { anotarCapitulo, anotarMargen, cambiarNota, cuadernoDe, marcarPagina, notasDe, nuevaEntrada, paletaDe, quitarNota, recuperarNota, subrayar } from "./notas";
-import { cargarNota, guardarNota } from "./almacen";
+import { anotarCapitulo, anotarEnCuaderno, anotarMargen, cambiarNota, mudarNota, cuadernoDe, marcarPagina, notasDe, nuevaEntrada, paletaDe, quitarNota, recuperarNota, subrayar } from "./notas";
+import { cambiarNotasDeLibro, cargarNota, guardarNota, listarNotasDeLibro } from "./almacen";
+import { rangoPendientes } from "./cola-sync";
 import { PALETA_INICIAL } from "./core/paleta";
 import type { Ancla } from "./core/notas";
 
@@ -113,5 +114,48 @@ describe("servicio de notas", () => {
     expect(await notasDe("L")).toEqual([vuelta]);
     expect(await recuperarNota(nota.id)).toEqual(vuelta); // ya está viva: no sube la versión
     await expect(recuperarNota("no-existe")).rejects.toThrow(/ya no existe/);
+  });
+});
+
+describe("cuadernos con enlaces", () => {
+  const capitulo = { cfi: "inicio", etiqueta: "Capítulo 1" };
+  const pendientes = () => new Promise<string[]>(listo => {
+    const bd = indexedDB.open("mi-lector");
+    bd.onsuccess = () => {
+      const claves = bd.result.transaction("datos").objectStore("datos").getAllKeys(rangoPendientes());
+      claves.onsuccess = () => { bd.result.close(); listo(claves.result as string[]); };
+    };
+  });
+
+  it("dos toques seguidos crean una sola entrada, que queda pendiente de sincronizar", async () => {
+    const pasaje = await subrayar("L", ancla(0.3), "#e0a93a", "fondo", "tablet");
+    const lugar = { pasaje, cuaderno: "capitulo" as const, capitulo };
+    const [a, b] = await Promise.all([anotarEnCuaderno(lugar, "", "tablet"), anotarEnCuaderno(lugar, "", "tablet")]);
+    expect(a.id).toBe(b.id);
+    expect(await cuadernoDe("L")).toEqual([]); // la del capítulo no sale en el cuaderno del libro
+    expect(await pendientes()).toContain("pendiente:notas:" + a.id);
+    expect((await anotarEnCuaderno({ pasaje, cuaderno: "libro" }, "Idea", "tablet")).id).not.toBe(a.id);
+    expect(await cuadernoDe("L")).toHaveLength(1);
+  });
+
+  it("muda el texto de una vez: si falla, sigue donde estaba", async () => {
+    const pasaje = await subrayar("L", ancla(0.3), "#e0a93a", "fondo", "tablet");
+    await cambiarNota(pasaje.id, { contenido: "Mi idea" });
+    const antes = await listarNotasDeLibro("L");
+    await expect(cambiarNotasDeLibro("L", notas => [
+      { ...notas[0], contenido: "" },
+      { ...notas[0], id: "rota", contenido: (() => {}) as unknown as string }, // no se puede guardar
+    ])).rejects.toThrow();
+    expect(await listarNotasDeLibro("L")).toEqual(antes);
+
+    await mudarNota({ pasaje, capitulo, de: "suelta", a: "capitulo" }, () => false, "tablet");
+    const vivas = (await listarNotasDeLibro("L")).filter(n => n.contenido);
+    expect(vivas).toMatchObject([{ tipo: "nota_libro", contenido: "Mi idea", capituloCfi: "inicio", enlaces: [pasaje.id] }]);
+  });
+
+  it("explica por qué falla en vez de dar un error de la base de datos", async () => {
+    const pasaje = await subrayar("L", ancla(0.3), "#e0a93a", "fondo", "tablet");
+    await expect(anotarEnCuaderno({ pasaje, cuaderno: "capitulo" }, "Idea", "tablet")).rejects.toThrow("No se encontró el capítulo");
+    expect(await listarNotasDeLibro("L")).toHaveLength(1);
   });
 });

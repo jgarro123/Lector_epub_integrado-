@@ -113,6 +113,7 @@ describe("la historia de la nota", () => {
     expect(relato(nota("a", 0, { ...vieja, tipo: "nota_capitulo", capitulo: "Junto al río" }), AHORA))
       .toBe("La escribiste hace dos años, en marzo, sobre «Junto al río».");
     expect(relato(nota("a", 1, { tipo: "nota_libro", ancla: undefined }), AHORA)).toBe("La escribiste ayer, en el cuaderno del libro.");
+    expect(relato(nota("a", 1, { tipo: "nota_libro", capitulo: "Junto al río", capituloCfi: "x" }), AHORA)).toBe("La escribiste ayer, en el cuaderno de «Junto al río».");
     for (let f = 0; f <= 1; f += 0.05) {
       expect(relato(nota("a", 700, { ancla: { ...ancla, fraccion: f } }), AHORA)).not.toMatch(/\d/);
     }

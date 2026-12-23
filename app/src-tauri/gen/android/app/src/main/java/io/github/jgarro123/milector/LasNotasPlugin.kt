@@ -64,7 +64,9 @@ class LasNotasPlugin(private val activity: Activity) : Plugin(activity) {
     val cuaderno = intent.getStringExtra("cuadernoId")?.takeIf(ID::matches) ?: return
     vuelta = JSObject().apply {
       put("cuadernoId", cuaderno)
-      intent.getStringExtra("libroId")?.takeIf(ID::matches)?.let { put("libroId", it) }
+      for (clave in listOf("libroId", "enlaceId")) {
+        intent.getStringExtra(clave)?.takeIf(ID::matches)?.let { put(clave, it) }
+      }
     }
   }
 
@@ -83,7 +85,7 @@ class LasNotasPlugin(private val activity: Activity) : Plugin(activity) {
     if (estado != "lista") return responder(invoke, estado)
     val datos = invoke.getArgs()
     val intent = Intent(ABRIR).setPackage(LAS_NOTAS)
-    for (clave in listOf("tipo", "cuadernoId", "libroId", "libro", "nombre", "cita")) {
+    for (clave in listOf("tipo", "cuadernoId", "libroId", "libro", "nombre", "cita", "enlaceId", "enlaceTexto")) {
       if (datos.has(clave)) intent.putExtra(clave, datos.getString(clave))
     }
     intent.putExtra("contrato", CONTRATO)
@@ -134,6 +136,8 @@ class LasNotasPlugin(private val activity: Activity) : Plugin(activity) {
       })
       JSObject().apply {
         put("contrato", c.extras.getInt("contrato"))
+        // Las versiones anteriores no lo dicen: entonces no admiten ninguna función nueva.
+        put("funciones", c.extras.getString("funciones").orEmpty())
         put("cuadernos", lista)
       }
     }
@@ -156,6 +160,26 @@ class LasNotasPlugin(private val activity: Activity) : Plugin(activity) {
           put("estado", c.getString(estado))
         })
         JSObject().apply { put("paginas", lista) }
+      }
+    }
+  }
+
+  /** Dónde está cada enlace a un pasaje dentro de las hojas de un cuaderno (docs/cuadernos-enlazados.md §5.4). */
+  @Command
+  fun enlaces(invoke: Invoke) {
+    val cuaderno = idDe(invoke, "cuadernoId") ?: return
+    leer(invoke) {
+      consultar("notas", cuaderno, "enlaces").use { c ->
+        val lista = JSArray()
+        val enlace = c.getColumnIndexOrThrow("enlaceId")
+        val pagina = c.getColumnIndexOrThrow("paginaId")
+        val medidas = listOf("izquierda", "arriba", "ancho", "alto").map { it to c.getColumnIndexOrThrow(it) }
+        while (c.moveToNext()) lista.put(JSObject().apply {
+          put("enlaceId", c.getString(enlace))
+          put("paginaId", c.getString(pagina))
+          for ((nombre, columna) in medidas) put(nombre, c.getDouble(columna))
+        })
+        JSObject().apply { put("enlaces", lista) }
       }
     }
   }

@@ -300,7 +300,7 @@ function ficha(m: MarcaMapa | EntradaMapa, capitulo?: string) {
   boton.className = "ficha-cajon";
   if (m.tipo !== "nota_libro" && m.color) boton.style.setProperty("--color", m.color);
   const tipo = document.createElement("small");
-  tipo.textContent = nombres[m.tipo];
+  tipo.textContent = m.tipo === "nota_libro" && m.deCapitulo !== undefined ? "Cuaderno del capítulo" : nombres[m.tipo];
   if (capitulo !== undefined) {
     const fecha = document.createElement("time");
     fecha.dateTime = m.creadoEn;
@@ -320,6 +320,12 @@ function ficha(m: MarcaMapa | EntradaMapa, capitulo?: string) {
     contenido.className = "ficha-extracto";
     contenido.textContent = m.extracto;
     boton.append(contenido);
+  }
+  if (m.tipo !== "nota_libro" && m.enCuaderno !== undefined) {
+    const donde = document.createElement("span");
+    donde.className = "ficha-a-mano";
+    donde.textContent = "Su nota está en un cuaderno";
+    boton.append(donde);
   }
   if (m.aMano) {
     const lapiz = document.createElement("span");

@@ -7,6 +7,7 @@ import {
 import {
   descargasPendientes, leerCopia, planificarSincronizacion, type Copia, type EntradaSincronizacion,
 } from "./archivos-sync";
+import { prepararEntrada } from "./cuadernos";
 import { PALETA_INICIAL } from "./paleta";
 
 const t1 = "2026-12-14T13:00:00.000Z";
@@ -276,4 +277,48 @@ describe("Compatibilidad y límites de los archivos", () => {
     "rechaza valores fuera del modelo (%#)", pendientes => {
       expect(() => ciclo("tablet", [], pendientes)).toThrow();
     });
+});
+
+describe("entradas de cuaderno con enlace", () => {
+  const enlazada = (cuaderno: "capitulo" | "libro") => prepararEntrada([nota],
+    { pasaje: nota, cuaderno, capitulo: { cfi: "epubcfi(/6/2)", etiqueta: "I" } }, "Una idea", { dispositivoId: "tablet", ahora: new Date(t1) });
+
+  // Las reglas de la 0.9.2 para una nota_libro, copiadas aquí a propósito: es la app que ya está instalada
+  // en los demás dispositivos, y si rechazara una sola entrada dejaría de leer todas las notas del libro.
+  function valida092(r: Record<string, unknown>) {
+    const id = (v: unknown) => typeof v === "string" && /^[a-zA-Z0-9_-]+$/.test(v);
+    const textos = (v: unknown) => Array.isArray(v) && v.every(x => typeof x === "string");
+    const opcional = (v: unknown) => v === undefined || typeof v === "string";
+    return id(r.id) && id(r.libroId) && id(r.dispositivoId) && ["yo", "claude"].includes(r.autor as string) &&
+      ["subrayado", "nota_margen", "nota_capitulo", "nota_libro", "marcador", "consulta"].includes(r.tipo as string) &&
+      typeof r.contenido === "string" && textos(r.etiquetas) && textos(r.enlaces) && opcional(r.capitulo) && opcional(r.respondeA) &&
+      r.color === undefined && r.estilo === undefined && r.consulta === undefined && r.schemaVersion === 1 &&
+      Number.isSafeInteger(r.version) && Number(r.version) > 0 && typeof r.borrado === "boolean" && r.tipo === "nota_libro";
+  }
+
+  it("la versión instalada las acepta y esta conserva sus enlaces", () => {
+    const entradas = [enlazada("capitulo"), enlazada("libro")];
+    const { subidas } = ciclo("tablet", [], { notas: [nota, ...entradas] }, t1);
+    const enDrive = JSON.parse(JSON.stringify(subidas[0].archivo.registros)) as Record<string, unknown>[];
+    expect(enDrive.filter(r => r.tipo === "nota_libro").map(valida092)).toEqual([true, true]);
+    const pc = ciclo("pc", guardar([], subidas));
+    for (const e of entradas) expect(pc.datos.notas).toContainEqual(e);
+  });
+
+  it("si la versión instalada edita su texto, no se pierden el pasaje ni el capítulo", () => {
+    const entrada = enlazada("capitulo");
+    const tablet = guardar([], ciclo("tablet", [], { notas: [nota, entrada] }, t1).subidas);
+    // La 0.9.2 guarda la nota entera, con los campos que no conoce.
+    const editada = editarNota(entrada, { contenido: "Corregida" }, new Date(t2));
+    const todo = guardar(tablet, ciclo("pc", tablet, { notas: [editada] }).subidas);
+    expect(ciclo("tablet", todo, {}, t3).datos.notas).toContainEqual(editada);
+  });
+
+  it("rechaza un lugar roto, pero no la entrada sin lugar de siempre", () => {
+    const { subidas } = ciclo("tablet", [], { notas: [enlazada("capitulo")] }, t1);
+    const con = (cambios: object) => ({ ...subidas[0].archivo, registros: [{ ...subidas[0].archivo.registros[0], ...cambios }] });
+    expect(() => leerCopia(subidas[0].ruta, con({ ancla: { cfi: 3 } }))).toThrow("inválido");
+    expect(() => leerCopia(subidas[0].ruta, con({ capituloCfi: 3 }))).toThrow("inválido");
+    expect(() => leerCopia(subidas[0].ruta, con({ ancla: undefined, capituloCfi: undefined, enlaces: [] }))).not.toThrow();
+  });
 });
