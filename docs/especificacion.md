@@ -497,7 +497,8 @@ que también pueda aparecer una nota de hace unas semanas. Así se elige la nota
 - **La nota que te encuentra sigue siendo lo primero.** Debajo, una línea discreta, «Todas tus notas», abre el fichero dentro
   de la misma pestaña. «‹», Esc y Atrás regresan a la nota. Entrar a NOTAS desde LIBROS siempre empieza por ella.
 - **Está todo lo marcado en todos los libros,** también los subrayados solos, los marcadores y lo escrito a mano, que se ve con
-  su letra. Solo falta lo que no tendría nada que mostrar y las notas de libros que se quitaron de este dispositivo.
+  su letra. Solo falta lo que no tendría nada que mostrar y las notas de libros que se quitaron de este dispositivo. Si hay
+  alguna, una línea al final dice que siguen guardadas y que vuelven al añadir el libro.
 - **De lo más reciente a lo más antiguo,** bajo rótulos de calendario: Hoy, Ayer, Diciembre, Marzo de 2025. Sin conteos.
 - **La búsqueda** ignora tildes y mayúsculas y mira la cita, el texto, el capítulo, el título y el autor. Las palabras valen en
   cualquier orden. «Filtrar» guarda el libro y el tipo, y se marca cuando hay algo puesto, como en el cajón del libro.

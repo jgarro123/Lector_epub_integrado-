@@ -147,6 +147,27 @@ test("se busca en todos los libros y se filtra por libro y por tipo", async ({ p
   await expect(filtrar).toHaveClass(/con-filtros/);
 });
 
+test("las notas de un libro quitado del dispositivo no se dan por perdidas", async ({ page }) => {
+  await sembrar(page, [{ id: "aqui", dias: 5 }, { id: "ausente", dias: 6 }]);
+  const aviso = page.locator("#fichero-libros-ausentes");
+  await abrirFichero(page);
+  await expect(fichas(page)).toHaveCount(2);
+  await expect(aviso).toBeHidden();
+  await guardarEnBD(page, { notas: [{ id: "ausente", libroId: "a".repeat(64) }] });
+  await page.getByRole("tab", { name: "Libros" }).click();
+  await abrirFichero(page);
+  await expect.poll(() => ids(page)).toEqual(["aqui"]);
+  await expect(aviso).toBeVisible();
+  await expect(aviso).not.toHaveText(/\d/);
+  // Aunque no quede ninguna ficha: es justo cuando más parecería que se borraron.
+  await guardarEnBD(page, { notas: [{ id: "aqui", libroId: "a".repeat(64) }] });
+  await page.getByRole("tab", { name: "Libros" }).click();
+  await abrirFichero(page);
+  await expect(fichas(page)).toHaveCount(0);
+  await expect(aviso).toBeVisible();
+  await expect(page.locator("#fichero-sin-resultados")).toBeHidden();
+});
+
 test("tocar una ficha es una visita: no mueve la lectura, y al volver todo sigue igual", async ({ page }) => {
   const notas: Sembrada[] = Array.from({ length: 30 }, (_, i) => ({ id: "n" + i, dias: 2 + i, capituloN: 1 + i % 3, contenido: "Idea " + i }));
   await sembrar(page, notas);
@@ -154,10 +175,14 @@ test("tocar una ficha es una visita: no mueve la lectura, y al volver todo sigue
   await abrirFichero(page);
   await page.locator("#buscar-fichero").fill("idea");
   const elegida = ficha(page, "n17");
-  await elegida.scrollIntoViewIfNeeded();
-  const altura = () => elegida.evaluate(el => Math.round(el.getBoundingClientRect().top));
-  const estaba = await altura();
+  const altura = () => elegida.evaluate(el => el.getBoundingClientRect().top);
+  // Se mide en el instante del toque. Antes no sirve: si el clic no entra a la primera, Playwright
+  // vuelve a desplazar la lista y deja la ficha pegada a un borde.
+  await elegida.evaluate(el => el.addEventListener("click", () => {
+    document.body.dataset.alTocar = String(el.getBoundingClientRect().top);
+  }, { capture: true }));
   await elegida.click();
+  const estaba = Number(await page.locator("body").getAttribute("data-al-tocar"));
   await expect(page.locator("#globo-contenido")).toHaveText("Idea 17");
   await expect(page.locator("#progreso")).toContainText("Capítulo 3");
   expect(await guardadoQuieto(page)).toEqual(antes);

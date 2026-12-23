@@ -43,22 +43,32 @@ export function epocaDe(iso: string, ahora: Date): Pick<FichaNota, "epoca" | "di
   };
 }
 
+// Un subrayado solo es una nota completa y un marcador también cuenta. Solo queda fuera lo que no
+// tendría nada que mostrar.
+function seMuestra(nota: Nota, aMano: boolean) {
+  if (nota.borrado || nota.autor !== "yo" || nota.tipo === "consulta") return false;
+  return nota.tipo === "marcador" || !!nota.ancla?.cita.trim() || !estaVacia(nota, aMano);
+}
+
 /**
- * Las fichas, de la más reciente a la más antigua. Un subrayado solo es una nota completa y un
- * marcador también cuenta. Solo queda fuera lo que no tendría nada que mostrar.
+ * ¿Hay notas de libros que se quitaron de este equipo? Se conservan, pero aquí no se pueden abrir.
+ * El fichero lo dice para que no parezca que se perdieron.
  */
+export function faltanLibros(notas: readonly Nota[], libros: ReadonlyMap<string, unknown>, conTinta: (nota: Nota) => boolean) {
+  return notas.some(n => !libros.has(n.libroId) && seMuestra(n, conTinta(n)));
+}
+
+/** Las fichas, de la más reciente a la más antigua. */
 export function construirFichero(notas: readonly Nota[], libros: ReadonlyMap<string, LibroDeFicha>,
   conTinta: (nota: Nota) => boolean, ahora: Date): FichaNota[] {
   const fichas: FichaNota[] = [];
   for (const nota of notas) {
-    // Las de un libro que se quitó de este equipo se conservan, pero aquí no se pueden abrir.
     const libro = libros.get(nota.libroId);
-    if (!libro || nota.borrado || nota.autor !== "yo" || nota.tipo === "consulta") continue;
+    const aMano = conTinta(nota);
+    if (!libro || !seMuestra(nota, aMano)) continue;
     const cita = nota.ancla?.cita.replace(/\s+/g, " ").trim() ?? "";
     const texto = sinMarkdown(nota.contenido);
-    const aMano = conTinta(nota);
     const tieneNota = !estaVacia(nota, aMano);
-    if (!cita && !tieneNota && nota.tipo !== "marcador") continue;
     fichas.push({
       nota, titulo: libro.titulo, aMano, tieneNota,
       cita: recortar(cita, LIMITE) ?? "", texto: recortar(texto, LIMITE) ?? "",

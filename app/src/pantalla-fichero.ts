@@ -2,7 +2,7 @@
 // «Volver» se regresa a ella. Tocar una ficha es una visita al libro, como «Leer ahí»: al regresar,
 // el fichero sigue donde estaba, con su búsqueda.
 import { listarLibros, listarNotas } from "./almacen";
-import { construirFichero, filtrarFichero, type FichaNota } from "./core/fichero";
+import { construirFichero, faltanLibros, filtrarFichero, type FichaNota } from "./core/fichero";
 import type { TipoFiltro } from "./core/mapa";
 import type { Nota } from "./core/notas";
 import { LetraAMano, type FuenteEscrita } from "./letra-a-mano";
@@ -91,8 +91,12 @@ export class PantallaFichero {
     const turno = ++this.lectura;
     const [notas, libros] = await Promise.all([listarNotas(), listarLibros(), this.escritas.preparadas()]);
     if (turno !== this.lectura) return;
-    this.fichas = construirFichero(notas, new Map(libros.map(l => [l.libroId, l])), n => this.escritas.conTinta(n), new Date());
-    this.boton.hidden = !this.fichas.length;
+    const porId = new Map(libros.map(l => [l.libroId, l]));
+    const conTinta = (n: Nota) => this.escritas.conTinta(n);
+    this.fichas = construirFichero(notas, porId, conTinta, new Date());
+    const faltan = faltanLibros(notas, porId, conTinta);
+    $("fichero-libros-ausentes").hidden = !faltan;
+    this.boton.hidden = !this.fichas.length && !faltan;
     if (!this.abierto) return;
     // Si nada cambió no se toca la lista: volver a dibujarla movería lo que se está mirando.
     const lugar = this.hoja.scrollTop;
@@ -157,7 +161,7 @@ export class PantallaFichero {
     const tipos = this.tipos.filter(b => b.getAttribute("aria-pressed") === "true").map(b => b.dataset.tipo as TipoFiltro);
     this.filtrar.classList.toggle("con-filtros", !!tipos.length || !!this.libro.value);
     this.visibles = filtrarFichero(this.fichas, { texto: this.buscar.value, libroId: this.libro.value, tipos });
-    $("fichero-sin-resultados").hidden = this.visibles.length > 0;
+    $("fichero-sin-resultados").hidden = this.visibles.length > 0 || !this.fichas.length;
     this.vigia.disconnect();
     this.lista.replaceChildren();
     this.hoja.scrollTop = 0;
