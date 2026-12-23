@@ -211,7 +211,8 @@ test("si otro dispositivo leyó más adelante, se ofrece ir allí y es un salto"
   await page.locator("#btn-biblioteca").click();
   await page.locator("#sello-drive").click();
   await page.locator("#btn-conectar").click();
-  await expect(page.locator("#drive-estado")).toHaveText("Sincronización completada.");
+  // La ventana de Google carga la app entera otra vez: con el PC ocupado tarda más de 5 segundos.
+  await expect(page.locator("#drive-estado")).toHaveText("Sincronización completada.", { timeout: 20_000 });
   await page.locator("#btn-cerrar-drive").click();
   await page.locator(".libro-abrir").click();
   await expect(progreso(page)).toContainText("Capítulo 1");

@@ -176,8 +176,13 @@ test("con varias notas en el pasaje solo cambia la que se está viendo", async (
   await page.reload();
   await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
   await tocarMarca(page);
+  // Al pasar de nota los colores se pintan de nuevo un instante después que el texto: se marcan los
+  // de la primera y se espera a que ya no estén, para no medir un botón que está a punto de quitarse.
+  await page.locator("#colores-globo button").evaluateAll(els => els.forEach(el => el.setAttribute("data-anterior", "")));
   await page.locator("#btn-nota-siguiente").click();
   await expect(page.locator("#globo-contenido")).toHaveText("La segunda");
+  await expect(page.locator("#colores-globo [data-anterior]")).toHaveCount(0);
+  await expect(page.locator("#colores-globo button")).toHaveCount(5);
   const color = await tocarColor(page, 4);
   await expect.poll(async () => (await leer(page)).find(n => n.id === "segunda")!.color).toBe(color);
   expect((await leer(page)).find(n => n.id === primera.id)).toEqual(primera);
