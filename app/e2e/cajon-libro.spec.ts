@@ -61,7 +61,7 @@ test("el cajón reúne todo, filtra y permite consultar sin perder el punto de l
   await expect(filas).toHaveAttribute("data-tipo", "marcador");
   // Con un filtro puesto, «Filtrar» lo deja ver y aparece su etiqueta.
   await expect(page.locator("#btn-filtrar-cajon")).toHaveClass(/con-filtros/);
-  await expect(page.locator(".filtro-activo")).toHaveText(["Marcadores"]);
+  await expect(page.locator("#hoja-cajon-libro .filtro-activo")).toHaveText(["Marcadores"]);
   const buscar = page.locator("#buscar-cajon");
   await buscar.fill("BRUJULA");
   await expect(page.locator("#cajon-sin-resultados")).toBeVisible();
@@ -234,6 +234,6 @@ test("el cajón se abre en el capítulo donde vas y lo señala", async ({ page }
   await page.locator('.filtro-tipo[data-tipo="marcadores"]').click();
   await page.locator("#btn-cerrar-cajon-libro").click();
   await cajon(page);
-  await expect(page.locator(".filtro-activo")).toHaveText(["Marcadores"]);
+  await expect(page.locator("#hoja-cajon-libro .filtro-activo")).toHaveText(["Marcadores"]);
   await expect(page.locator("#btn-filtrar-cajon")).toHaveClass(/con-filtros/);
 });
