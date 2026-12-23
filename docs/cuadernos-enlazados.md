@@ -18,7 +18,7 @@ Un cuaderno puede juntar muchas notas y cada una lleva a su parte del libro. **E
 
 ## 2. Reglas
 
-1. **«Suelta» es el valor inicial** y nada cambia para quien no elige. Elegir destino cuesta un toque, en la misma ventana de la nota. No se añade una pantalla.
+1. **«Suelta» es el valor inicial de cada libro;** después se propone el último destino usado en ese libro, siempre a la vista. Cambiarlo cuesta un toque, en la misma ventana de la nota. No se añade una pantalla.
 2. **Cambiar de destino no pierde texto.** Primero se guarda en el sitio nuevo y después se quita del anterior. Si algo falla en medio, queda repetido, nunca perdido.
 3. **Una nota con tinta no se muda.** Su hoja es un cuaderno propio en Las notas. Al elegir un cuaderno se añade allí la entrada con el enlace, y la hoja sigue en el pasaje.
 4. **Seguir un enlace es un salto:** no cuenta como lectura, no mueve el avance y deja «Volver», como la lupa.
@@ -46,10 +46,21 @@ Una entrada enlazada es una nota `nota_libro`, como las del cuaderno de hoy, con
 
 ## 4. En la pantalla [propuesta]
 
-- **Ventana de la nota:** tres opciones cortas, «Suelta · Capítulo · Libro», junto a la nota. Los colores deben seguir siempre a la vista (0.9.2).
+**«Escribir a mano» es el centro de esta función** (Juan, 2026-12-23: «una buena experiencia bien óptima, bien bacana de escribir a mano […] en una nota suelta o en una nota general de todo el libro o en una nota del capítulo»). El camino completo:
+
+1. Subraya y toca «Nota». La ventana muestra la cita, el sitio para teclear, los colores y, junto al lápiz, tres opciones: **«Suelta · Capítulo · Libro»**, con la actual marcada.
+2. Toca otra si quiere. El botón dice siempre adónde va: «Escribir a mano», «Escribir a mano en el capítulo» o «Escribir a mano en el libro». Así no hay sorpresas y, si el destino ya es el bueno, basta un toque.
+3. Se abre Las notas en el sitio exacto: la hoja del pasaje o, en un cuaderno, junto a un enlace nuevo con la cita, con espacio libre y el lápiz listo. No hay que buscar la página ni copiar nada.
+4. «Volver al libro» regresa al mismo pasaje. La ventana muestra lo escrito y dónde quedó.
+
+Lo demás:
+- **La elección vale igual para teclear.** Es una sola, no una para el teclado y otra para el lápiz.
+- **Si ya hay algo escrito a mano,** el botón dice «Seguir escribiendo a mano» y abre ese sitio. Si el pasaje tiene hoja suelta y entrada en un cuaderno, se ven las dos y se elige cuál abrir.
 - **Subrayado con una entrada:** su ventana muestra el texto de la entrada, editable allí mismo, y «Ver en el cuaderno».
 - **Entrada del cuaderno:** la cita corta, con el color del subrayado, es el enlace. Las del capítulo van por su orden en el libro; las del cuaderno del libro conservan su orden por fecha.
-- Los nombres visibles son «Cuaderno del capítulo» y «Cuaderno del libro».
+- Los colores siguen siempre a la vista (0.9.2) y nada queda tapado por el teclado.
+- En el PC y el celular no hay lápiz: se elige el destino de lo tecleado y se ve lo escrito a mano.
+- Los nombres visibles son «Cuaderno del capítulo» y «Cuaderno del libro»; «Capítulo» y «Libro» en las opciones cortas.
 
 ## 5. Escrito a mano, en Las notas
 
@@ -85,13 +96,16 @@ Con eso MI lector pone una zona que se puede tocar sobre la imagen, y **el enlac
 - Un enlace que falta no significa que se borró: rige la regla de §4.4 de `docs/nota-escrita.md`.
 - Una entrada escrita solo a mano no tiene texto, pero **no está vacía**: `estaVacia` debe contar que su enlace existe en la hoja.
 
-## 6. Etapas
+## 6. Orden de trabajo
 
-1. **Tecleado, en MI lector** (§3 y §4). Es útil por sí solo y no depende de Las notas.
-2. **A mano, entre las dos apps** (§5). Cada lado se puede publicar antes que el otro sin romper nada.
+Lo tecleado y lo escrito a mano se construyen juntos, porque comparten la elección de destino.
+- MI lector programa todo su lado contra una versión simulada de Las notas.
+- Las notas programa §5 a la vez.
+- Cada lado se puede publicar antes que el otro sin romper nada (§5.1), pero **la función no está completa para Juan hasta que estén los dos.**
 
 ## 7. Pruebas que no pueden faltar
 
+- El recorrido a mano completo hacia cada uno de los tres destinos, con el texto del botón y el regreso.
 - Los tres destinos, cambiar entre ellos y que ningún texto se pierda si falla el guardado.
 - El enlace en los dos sentidos, sin mover el avance y con «Volver».
 - Borrar un lado y el otro, y «Deshacer».
