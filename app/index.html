@@ -110,8 +110,76 @@
         <p>Toca <strong>+</strong> (Añadir libro) para empezar tu biblioteca.</p>
         <p class="tenue">Cada libro recuerda dónde lo dejaste.</p>
       </div>
+      <!-- Encontrar un libro (buscador-libros.ts). Con pocos, todo queda detrás de la lupa. -->
+      <section id="herramientas-libros" aria-label="Encontrar un libro" hidden>
+        <div id="fila-buscar-libros" hidden>
+          <input id="buscar-libros" type="search" placeholder="Buscar por título o autor" aria-label="Buscar por título o autor"
+            enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <button id="btn-filtrar-libros" aria-expanded="false" aria-controls="panel-filtros-libros">Filtrar</button>
+        </div>
+        <button id="btn-buscar-libros" aria-expanded="false" aria-controls="fila-buscar-libros">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></g><path class="cerrar" d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <div id="panel-filtros-libros" hidden>
+          <p class="rotulo-filtros">Cuáles</p>
+          <div id="filtros-libros" role="group" aria-label="Filtrar los libros">
+            <button data-filtro="todos" aria-pressed="true">Todos</button>
+            <button data-filtro="leyendo" aria-pressed="false">Leyendo</button>
+            <button data-filtro="sin-empezar" aria-pressed="false">Sin empezar</button>
+            <button data-filtro="terminados" aria-pressed="false">Terminados</button>
+          </div>
+          <p class="rotulo-filtros">Orden</p>
+          <div id="orden-libros" role="group" aria-label="Ordenar los libros por">
+            <button data-orden="lectura" aria-pressed="true">Última lectura</button>
+            <button data-orden="titulo" aria-pressed="false">Título</button>
+            <button data-orden="autor" aria-pressed="false">Autor</button>
+            <button data-orden="anadido" aria-pressed="false">Añadido</button>
+          </div>
+        </div>
+        <div id="filtros-activos-libros">
+          <button id="filtro-estado" class="filtro-activo" hidden></button>
+          <button id="filtro-autor" class="filtro-activo" hidden></button>
+        </div>
+      </section>
+      <div id="biblioteca-sin-resultados" hidden>
+        <p role="status">Ningún libro coincide con lo que buscas.</p>
+        <button id="btn-ver-todos">Ver todos los libros</button>
+      </div>
       <ul id="lista-libros" class="estante"></ul>
     </main>
+
+    <!-- La ficha de un libro (pantalla-ficha-libro.ts). Cada dato va en su propio elemento. -->
+    <section id="hoja-libro" class="hoja hoja-notas" aria-labelledby="titulo-ficha-libro" hidden>
+      <header>
+        <h2 id="titulo-ficha-libro">Ficha del libro</h2>
+        <button id="btn-cerrar-ficha-libro" aria-label="Cerrar la ficha del libro">✕</button>
+      </header>
+      <div id="cabeza-libro">
+        <div id="portada-libro"></div>
+        <div>
+          <h3 id="nombre-libro"></h3>
+          <p id="autores-libro"></p>
+          <p data-dato="edicion"></p>
+          <p data-dato="paginas"></p>
+          <span id="sello-terminado" hidden>Terminado</span>
+        </div>
+      </div>
+      <div id="historia-libro"></div>
+      <div id="acciones-libro">
+        <button id="btn-abrir-libro">Abrir</button>
+        <button id="btn-notas-libro">Ver sus notas</button>
+        <button id="btn-terminado">Marcar como terminado</button>
+      </div>
+      <div id="sinopsis-libro" hidden>
+        <div id="parrafos-sinopsis"></div>
+        <button id="btn-sinopsis-libro" aria-controls="parrafos-sinopsis" aria-expanded="false">Leer más</button>
+      </div>
+      <details id="mas-datos-libro">
+        <summary>Más datos</summary>
+        <dl id="lista-datos-libro"></dl>
+      </details>
+      <button id="btn-quitar-libro" class="libro-quitar">Quitar de este dispositivo</button>
+    </section>
 
     <!-- Zona donde se dibuja el libro abierto -->
     <main id="zona-lectura"></main>

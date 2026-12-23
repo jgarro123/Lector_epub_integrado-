@@ -7,7 +7,7 @@ import {
   guardarNota, guardarPaleta, listarLecturas, obtenerDispositivoId, operar,
 } from "./almacen";
 import { activarSync, cola, cuentaActiva, elegirVersion, estadoSync, hayPendientes } from "./almacen-sync";
-import { anadirLibro, quitarLibro, registrarLectura } from "./biblioteca";
+import { anadirLibro, marcarTerminado, quitarLibro, registrarLectura } from "./biblioteca";
 import { cambiarNota, marcarPagina, quitarNota, recuperarNota } from "./notas";
 import { crearEntradaCuaderno, editarNota } from "./core/notas";
 import { calcularLibroId } from "./core/huella";
@@ -204,6 +204,23 @@ describe("Fase 4 con dos IndexedDB y un Drive en memoria", () => {
     expect((await cargarNota("nota"))?.borrado).toBe(true);
     expect(await cargarLibro(libroId)).toBeDefined();
     expect(await listarLecturas()).toHaveLength(1);
+  });
+
+  it("terminar un libro y quitarlo enseguida avisa igual al otro dispositivo, que lo conserva", async () => {
+    const { drive } = nube();
+    await poblar();
+    await sincronizarDrive(drive, pc, true);
+    const local = indexedDB;
+    otraInstalacion();
+    await sincronizarDrive(drive, movil, true);
+    await marcarTerminado(libroId, true);
+    await quitarLibro(libroId);
+    await sincronizarDrive(drive, movil);
+    expect(await cargarLibro(libroId)).toBeUndefined();
+    vi.stubGlobal("indexedDB", local);
+    await sincronizarDrive(drive, pc);
+    expect(await cargarLibro(libroId)).toMatchObject({ terminadoEn: expect.any(String), titulo: "Uno" });
+    expect(await cargarArchivo(libroId)).toBeDefined();
   });
 
   it("deshacer un borrado que ya viajó devuelve la nota también al otro dispositivo, sin conflicto", async () => {

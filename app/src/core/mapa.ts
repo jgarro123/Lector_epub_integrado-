@@ -49,7 +49,7 @@ export interface FiltrosMapa {
   texto?: string;
 }
 
-function normalizar(texto: string) {
+export function normalizar(texto: string) {
   return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 

@@ -110,6 +110,30 @@ describe("Biblioteca, progreso y registro de lectura", () => {
     expect(libro.portada).toBeInstanceOf(Blob);
   });
 
+  it("la ficha más reciente gana, pero recupera de las demás los datos del EPUB y la marca de terminado", () => {
+    const datos = { editorial: "E", paginas: { cuantas: 3, reales: false } };
+    const completa = { ...libro, datos, terminadoEn: "2026-12-13", marcaEn: ayer, actualizadoEn: ayer };
+    const ciega = { ...libro, nombreArchivo: "otra.epub", anadidoEn: hoy }; // la 0.9.2 volvió a añadirlo
+    const r = combinarDatos({ biblioteca: [completa] }, { biblioteca: [ciega] });
+    expect(r.biblioteca).toMatchObject([{ nombreArchivo: "otra.epub", datos, terminadoEn: "2026-12-13", marcaEn: ayer }]);
+    expect(combinarDatos({ biblioteca: [ciega] }, { biblioteca: [completa] })).toEqual(r);
+    expect(combinarDatos(r, { biblioteca: [completa] })).toEqual(r);
+  });
+
+  it("quitar la marca de terminado después de ponerla vale en todos los dispositivos", () => {
+    const puesta = { ...libro, terminadoEn: "2026-12-13", marcaEn: ayer, actualizadoEn: ayer };
+    const quitada = { ...libro, terminadoEn: null, marcaEn: hoy, actualizadoEn: hoy };
+    const r = combinarDatos({ biblioteca: [quitada] }, { biblioteca: [puesta] });
+    expect(r.biblioteca[0].terminadoEn).toBeNull();
+    expect(combinarDatos({ biblioteca: [puesta] }, { biblioteca: [quitada] })).toEqual(r);
+  });
+
+  it("una marca con la fecha estropeada se ignora y no detiene la sincronización", () => {
+    const r = combinarDatos({ biblioteca: [{ ...libro, driveFileId: "x", marcaEn: "ayer", terminadoEn: "2026-12-13" }] },
+      { biblioteca: [{ ...libro, marcaEn: ayer, terminadoEn: null }] });
+    expect(r.biblioteca[0]).toMatchObject({ marcaEn: ayer, terminadoEn: null });
+  });
+
   it("la baja de una ficha no elimina su registro de lectura ni sus notas", () => {
     const baja = { ...libro, borrado: true, actualizadoEn: hoy };
     const r = combinarDatos({ biblioteca: [baja] }, { biblioteca: [libro], lecturas: [dia], notas: [marca] });

@@ -7,24 +7,31 @@
 import { calcularLibroId } from "./core/huella";
 import { acumularLectura, diaLocal } from "./core/lecturas";
 import { colorDesdeId } from "./core/color";
-import { ordenarBiblioteca, type LibroConProgreso } from "./core/biblioteca";
-import { SCHEMA_VERSION, type Libro, type Metadatos } from "./core/modelo";
+import { diaDeTermino, ordenarBiblioteca, resumirExperiencia, type Experiencia, type LibroConProgreso } from "./core/biblioteca";
+import { SCHEMA_VERSION, type DatosEpub, type Libro, type Metadatos } from "./core/modelo";
+import type { Nota } from "./core/notas";
 import {
   actualizarLibro,
   borrarDatosV01,
   borrarLibro,
+  cambiarLibro,
   cargarDiaDeLectura,
   cargarArchivo,
+  cargarIntentos,
   cargarLibro,
   cargarLibroAbierto,
   cargarLibroV01,
+  cargarMarcaTerminado,
   cargarPosicionV01,
   cargarProgreso,
   guardarDiaDeLectura,
+  guardarIntentos,
   guardarLibro,
   guardarLibroAbierto,
   guardarProgreso,
+  listarLecturas,
   listarLibros,
+  listarNotasDeLibro,
   listarProgresos,
   olvidarLibroAbierto,
 } from "./almacen";
@@ -62,6 +69,9 @@ export async function anadirLibro(
     tamano: archivo.size,
     anadidoEn: ahora.toISOString(),
     schemaVersion: SCHEMA_VERSION,
+    ...(meta.datos && { datos: meta.datos }),
+    // Si ya estuvo aquí y lo habías terminado, lo sigue estando.
+    ...(await cargarMarcaTerminado(libroId)),
   };
   await guardarLibro(libro, archivo);
   return { libro, yaExistia: false };
@@ -69,10 +79,33 @@ export async function anadirLibro(
 
 /** Todos los libros con su progreso, el último leído primero. */
 export async function cargarBiblioteca(): Promise<LibroConProgreso[]> {
-  return ordenarBiblioteca(await listarLibros(), await listarProgresos());
+  const [libros, progresos, lecturas] = await Promise.all([listarLibros(), listarProgresos(), listarLecturas()]);
+  return ordenarBiblioteca(libros, progresos, new Set(lecturas.map((l) => l.libroId)));
 }
 
-/** Quita un libro de este dispositivo (ficha, archivo y progreso). */
+/** La ficha de un libro con lo que se sabe de su lectura. Undefined si ya no está en este dispositivo. */
+export async function cargarFicha(
+  libroId: string, conTinta: (nota: Nota) => boolean, ahora = new Date(),
+): Promise<{ libro: Libro; experiencia: Experiencia } | undefined> {
+  const [libro, progreso, lecturas, notas] = await Promise.all([
+    cargarLibro(libroId), cargarProgreso(libroId), listarLecturas(), listarNotasDeLibro(libroId),
+  ]);
+  return libro && { libro, experiencia: resumirExperiencia({ libro, progreso, lecturas, notas }, ahora, conTinta) };
+}
+
+/** «Terminado» lo dice la persona: llegar al final hojeando no cuenta. La marca viaja con la ficha. */
+export async function marcarTerminado(libroId: string, terminado: boolean, ahora = new Date()): Promise<void> {
+  const lecturas = (await listarLecturas()).filter((l) => l.libroId === libroId);
+  const momento = ahora.toISOString();
+  await cambiarLibro(libroId, (libro) => ({
+    ...libro,
+    terminadoEn: terminado ? diaDeTermino(lecturas, ahora) : null,
+    marcaEn: momento,
+    actualizadoEn: momento, // con esto la 0.9.2 también se queda con esta ficha
+  }));
+}
+
+/** Quita un libro de este dispositivo (ficha, archivo y progreso). Nunca sus notas. */
 export async function quitarLibro(libroId: string): Promise<void> {
   await borrarLibro(libroId);
   if ((await cargarLibroAbierto()) === libroId) await olvidarLibroAbierto();
@@ -127,6 +160,41 @@ export async function completarColores(calcular: (portada: Blob) => Promise<stri
     if (libro.color) continue;
     const color = (libro.portada && (await calcular(libro.portada))) || colorDesdeId(libro.libroId);
     await actualizarLibro({ ...libro, color });
+  }
+}
+
+export type LeerDatos = (archivo: Blob) => Promise<DatosEpub>;
+
+const MAXIMO_INTENTOS = 3;
+
+/** Lee del EPUB los datos de la ficha, si le faltan y el archivo está aquí. Devuelve si la completó. */
+export async function completarFicha(libroId: string, leer: LeerDatos): Promise<boolean> {
+  const archivo = await cargarArchivo(libroId);
+  if (!archivo || (await cargarLibro(libroId))?.datos) return false;
+  const datos = await leer(archivo);
+  const ficha = await cambiarLibro(libroId, (libro) => (libro.datos ? undefined : { ...libro, datos }));
+  return !!ficha;
+}
+
+/**
+ * Completa las fichas de los libros añadidos antes de la 0.10, uno a uno. Recorrer un EPUB entero
+ * cuesta, así que `seguir` se consulta antes de cada libro: al abrir uno para leer, se deja para luego.
+ * El intento se apunta antes de empezar: un EPUB que cierre la app no la cerrará en cada arranque.
+ */
+export async function completarFichas(leer: LeerDatos, seguir: () => boolean): Promise<void> {
+  for (const { libroId, titulo, datos } of await listarLibros()) {
+    if (datos) continue;
+    if (!seguir()) return;
+    const intentos = await cargarIntentos();
+    if ((intentos[libroId] ?? 0) >= MAXIMO_INTENTOS || !(await cargarArchivo(libroId))) continue;
+    await guardarIntentos({ ...intentos, [libroId]: (intentos[libroId] ?? 0) + 1 });
+    try {
+      await completarFicha(libroId, leer);
+      const { [libroId]: _hecho, ...resto } = await cargarIntentos();
+      await guardarIntentos(resto);
+    } catch (error) {
+      console.warn(`No se pudieron leer los datos de «${titulo}»`, error);
+    }
   }
 }
 

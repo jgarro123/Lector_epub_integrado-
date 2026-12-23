@@ -126,8 +126,9 @@ for (const intento of ["reintento", "prioridad"]) {
         await otra.locator("#btn-cerrar-drive").click();
         await expect(tarjeta).not.toHaveAttribute("data-descarga", /.+/);
         expect(drive.descargas()).toBe(2);
-        await tarjeta.locator(".libro-quitar").click();
-        await tarjeta.locator(".libro-quitar").click();
+        await tarjeta.locator(".btn-info-libro").click();
+        await otra.locator("#btn-quitar-libro").click();
+        await otra.locator("#btn-quitar-libro").click();
         await expect(tarjeta).toHaveCount(0);
         await otra.locator("#sello-drive").click();
         const consultas = drive.consultas();
@@ -153,6 +154,40 @@ for (const intento of ["reintento", "prioridad"]) {
     }
   });
 }
+
+test("marcar un libro como terminado llega al otro dispositivo", async ({ page, context, browser }) => {
+  test.setTimeout(60000);
+  const drive = crearDrive();
+  await drive.conectar(context);
+  await escribirSinActivar(page);
+  await activar(page);
+  await page.locator(".btn-info-libro").click();
+  await page.locator("#btn-terminado").click();
+  await expect(page.locator("#sello-terminado")).toBeVisible();
+  await page.locator("#btn-cerrar-ficha-libro").click();
+  await page.locator("#sello-drive").click();
+  await page.locator("#btn-sincronizar").click();
+  // El panel puede enseñar aún el resultado anterior: se espera a que la ficha salga de la cola.
+  await expect.poll(() => page.evaluate(() => new Promise<number>(resolver => {
+    const bd = indexedDB.open("mi-lector");
+    bd.onsuccess = () => {
+      const cola = "pendiente:biblioteca:";
+      const claves = bd.result.transaction("datos").objectStore("datos").count(IDBKeyRange.bound(cola, cola + "\uffff"));
+      claves.onsuccess = () => resolver(claves.result);
+      bd.result.close();
+    };
+  }))).toBe(0);
+  const segundo = await browser.newContext();
+  try {
+    await drive.conectar(segundo);
+    const otra = await segundo.newPage();
+    await otra.goto(new URL("/", page.url()).href);
+    await activar(otra);
+    await expect(otra.locator(".libro")).toHaveAttribute("data-estado", "terminados");
+  } finally {
+    await segundo.close();
+  }
+});
 
 test("al ocultar la app se interrumpe el EPUB y al volver se descarga sin tocarlo", async ({ page, context, browser }) => {
   test.setTimeout(60000);

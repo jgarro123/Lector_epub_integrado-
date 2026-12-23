@@ -85,7 +85,7 @@ export function haceCuanto(iso: string, ahora: Date): string {
 }
 
 // El lugar se dice como se recuerda un libro, no con un porcentaje.
-function parteDelLibro(fraccion: number) {
+export function parteDelLibro(fraccion: number) {
   if (fraccion < 0.1) return "al comienzo del libro";
   if (fraccion < 0.4) return "en la primera mitad del libro";
   if (fraccion <= 0.6) return "hacia la mitad del libro";

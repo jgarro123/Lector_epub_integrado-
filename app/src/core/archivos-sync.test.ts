@@ -187,6 +187,28 @@ describe("Compatibilidad y límites de los archivos", () => {
     expect(previa.archivo.registros).toEqual([extendida]);
   });
 
+  // Las reglas que aceptan y completan un archivo de biblioteca son las mismas de la 0.9.2: esta tarea
+  // no las tocó. Si alguien las endurece, estas dos pruebas avisan de que se rompe la compatibilidad.
+  it("acepta los campos nuevos de la ficha sin subir la versión del formato", () => {
+    const ficha = { ...libro, datos: { editorial: "E", paginas: { cuantas: 212, reales: true } },
+      terminadoEn: "2026-12-14", marcaEn: t2, actualizadoEn: t2 };
+    const pc = ciclo("pc", [], { biblioteca: [ficha] });
+    expect(pc.subidas[0].archivo).toMatchObject({ schemaVersion: 1, registros: [ficha] });
+    expect(ciclo("tablet", guardar([], pc.subidas)).datos.biblioteca).toEqual([ficha]);
+    const sinMarca = { ...ficha, terminadoEn: null };
+    expect(leerCopia("biblioteca/pc.json", { ...pc.subidas[0].archivo, registros: [sinMarca] }).archivo.registros).toEqual([sinMarca]);
+  });
+
+  it("guardar una ficha que no trae los campos nuevos no los borra del archivo", () => {
+    const datos = { editorial: "E" };
+    const antes = ciclo("tablet", [], { biblioteca: [{ ...libro, datos, terminadoEn: "2026-12-14", marcaEn: t1 }] }, t1).subidas;
+    const plan = ciclo("tablet", antes, { biblioteca: [{ ...libro, anadidoEn: t2 }] });
+    expect(plan.subidas[0].archivo.registros).toEqual([{ ...libro, anadidoEn: t2, datos, terminadoEn: "2026-12-14", marcaEn: t1 }]);
+    // Y quitar la marca tampoco la deja volver desde la copia anterior.
+    const quitada = ciclo("tablet", antes, { biblioteca: [{ ...libro, terminadoEn: null, marcaEn: t2, actualizadoEn: t2 }] });
+    expect(quitada.subidas[0].archivo.registros).toMatchObject([{ terminadoEn: null, marcaEn: t2, datos }]);
+  });
+
   it("una lectura sin capítulo no recibe el título de la página anterior", () => {
     const archivos = ciclo("tablet", [], { progreso: [{ ...progreso, capitulo: "I" }] }, t1).subidas;
     const nuevo = { ...progreso, cfi: "otro", leidoEn: t2 };
