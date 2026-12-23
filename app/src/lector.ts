@@ -7,7 +7,7 @@ import { colorDeTrazo } from "./tema-libro";
 import { Overlayer } from "foliate-js/overlayer.js";
 import { collapse } from "foliate-js/epubcfi.js";
 import { esToqueCentral } from "./core/navegacion";
-import { ArrastreSeleccion, primeraPalabra, seleccionarRango, PULSACION_MS, TOLERANCIA } from "./arrastre-seleccion";
+import { ArrastreSeleccion, escucharMargenes, primeraPalabra, seleccionarRango, PULSACION_MS, TOLERANCIA } from "./arrastre-seleccion";
 import { grupoDeSeccion, masAdelante, type Coincidencia, type GrupoBusqueda } from "./core/busqueda";
 import type { CapituloLibro } from "./core/mapa";
 import type { Ancla, EstiloMarca, Nota } from "./core/notas";
@@ -232,6 +232,7 @@ export class Lector {
     });
     // El iframe no comparte sus eventos: los márgenes de la página se escuchan aparte.
     vista.addEventListener("wheel", ev => this.girarRueda(ev), { passive: true });
+    escucharMargenes(vista);
     // Los márgenes y la separación entre columnas quedan fuera del iframe.
     vista.addEventListener("click", ev => {
       if (!ev.defaultPrevented && !this.docSeleccion && ev.detail) this.tocar(vista, ev.clientX);
