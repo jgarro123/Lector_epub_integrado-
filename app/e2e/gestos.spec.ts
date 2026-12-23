@@ -81,6 +81,52 @@ test("al pasar página las barras se van enseguida y se pueden volver a mostrar"
   await expect(page.locator("#barra")).toBeVisible();
 });
 
+// Al soltar el dedo, foliate acomoda la página más cercana. Mientras se desliza, la más cercana es
+// la que se acaba de dejar, y un simple toque la devolvía. El deslizamiento se mueve aquí cuadro a
+// cuadro: así el toque llega siempre al 36 % del camino, vaya el equipo rápido o lento.
+for (const zona of ["el texto", "el margen"]) {
+  test(`tocar ${zona} mientras se desliza la página no la devuelve, y arrastrar sigue pasándola`, async ({ page }) => {
+    await abrir(page);
+    await expect.poll(() => pagina(page)).toBe(1);
+    const gesto = (arrastrar: boolean) => page.locator("foliate-view").evaluate(async (el, { enTexto, arrastrar }) => {
+      const { renderer } = el as HTMLElement & { renderer: HTMLElement & { getContents(): { doc: Document }[] } };
+      const pendientes: FrameRequestCallback[] = [];
+      const original = window.requestAnimationFrame;
+      window.requestAnimationFrame = f => pendientes.push(f);
+      const cuadro = async (ms: number) => {
+        pendientes.splice(0).forEach(f => f(ms));
+        await new Promise(listo => setTimeout(listo));
+      };
+      const destino = enTexto ? renderer.getContents()[0].doc.body : renderer;
+      const { Touch, TouchEvent } = destino.ownerDocument.defaultView as Window & typeof globalThis;
+      const dedo = (tipo: string, x: number) => {
+        const t = new Touch({ identifier: 1, target: destino, clientX: x, clientY: 200, screenX: x, screenY: 200 });
+        destino.dispatchEvent(new TouchEvent(tipo, {
+          bubbles: true, cancelable: true, composed: true, changedTouches: [t], touches: tipo === "touchend" ? [] : [t],
+        }));
+      };
+      if (arrastrar) {
+        dedo("touchstart", 700);
+        for (let x = 680; x >= 300; x -= 20) dedo("touchmove", x);
+        dedo("touchend", 300);
+      } else {
+        document.getElementById("btn-siguiente")!.click();
+        await cuadro(0);
+        await cuadro(0);
+        await cuadro(60);
+        dedo("touchstart", 300);
+        dedo("touchend", 300);
+      }
+      for (let ms = 80; ms <= 700; ms += 20) await cuadro(ms);
+      window.requestAnimationFrame = original;
+    }, { enTexto: zona === "el texto", arrastrar });
+    await gesto(false);
+    expect(await pagina(page)).toBe(2);
+    await gesto(true);
+    expect(await pagina(page)).toBe(3);
+  });
+}
+
 test("dos Esc seguidos cierran la nota y también el cajón, sin perder el texto", async ({ page }) => {
   await abrir(page);
   await cajon(page);

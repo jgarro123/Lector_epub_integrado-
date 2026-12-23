@@ -92,6 +92,27 @@
         <button id="btn-otra-nota">Otra</button>
         <button id="btn-ir-a-nota">Leer ahí</button>
       </div>
+      <button id="btn-todas-las-notas" hidden>Todas tus notas</button>
+      <!-- El fichero: todo lo marcado en todos los libros, sin contarlo -->
+      <section id="fichero-notas" aria-labelledby="titulo-fichero" hidden>
+        <div id="cabecera-fichero">
+          <button id="btn-volver-encuentro" aria-label="Volver a la nota que te encontró">‹</button>
+          <h2 id="titulo-fichero">Todas tus notas</h2>
+          <input id="buscar-fichero" type="search" placeholder="Buscar en tus notas" aria-label="Buscar en tus notas" />
+          <button id="btn-filtrar-fichero" aria-expanded="false" aria-controls="filtros-fichero">Filtrar</button>
+          <div id="filtros-fichero" hidden>
+            <select id="filtro-libro" aria-label="Libro"></select>
+            <div id="tipos-fichero" role="group" aria-label="Filtrar por tipo">
+              <button data-tipo="subrayados" aria-pressed="false">Subrayados</button>
+              <button data-tipo="notas" aria-pressed="false">Notas</button>
+              <button data-tipo="marcadores" aria-pressed="false">Marcadores</button>
+              <button data-tipo="cuaderno" aria-pressed="false">Cuaderno</button>
+            </div>
+          </div>
+        </div>
+        <p id="fichero-sin-resultados" role="status" hidden>Ninguna nota coincide.</p>
+        <div id="lista-fichero"></div>
+      </section>
     </main>
 
     <!-- Biblioteca: los libros de este dispositivo, el último leído primero -->

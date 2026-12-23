@@ -73,6 +73,29 @@ interface Gesto {
   desdeInicio: boolean;
 }
 
+/**
+ * Un toque sin arrastre no mueve la página, así que foliate no debe acomodarla al soltar. Si lo
+ * hace mientras la página se desliza, la lleva a la más cercana: la que se acaba de dejar.
+ * Aquí se cuidan los márgenes; dentro del capítulo lo hace `ArrastreSeleccion`.
+ */
+export function escucharMargenes(vista: HTMLElement) {
+  let inicio: Touch | undefined;
+  vista.addEventListener("touchstart", ev => {
+    inicio = ev.touches.length === 1 ? ev.touches[0] : undefined;
+  }, true);
+  vista.addEventListener("touchmove", ev => {
+    if (!inicio) return;
+    const t = ev.touches[0];
+    if (Math.hypot(t.screenX - inicio.screenX, t.screenY - inicio.screenY) >= TOLERANCIA) inicio = undefined;
+    // Un temblor del dedo tampoco: dejaría la página corrida unos píxeles.
+    else ev.stopImmediatePropagation();
+  }, true);
+  vista.addEventListener("touchend", ev => {
+    if (inicio) ev.stopImmediatePropagation();
+    inicio = undefined;
+  }, true);
+}
+
 export class ArrastreSeleccion {
   private gesto?: Gesto;
   private pulsacion?: ReturnType<typeof setTimeout>;
@@ -171,7 +194,8 @@ export class ArrastreSeleccion {
     }, captura);
 
     const terminar = (ev: TouchEvent) => {
-      if (this.gesto?.seleccionando || !doc.getSelection()?.isCollapsed) ev.stopImmediatePropagation();
+      const toque = this.gesto && !this.gesto.arrastrando;
+      if (toque || this.gesto?.seleccionando || !doc.getSelection()?.isCollapsed) ev.stopImmediatePropagation();
       this.cancelar();
     };
     doc.addEventListener("touchend", terminar, captura);

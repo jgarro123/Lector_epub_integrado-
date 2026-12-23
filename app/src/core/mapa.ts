@@ -53,7 +53,7 @@ export interface FiltrosMapa {
   texto?: string;
 }
 
-function normalizar(texto: string) {
+export function normalizar(texto: string) {
   return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
@@ -64,7 +64,7 @@ export function sinMarkdown(texto: string) {
     .replace(/\s+/g, " ").trim();
 }
 
-function recortar(texto: string, limite: number) {
+export function recortar(texto: string, limite: number) {
   if (!texto) return undefined;
   if (texto.length <= limite) return texto;
   const letras = Array.from(texto);
@@ -122,7 +122,7 @@ export function construirMapa(
 
 // Un subrayado comentado aparece tanto en Subrayados como en Notas. Un marcador
 // sigue siendo Marcador al añadirle texto. El cuaderno no tiene posición ni color.
-function coincide(tipo: TipoFiltro, m: MarcaMapa | EntradaMapa) {
+export function coincide(tipo: TipoFiltro, m: { tipo: Nota["tipo"]; tieneNota: boolean }) {
   switch (tipo) {
     case "subrayados": return m.tipo === "subrayado";
     case "notas": return m.tipo === "nota_margen" || m.tipo === "nota_capitulo" ||

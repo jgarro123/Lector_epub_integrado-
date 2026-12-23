@@ -14,6 +14,7 @@ export interface Corte {
 export const CORTES = {
   trozo: { ancho: 340, parte: 0.5, alto: 0.6 }, // fichita: el comienzo, a un tamaño que se reconozca
   ficha: { ancho: 440, parte: 1, alto: 0.85 }, // capítulo abierto
+  lista: { ancho: 480, parte: 1, alto: 0.42 }, // «Todas tus notas»: los primeros renglones, enteros
   leer: { ancho: 640, parte: 1, alto: Infinity, todas: true },
   hoja: { ancho: 1000, parte: 1, alto: Infinity, todas: true }, // ficha desplegada
 } satisfies Record<string, Corte>;

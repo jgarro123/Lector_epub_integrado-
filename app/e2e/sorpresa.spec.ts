@@ -1,58 +1,15 @@
 // «Una nota te encuentra»: el mazo de la pestaña Notas y la fichita diaria entre los libros.
 import { expect, test, type Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
-import type { Nota } from "../src/core/notas";
-import { abrir, guardado, guardadoQuieto, irACapitulo } from "./ayudas-cajon";
+import { abrir, guardado, guardadoQuieto } from "./ayudas-cajon";
+import { HOY, sembrar, type Sembrada } from "./ayudas-sembrar";
 import { mostrarBarras } from "./barras";
 
-const HOY = new Date("2026-12-22T17:00:00Z");
 const conPortada = fileURLToPath(new URL("./fixtures/con-portada.epub", import.meta.url));
 const ficha = (page: Page) => page.locator("#nota-te-encontro");
 const cita = (page: Page) => page.locator("#encontro-cita");
 const relato = (page: Page) => page.locator("#encontro-relato");
 const fichita = (page: Page) => page.locator("#sorpresa-diaria");
-
-type Vista = HTMLElement & {
-  getCFI(indice: number, rango?: Range): string;
-  renderer: { getContents(): { doc: Document }[] };
-};
-type Sembrada = Partial<Nota> & { id: string; dias: number; capituloN?: number };
-
-/** Abre el libro de prueba, le pone notas de hace tiempo y vuelve a la biblioteca. */
-async function sembrar(page: Page, notas: Sembrada[]) {
-  await page.clock.setFixedTime(HOY);
-  await abrir(page);
-  const anclas = [];
-  for (const n of [3, 2, 1]) {
-    await irACapitulo(page, n);
-    anclas[n] = await page.locator("foliate-view").evaluate((el, i) => {
-      const vista = el as Vista;
-      const p = vista.renderer.getContents()[0].doc.querySelector("p")!;
-      const rango = p.ownerDocument.createRange();
-      rango.setStart(p.firstChild!, 0);
-      rango.setEnd(p.firstChild!, 30);
-      return { cfi: vista.getCFI(i, rango), fraccion: i / 3, cita: String(rango), prefijo: "", sufijo: "" };
-    }, n - 1);
-  }
-  const { progreso } = await guardadoQuieto(page);
-  const filas = notas.map(({ dias, capituloN = 3, ...n }) => {
-    const creadoEn = new Date(HOY.getTime() - dias * 86_400_000).toISOString();
-    return { libroId: progreso.libroId, tipo: "subrayado", ancla: anclas[capituloN], color: "#f2ca52", estilo: "fondo",
-      contenido: "", etiquetas: [], autor: "yo", borrado: false, dispositivoId: "pc", creadoEn, modificadoEn: creadoEn, ...n };
-  });
-  await page.evaluate(filas => new Promise<void>((resolve, reject) => {
-    const bd = indexedDB.open("mi-lector");
-    bd.onsuccess = () => {
-      const tx = bd.result.transaction("notas", "readwrite");
-      for (const n of filas) tx.objectStore("notas").put(n);
-      tx.oncomplete = () => { bd.result.close(); resolve(); };
-      tx.onabort = () => reject(tx.error);
-    };
-  }), filas);
-  await mostrarBarras(page);
-  await page.locator("#btn-biblioteca").click();
-  await expect(page.locator(".libro-abrir")).toBeVisible();
-}
 
 async function irANotas(page: Page) {
   await page.getByRole("tab", { name: "Notas" }).click();

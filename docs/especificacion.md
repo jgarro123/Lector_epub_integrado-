@@ -493,6 +493,17 @@ que también pueda aparecer una nota de hace unas semanas. Así se elige la nota
   un recuerdo. Tocarla lleva a esa ficha; ✕ la quita hasta mañana.
 - Las notas de Claude siguen fuera mientras Juan lo decide.
 
+*D quater. El fichero de todas las notas (2026-12-23).*
+- **La nota que te encuentra sigue siendo lo primero.** Debajo, una línea discreta, «Todas tus notas», abre el fichero dentro
+  de la misma pestaña. «‹», Esc y Atrás regresan a la nota. Entrar a NOTAS desde LIBROS siempre empieza por ella.
+- **Está todo lo marcado en todos los libros,** también los subrayados solos, los marcadores y lo escrito a mano, que se ve con
+  su letra. Solo falta lo que no tendría nada que mostrar y las notas de libros que se quitaron de este dispositivo.
+- **De lo más reciente a lo más antiguo,** bajo rótulos de calendario: Hoy, Ayer, Diciembre, Marzo de 2025. Sin conteos.
+- **La búsqueda** ignora tildes y mayúsculas y mira la cita, el texto, el capítulo, el título y el autor. Las palabras valen en
+  cualquier orden. «Filtrar» guarda el libro y el tipo, y se marca cuando hay algo puesto, como en el cajón del libro.
+- **Tocar una ficha es una visita,** igual que «Leer ahí». Al volver, el fichero conserva la búsqueda y la ficha queda donde estaba.
+- **Con cientos de notas** se dibujan unas pocas y las demás al bajar. La letra a mano solo se recorta cerca de la pantalla.
+
 *E. La lupa: buscar en el libro.*
 - Un botón con lupa en la barra de lectura. Busca palabras, frases y nombres.
 - No distingue mayúsculas ni tildes («Aureliano» encuentra «aureliano» y «AURELIANO»; «arbol» encuentra «árbol»).
