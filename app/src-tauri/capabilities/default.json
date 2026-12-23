@@ -8,6 +8,7 @@
     "core:app:allow-exit",
     "opener:default",
     "lasnotas:default",
-    "foto:default"
+    "foto:default",
+    "pantalla:default"
   ]
 }
