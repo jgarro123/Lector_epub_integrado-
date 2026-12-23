@@ -271,6 +271,15 @@ describe("escribir a mano en un cuaderno", () => {
     expect(await escritas.comprobar(true)).toBe("lista");
   });
 
+  it("si Las notas vuelve a una versión sin enlaces, se nota sin reiniciar", async () => {
+    const { s, puente } = await preparar();
+    const escritas = servicio(puente);
+    await escritas.refrescar();
+    expect(await escritas.comprobar(true)).toBe("lista");
+    s.funciones = [];
+    expect(await escritas.comprobar(true)).toBe("sin-enlaces");
+  });
+
   it("si sigue ocupada vale lo último que se supo, y nunca se pide actualizar", async () => {
     const { s, puente } = await preparar();
     const leerCuadernos = puente.cuadernos;

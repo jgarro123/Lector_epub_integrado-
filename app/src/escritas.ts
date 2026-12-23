@@ -133,18 +133,20 @@ export class Escritas {
   async comprobar(conEnlace = false): Promise<EstadoLasNotas> {
     if (!this.puente) return "error";
     const estado = await this.puente.comprobar().catch(fallo);
-    if (estado !== "lista" || !conEnlace || this.conEnlaces) return estado;
+    if (estado !== "lista" || !conEnlace) return estado;
     await this.lista;
-    // Pudo actualizarse sin cerrar MI lector: se vuelve a preguntar antes de decir que no.
+    // Se pregunta cada vez: Las notas pudo cambiar de versión sin cerrar MI lector, y una que no los
+    // admite abriría el cuaderno sin el enlace, como si todo hubiera ido bien.
     for (let intento = 0; ; intento++) {
       try {
         this.conEnlaces = (await this.puente.cuadernos()).funciones.includes(ENLACES);
         return this.conEnlaces ? "lista" : "sin-enlaces";
       } catch (error) {
         if (!(error instanceof Ocupada)) return fallo(error);
-        // Sigue ocupada: vale lo último que se supo. Si alguna vez mostró un enlace, los admite. Si no,
+        // Ocupada: vale lo último que se supo. Si alguna vez mostró un enlace, los admite. Si no,
         // no se puede asegurar que haga falta actualizarla, así que tampoco se pide.
-        if (intento >= 2) return this.huboEnlaces() ? "lista" : "ocupada";
+        if (this.conEnlaces || this.huboEnlaces()) return "lista";
+        if (intento >= 2) return "ocupada";
         await new Promise(r => setTimeout(r, this.espera / 3));
       }
     }

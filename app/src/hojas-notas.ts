@@ -19,6 +19,18 @@ type EnOrden = (accion: () => Promise<void>) => Promise<void>;
 export const NOMBRE_CUADERNO = "Cuaderno del libro";
 export const nombreDelCapitulo = (c: Capitulo) => nombreDeCapitulo(c.posicion, c.total, c.etiqueta);
 
+/**
+ * Guarda hasta que no quede nada por guardar. Mientras la base de datos escribe se pueden teclear más
+ * letras: quien después vaya a cerrar el editor o a cambiar su texto las borraría sin que nadie se entere.
+ */
+export async function guardarHastaElFinal(editor: HTMLTextAreaElement, guardar: () => Promise<void>) {
+  let antes: string;
+  do {
+    antes = editor.value;
+    await guardar();
+  } while (editor.value !== antes);
+}
+
 /** Lo que estas hojas le piden a PantallaNotas. */
 export interface AccionesHojas {
   enOrden: EnOrden;
@@ -83,7 +95,7 @@ export class HojasNotas {
       if (!this.texto?.nota || this.capitulo.hidden) return;
       // Las últimas letras pueden no estar guardadas todavía, y «Deshacer» debe devolverlas también.
       // Si se acaba de vaciar el texto, mejor recuperar lo que había.
-      if (this.editorCapitulo.value.trim()) await this.guardar();
+      if (this.editorCapitulo.value.trim()) await this.guardarTodo();
       const borrada = await quitarNota((await this.texto.nota).id);
       this.texto = undefined;
       await this.cerrar();
@@ -316,7 +328,7 @@ export class HojasNotas {
   private async borrarEntrada(fila: HTMLLIElement) {
     if (this.entrada?.fila !== fila) return;
     // «Deshacer» devuelve también las últimas letras. Si se acaba de vaciar, vuelve lo que había.
-    if (this.entrada.editor.value.trim()) await this.guardarEntrada();
+    if (this.entrada.editor.value.trim()) await guardarHastaElFinal(this.entrada.editor, () => this.guardarEntrada());
     const borrada = await quitarNota(this.entrada.nota.id);
     this.entrada = undefined;
     fila.remove();
@@ -329,7 +341,7 @@ export class HojasNotas {
     const { fila, nota, editor } = this.entrada;
     // Una entrada enlazada no se borra por quedarse sin texto: su cita, o su tinta, sigue diciendo algo.
     if (esEntradaEnlazada(nota) || !estaVacia({ ...nota, contenido: editor.value }, this.escritas.conTinta(nota))) {
-      await this.guardarEntrada();
+      await guardarHastaElFinal(editor, () => this.guardarEntrada());
       fila.replaceWith(this.crearFila(this.entrada.nota));
     } else {
       // Mientras escribe puede vaciarla para empezar de nuevo. Solo cerrar confirma el borrado.
@@ -366,8 +378,12 @@ export class HojasNotas {
     else await this.guardar();
   }
 
+  private guardarTodo() {
+    return guardarHastaElFinal(this.editorCapitulo, () => this.guardar());
+  }
+
   async cerrar() {
-    await this.guardar();
+    await this.guardarTodo();
     await this.terminarEntrada();
     this.texto = undefined;
     this.cfiCapitulo = undefined;

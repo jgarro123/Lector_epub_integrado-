@@ -31,6 +31,37 @@ const guardadas = (page: Page) => page.evaluate(() => new Promise<Nota[]>((listo
 const textos = async (page: Page) => (await guardadas(page)).filter(n => n.contenido)
   .map(n => (n.tipo === "nota_libro" ? n.capituloCfi ? "capitulo" : "libro" : n.tipo) + ": " + n.contenido).sort();
 
+/**
+ * Una base de datos que no contesta hasta que se la suelta. Así lo tecleado mientras se guarda cae
+ * siempre dentro de la espera, vaya el equipo rápido o lento.
+ */
+async function retenerBD(page: Page) {
+  await page.evaluate(() => {
+    const propio = Object.getOwnPropertyDescriptor(IDBRequest.prototype, "onsuccess")!;
+    const estado = { esperando: 0, soltar: () => {} };
+    const suelta = new Promise<void>(listo => { estado.soltar = listo; });
+    Object.assign(window, { retenida: estado });
+    Object.defineProperty(IDBOpenDBRequest.prototype, "onsuccess", {
+      configurable: true,
+      set(this: IDBOpenDBRequest, atender: (ev: Event) => void) {
+        propio.set!.call(this, (ev: Event) => {
+          estado.esperando++;
+          void suelta.then(() => atender.call(this, ev));
+        });
+      },
+    });
+  });
+  const retenida = () => page.evaluate(() => (window as unknown as { retenida: { esperando: number } }).retenida.esperando);
+  return {
+    /** Ya hay algo esperando para leer o guardar. */
+    esperar: () => expect.poll(retenida).toBeGreaterThan(0),
+    soltar: () => page.evaluate(() => {
+      delete (IDBOpenDBRequest.prototype as { onsuccess?: unknown }).onsuccess;
+      (window as unknown as { retenida: { soltar(): void } }).retenida.soltar();
+    }),
+  };
+}
+
 const tocarMarca = (page: Page) => page.locator("foliate-view").evaluate(async el => {
   const doc = (el as Vista).lastLocation.range.startContainer.ownerDocument!;
   await doc.fonts.ready;
@@ -66,6 +97,81 @@ test.describe("lo tecleado", () => {
     // Elegir un cuaderno y no escribir nada no deja una entrada en blanco.
     await paginaLimpia(page);
     expect((await guardadas(page)).filter(n => n.tipo === "nota_libro")).toHaveLength(1);
+  });
+
+  test("lo tecleado mientras se cambia de destino queda en el nuevo", async ({ page }) => {
+    await notaNueva(page);
+    let bd = await retenerBD(page);
+    await destino(page, "libro").click();
+    await bd.esperar();
+    await editor(page).fill("Primeras letras");
+    await bd.soltar();
+    await expect(destino(page, "libro")).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => textos(page)).toEqual(["libro: Primeras letras"]);
+    await expect(editor(page)).toHaveValue("Primeras letras");
+
+    // También si ya había texto: se muda, y las letras nuevas van con él.
+    bd = await retenerBD(page);
+    await destino(page, "capitulo").click();
+    await bd.esperar();
+    await editor(page).fill("Primeras letras y más");
+    await bd.soltar();
+    await expect.poll(() => textos(page)).toEqual(["capitulo: Primeras letras y más"]);
+    await expect(editor(page)).toHaveValue("Primeras letras y más");
+  });
+
+  test("con texto en los dos sitios, lo tecleado durante el cambio no pisa ninguno", async ({ page }) => {
+    await notaNueva(page);
+    await destino(page, "libro").click();
+    await editor(page).fill("En el libro");
+    await expect.poll(() => textos(page)).toEqual(["libro: En el libro"]);
+    // El texto del subrayado llegó de otro dispositivo.
+    const [subrayado] = (await guardadas(page)).filter(n => n.tipo === "subrayado");
+    await page.evaluate(nota => new Promise<void>(listo => {
+      const bd = indexedDB.open("mi-lector");
+      bd.onsuccess = () => {
+        const tx = bd.result.transaction("notas", "readwrite");
+        tx.objectStore("notas").put(nota);
+        tx.oncomplete = () => { bd.result.close(); listo(); };
+      };
+    }), { ...subrayado, contenido: "Suelto" });
+    await page.reload();
+    await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
+    await tocarMarca(page);
+    await page.locator("#globo-contenido").click();
+    await expect(editor(page)).toHaveValue("En el libro");
+
+    // Nada se muda: esas letras son del texto que se estaba corrigiendo.
+    let bd = await retenerBD(page);
+    await destino(page, "suelta").click();
+    await bd.esperar();
+    await editor(page).fill("En el libro, y más");
+    await bd.soltar();
+    await expect(destino(page, "suelta")).toHaveAttribute("aria-pressed", "true");
+    await expect(editor(page)).toHaveValue("Suelto");
+    expect(await textos(page)).toEqual(["libro: En el libro, y más", "subrayado: Suelto"]);
+
+    // Desde un sitio en blanco, lo tecleado es para el destino y se añade a lo que tenía.
+    await editor(page).fill("");
+    await expect.poll(() => textos(page)).toEqual(["libro: En el libro, y más"]);
+    bd = await retenerBD(page);
+    await destino(page, "libro").click();
+    await bd.esperar();
+    await editor(page).fill("Otra idea");
+    await bd.soltar();
+    await expect.poll(() => textos(page)).toEqual(["libro: En el libro, y más\n\nOtra idea"]);
+  });
+
+  test("lo tecleado mientras se cierra la nota también se guarda", async ({ page }) => {
+    await notaNueva(page);
+    const bd = await retenerBD(page);
+    await editor(page).fill("Una idea");
+    await page.locator("#btn-cerrar-globo").click();
+    await bd.esperar();
+    await editor(page).fill("Una idea entera");
+    await bd.soltar();
+    await expect(globo(page)).toBeHidden();
+    expect(await textos(page)).toEqual(["subrayado: Una idea entera"]);
   });
 
   test("si no se puede guardar, el texto sigue en su sitio y a la vista", async ({ page }) => {

@@ -21,7 +21,7 @@ import { cargarNota, listarNotasDeLibro } from "./almacen";
 import { AvisoDeshacer } from "./aviso-deshacer";
 import { alGuardarCambio } from "./cola-sync";
 import { CajonLibro } from "./cajon-libro";
-import { HojasNotas, NOMBRE_CUADERNO, nombreDelCapitulo } from "./hojas-notas";
+import { guardarHastaElFinal, HojasNotas, NOMBRE_CUADERNO, nombreDelCapitulo } from "./hojas-notas";
 import { abrirHoja, cerrarHoja } from "./hojas";
 import { Marcadores, ubicacionMarcador } from "./marcadores";
 
@@ -53,6 +53,7 @@ export class PantallaNotas {
   private color?: string; // lo mismo con el color, mientras el libro esté abierto
   private abierta: Nota | null = null; // nota que muestra el globo
   private destino: Destino = "suelta"; // dónde se lee y se escribe: en ella misma o en un cuaderno
+  private entradaId?: string; // la entrada que enseña el globo, si está en un cuaderno
   private cfiTocado?: string; // puede ser una continuación en otro capítulo
   cerrando = false; // la nota ya no se ve, pero todavía se está guardando
   private desdeCajon = false; // al cerrarla se regresa al cajón
@@ -400,6 +401,9 @@ export class PantallaNotas {
   /** Lo que hay en un destino para la nota abierta. Una entrada no existe hasta que tiene algo. */
   private notaEn(destino: Destino): Nota | undefined {
     if (!this.abierta || destino === "suelta") return this.abierta ?? undefined;
+    // Si dos dispositivos crearon cada uno la suya, no se cambia de una a otra mientras se escribe.
+    const mostrada = destino === this.destino && this.entradaId ? this.cajon.obtener(this.entradaId) : undefined;
+    if (mostrada) return mostrada;
     return entradaDePasaje(this.cajon.todas(), this.abierta.id, destino);
   }
 
@@ -443,6 +447,7 @@ export class PantallaNotas {
       boton.setAttribute("aria-label", boton.textContent + (conNota ? ", con nota" : ""));
     });
     const actual = this.notaActual;
+    this.entradaId = destino === "suelta" ? undefined : actual?.id;
     const ver = $("btn-ver-cuaderno");
     ver.hidden = destino === "suelta" || !actual;
     ver.textContent = destino === "suelta" ? "" : VER_CUADERNO[destino];
@@ -460,18 +465,33 @@ export class PantallaNotas {
    */
   private async elegirDestino(destino: Destino) {
     if (!this.abierta || destino === this.destino) return;
-    const escribiendo = this.editando && document.activeElement === $("editor-nota");
+    const editor = $<HTMLTextAreaElement>("editor-nota");
     await this.guardarGlobo();
     const pasaje = this.abierta;
+    const guardado = this.notaActual?.contenido ?? "";
     const cuaderno = destino !== "suelta" ? destino : this.destino as Cuaderno;
     const cambiadas = await mudarNota({ ...this.lugar(cuaderno, pasaje), de: this.destino, a: destino },
       nota => this.escritas.puedeTenerTinta(nota), await this.dispositivo);
     this.incorporar(cambiadas);
     const mudado = cambiadas.find(n => n.id === pasaje.id);
     if (mudado) this.recordarPasaje(mudado);
+
+    // Lo que se tecleó mientras se guardaba está solo en el editor: no se puede repintar sin más.
+    let tecleado = this.editando && editor.value.trim() !== guardado;
+    if (tecleado && guardado && !cambiadas.length) {
+      // El texto se quedó donde estaba, y esas letras son parte de él.
+      await this.guardarTodo();
+      tecleado = false;
+    }
     this.destino = destino;
+    this.entradaId = undefined;
     if (cambiadas.length) this.recordarDestino();
-    this.mostrarNotaActual(escribiendo);
+    if (!tecleado) return this.mostrarNotaActual(this.editando && document.activeElement === editor);
+    // Se tocó el destino y se empezó a escribir: es para allí, sin perder lo que ya hubiera.
+    const alli = this.notaActual?.contenido;
+    if (alli && !cambiadas.length) editor.value = alli + "\n\n" + editor.value;
+    this.pintarDestino();
+    await this.guardarGlobo();
   }
 
   // El aviso de lo guardado puede llegar al cajón un instante después de que la operación termine, y
@@ -681,7 +701,7 @@ export class PantallaNotas {
 
   private async siguienteNota() {
     if (!this.abierta) return;
-    await this.guardarGlobo();
+    await this.guardarTodo();
     const notas = this.enPasaje(this.cfiTocado ?? this.abierta.ancla!.cfi);
     const indice = notas.findIndex((n) => n.id === this.abierta?.id);
     this.mostrarGlobo(notas[(indice + 1) % notas.length]);
@@ -691,6 +711,7 @@ export class PantallaNotas {
   // y basta tocarlo para editarlo.
   private mostrarGlobo(nota: Nota, opciones: { foco?: boolean; destino?: Destino } = {}) {
     this.abierta = nota;
+    this.entradaId = undefined;
     this.destino = opciones.destino ?? this.destinoInicial(nota);
     this.barra.hidden = true;
     const marcador = nota.tipo === "marcador";
@@ -748,6 +769,11 @@ export class PantallaNotas {
       if (this.hojas.visible) await this.hojas.alMoverse(this.lector.capituloActual());
       else await this.guardarGlobo();
     });
+  }
+
+  /** Antes de cerrar la nota o de enseñar otra. */
+  private guardarTodo() {
+    return guardarHastaElFinal($<HTMLTextAreaElement>("editor-nota"), () => this.guardarGlobo());
   }
 
   private async guardarGlobo() {
@@ -810,7 +836,7 @@ export class PantallaNotas {
   }
 
   private async cerrarEditores() {
-    await this.guardarGlobo();
+    await this.guardarTodo();
     await this.hojas.cerrar();
     this.cajon.alCerrar();
     this.marcadores.cerrar();
@@ -818,6 +844,7 @@ export class PantallaNotas {
     this.barra.hidden = true;
     this.abierta = null;
     this.destino = "suelta";
+    this.entradaId = undefined;
     this.hojaGlobo.vaciar();
     this.cfiTocado = undefined;
     this.desdeCajon = false;
@@ -842,7 +869,7 @@ export class PantallaNotas {
   private async borrarAbierta() {
     // Las últimas letras pueden no estar guardadas todavía, y «Deshacer» debe devolverlas también.
     // Si se acaba de vaciar el texto, mejor recuperar lo que había.
-    if ($<HTMLTextAreaElement>("editor-nota").value.trim()) await this.guardarGlobo();
+    if ($<HTMLTextAreaElement>("editor-nota").value.trim()) await this.guardarTodo();
     const entrada = this.destino === "suelta" ? undefined : this.notaActual;
     if (entrada) {
       // Se borra lo que se está viendo. El subrayado se queda en el libro.
