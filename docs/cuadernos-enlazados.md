@@ -73,7 +73,10 @@ Los cuadernos ya existen: `milector-general-{libroId}` y `milector-capitulo-{cla
 **Sigue siendo el contrato 1.** MI lector deja de leer las hojas si `contrato` no es exactamente 1, así que subirlo dejaría ciegas a las versiones ya instaladas. Se añade de forma opcional, como la portada.
 
 ### 5.1 Saber si Las notas lo admite
-`/notas` añade a los extras del cursor `funciones`, un texto con nombres separados por comas. Con `enlaces` presente, se puede usar lo de abajo. Sin él, MI lector pide actualizar Las notas al elegir un cuaderno a mano, y lo tecleado funciona igual.
+`/notas` añade a los extras del cursor `funciones`, un texto con nombres separados por comas. Con `enlaces` presente, se puede usar lo de abajo. MI lector lo comprueba **antes** de abrir: una versión sin `enlaces` ignoraría los datos nuevos y abriría el cuaderno sin enlace.
+
+- **Sin `enlaces`,** el lápiz de un cuaderno lo explica y ofrece teclear o usar «Suelta». No pide actualizar, porque la versión que lo admite puede no haber salido. Elegir «Capítulo» o «Libro» para teclear funciona igual.
+- **Si `/notas` responde «ocupada»,** vale lo último que se supo. Si nunca se supo, se pide esperar un momento.
 
 ### 5.2 Ida: `ABRIR_NOTA`
 Con `tipo` `general` o `capitulo`, dos datos opcionales más, que van juntos:
@@ -85,19 +88,23 @@ Con `tipo` `general` o `capitulo`, dos datos opcionales más, que van juntos:
 
 - Si el cuaderno ya tiene ese `enlaceId`, se abre en su página y se señala. No se crea otro ni se cambia su texto.
 - Si no, se añade el enlace en un sitio libre, sin tapar nada escrito, y se deja lista esa parte para escribir. Dónde exactamente lo decide Las notas.
-- Añadir el enlace, y el cuaderno o la página si faltan, es una sola escritura. Se puede deshacer.
+- **No es una sola escritura:** en Las notas el cuaderno y la hoja son archivos distintos. La garantía es que un corte no deja nada a medias y que repetir la petición no duplica. MI lector no da por puesto un enlace hasta verlo en la consulta de §5.4.
+- Añadirlo se puede deshacer. Si Juan borra el enlace en Las notas, pedirlo otra vez lo crea de nuevo.
 - Si está en la papelera, ofrece restaurar, como en `docs/nota-escrita.md` §4.2.
 
 ### 5.3 Vuelta: `VER_NOTA`
-Tocar el enlace guarda y lanza `VER_NOTA` con los datos de siempre más `enlaceId`. MI lector busca esa entrada y salta a su `ancla`, también si se borró, porque el borrado conserva su lugar. Si no la conoce, abre el libro y lo explica. «Volver al libro» y el gesto de atrás llevan también el `enlaceId` con el que se abrió el cuaderno. Debe distinguirse un toque de seguir escribiendo encima.
+Tocar el enlace guarda y lanza `VER_NOTA` con los datos de siempre más `enlaceId`. MI lector busca esa entrada y salta a su `ancla`, también si se borró, porque el borrado conserva su lugar. Si no la conoce, abre el libro y lo explica. «Volver al libro» y el gesto de atrás llevan también el `enlaceId` con el que se abrió el cuaderno. El toque es con el dedo; el lápiz siempre escribe encima.
+
+El enlace guarda su `libroId`. Si Juan lo copia a otro cuaderno, el `cuadernoId` puede no estar en el índice de MI lector (Las notas manda entonces el general de ese libro): se busca primero por `enlaceId` y después por `libroId`.
 
 ### 5.4 Leer los enlaces
-Consulta nueva: `/notas/{cuadernoId}/enlaces`, con las columnas `enlaceId`, `paginaId`, `izquierda`, `arriba`, `ancho` y `alto`. Las cuatro últimas son fracciones de 0 a 1 de la imagen de la página. «Ocupado» y la seguridad, igual que las demás.
+Consulta nueva: `/notas/{cuadernoId}/enlaces`, con las columnas `enlaceId`, `paginaId`, `izquierda`, `arriba`, `ancho`, `alto` y `estado` (`activa` o `papelera`). Las medidas son fracciones de 0 a 1 de la imagen completa, con los márgenes de una página ampliada; lo que se sale se recorta, y un enlace que queda entero fuera no aparece. MI lector no lee `estado`: es el de su página, que ya conoce. «Ocupado» y la seguridad, igual que las demás.
 
 Con eso MI lector pone una zona que se puede tocar sobre la imagen, y **el enlace también funciona en el PC y el celular**. Las zonas viajan en el índice `escritas/{dispositivoId}.json`, en un campo opcional de cada página.
 
 - El dibujo del enlace forma parte de la imagen y de la `marca`: añadirlo, moverlo o quitarlo la cambia.
 - Una página con un enlace cuenta como escrita, aunque no tenga trazos.
+- **Puede haber copias con el mismo `enlaceId`.** Vienen todas, primero las de hojas activas y en orden de lectura. La página de una entrada es la primera; en la imagen se pueden tocar todas.
 - Un cuaderno sin enlaces devuelve un cursor vacío, no un error.
 - Con `enlaceId` no se envía `cita`: ya va en `enlaceTexto`.
 - Un enlace que falta no significa que se borró: rige la regla de §4.4 de `docs/nota-escrita.md`.

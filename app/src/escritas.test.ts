@@ -271,6 +271,32 @@ describe("escribir a mano en un cuaderno", () => {
     expect(await escritas.comprobar(true)).toBe("lista");
   });
 
+  it("si sigue ocupada vale lo último que se supo, y nunca se pide actualizar", async () => {
+    const { s, puente } = await preparar();
+    const leerCuadernos = puente.cuadernos;
+    puente.cuadernos = async () => { throw new Ocupada(); };
+    expect(await servicio(puente).comprobar(true)).toBe("ocupada");
+    puente.cuadernos = leerCuadernos;
+    await servicio(puente).refrescar(); // en esta sesión llegó a mostrar un enlace
+    puente.cuadernos = async () => { throw new Ocupada(); };
+    const otraSesion = servicio(puente);
+    await otraSesion.preparadas();
+    expect(await otraSesion.comprobar(true)).toBe("lista");
+    expect(s.pedidas).toEqual([]);
+  });
+
+  it("una etiqueta copiada en la hoja de un pasaje también se puede tocar, sin quedarse con la entrada", async () => {
+    const { s, puente, entrada } = await preparar();
+    const suya = await crearEscrita(pasaje);
+    s.cuadernos = [{ cuadernoId: suya.cuadernoId, estado: "activa", marca: "a" }];
+    s.paginas[suya.cuadernoId] = [pagina("suelta")];
+    s.enlaces = [{ paginaId: "suelta", enlaceId: entrada.id, ...zona }];
+    const escritas = servicio(puente);
+    await escritas.refrescar();
+    expect(escritas.paginas(pasaje)[0].enlaces).toEqual([{ enlaceId: entrada.id, ...zona }]);
+    expect(escritas.conTinta(entrada)).toBe(false);
+  });
+
   it("ocupada, vuelve a preguntar; si los enlaces fallan, las imágenes llegan igual y se reintenta", async () => {
     const { s, puente, entrada } = await preparar();
     const cuadernos = puente.cuadernos;

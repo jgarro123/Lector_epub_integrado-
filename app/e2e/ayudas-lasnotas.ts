@@ -12,7 +12,7 @@ export interface Simulada {
   ocupada: number; // cuántas imágenes responderá «ocupada» antes de entregarlas
   cuadernos: Record<string, { estado: string; marca: string; paginas: PaginaSimulada[] }>;
   funciones: string; // lo que esta versión añade al acuerdo original
-  enlaces: Record<string, { paginaId: string; enlaceId: string; izquierda: number; arriba: number; ancho: number; alto: number }[]>;
+  enlaces: Record<string, { paginaId: string; enlaceId: string; izquierda: number; arriba: number; ancho: number; alto: number; estado: string }[]>;
   pedidas: {
     tipo: string; cuadernoId: string; libroId: string; yaVista: boolean; libro: string; nombre: string;
     cita?: string; portada?: string; enlaceId?: string; enlaceTexto?: string;
@@ -58,7 +58,7 @@ export async function simularLasNotas(page: Page) {
               const suyos = s.enlaces[datos.cuadernoId!] ??= [];
               if (datos.enlaceId && !suyos.some((l: { enlaceId: string }) => l.enlaceId === datos.enlaceId)) {
                 const c = s.cuadernos[datos.cuadernoId!];
-                suyos.push({ paginaId: c.paginas[0].paginaId, enlaceId: datos.enlaceId, izquierda: 0.1, arriba: 0.1 + suyos.length * 0.2, ancho: 0.8, alto: 0.1 });
+                suyos.push({ paginaId: c.paginas[0].paginaId, enlaceId: datos.enlaceId, izquierda: 0.1, arriba: 0.1 + suyos.length * 0.2, ancho: 0.8, alto: 0.1, estado: "activa" });
                 c.marca = "enlace" + suyos.length;
                 Object.assign(c.paginas[0], { escrita: true, marca: c.marca, tono: "#ddddee" });
               }
