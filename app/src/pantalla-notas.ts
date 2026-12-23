@@ -157,6 +157,8 @@ export class PantallaNotas {
     );
     // Tocar el texto de una nota lo vuelve editable.
     $("globo-contenido").addEventListener("click", () => this.abrirEditor(true));
+    // Cambiar el color mientras se escribe no quita el cursor ni esconde el teclado.
+    $("colores-globo").addEventListener("mousedown", ev => ev.preventDefault());
     // Mientras se escribe, se guarda poco después de la última tecla.
     document.addEventListener("input", (ev) => {
       if (!(ev.target instanceof HTMLTextAreaElement) || !ev.target.closest("#globo-nota, .hoja-notas")) return;
@@ -487,7 +489,7 @@ export class PantallaNotas {
 
   // Sin texto, el globo abre directamente el editor; con texto, lo muestra con formato
   // y basta tocarlo para editarlo.
-  private mostrarGlobo(nota: Nota, opciones: { editar?: boolean; foco?: boolean } = {}) {
+  private mostrarGlobo(nota: Nota, opciones: { foco?: boolean } = {}) {
     this.limpiarAviso();
     this.abierta = nota;
     this.barra.hidden = true;
@@ -495,25 +497,27 @@ export class PantallaNotas {
     $("globo-cita").textContent = marcador ? ubicacionMarcador(nota) : nota.ancla?.cita ?? "";
     this.globo.setAttribute("aria-label", marcador ? "Marcador de página" : "Nota");
     $<HTMLTextAreaElement>("editor-nota").placeholder = marcador ? "Nota opcional del marcador…" : "Escribe tu nota… se guarda sola";
-    this.globo.style.setProperty("--color-nota", nota.color ?? "");
     this.globo.dataset.tipo = nota.tipo;
     this.globo.classList.toggle("de-claude", nota.autor === "claude");
     const grupo = marcador ? [nota] : this.enPasaje(this.cfiTocado ?? nota.ancla!.cfi);
     this.globo.toggleAttribute("data-varias", grupo.length > 1);
     $("globo-navegacion").hidden = grupo.length < 2;
     $("globo-contador").textContent = `${grupo.findIndex((n) => n.id === nota.id) + 1} de ${grupo.length}`;
-    if (nota.color) {
-      void this.pintarColores($("colores-globo"), (color) => this.cambiarAbierta({ color }), nota.color);
-      this.pintarEstilos($("estilos-globo"), nota.estilo ?? "fondo", (estilo) => this.cambiarAbierta({ estilo }));
-    } else {
-      $("estilos-globo").replaceChildren();
-    }
+    this.pintarAspecto(nota);
     this.globo.toggleAttribute("data-sin-color", !nota.color);
     $("btn-borrar-nota").textContent = marcador ? "Quitar marcador" : "Borrar";
     this.mostrarHojaEscrita(nota);
     abrirHoja(this.globo);
-    if (opciones.editar || opciones.foco || !nota.contenido) this.abrirEditor(Boolean(opciones.foco));
+    if (opciones.foco || !nota.contenido) this.abrirEditor(Boolean(opciones.foco));
     else this.mostrarTexto(nota.contenido);
+  }
+
+  /** El color y el estilo de la nota en su ficha: la cita, los tampones y los botones de estilo. */
+  private pintarAspecto(nota: Nota) {
+    this.globo.style.setProperty("--color-nota", nota.color ?? "");
+    if (!nota.color) return $("estilos-globo").replaceChildren();
+    void this.pintarColores($("colores-globo"), (color) => this.cambiarAbierta({ color }), nota.color);
+    this.pintarEstilos($("estilos-globo"), nota.estilo ?? "fondo", (estilo) => this.cambiarAbierta({ estilo }));
   }
 
   // Muestra la nota ya formateada. Breve: globo; larga (más de ~280 caracteres o varios párrafos): ficha.
@@ -617,12 +621,13 @@ export class PantallaNotas {
     void this.enOrden(async () => {
       if (!this.abierta?.color) return;
       if (cambios.color) this.color = cambios.color;
-      const seguirEditando = this.editando;
       await this.guardarGlobo();
       const editada = await cambiarNota(this.abierta.id, cambios);
       this.notas.set(editada.id, editada);
+      this.abierta = editada;
+      // Solo cambia el aspecto. Volver a abrir la ficha borraría lo que se escribió mientras se guardaba.
+      this.pintarAspecto(editada);
       await this.actualizarMarcas(editada);
-      this.mostrarGlobo(editada, { editar: seguirEditando });
     });
   }
 

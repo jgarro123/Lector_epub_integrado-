@@ -163,11 +163,14 @@
         <textarea id="editor-nota" rows="5" placeholder="Escribe tu nota… se guarda sola"></textarea>
       </div>
       <div class="acciones">
-        <div id="colores-globo" class="colores"></div>
-        <label class="color-amplio" title="Más colores">+<input id="color-amplio-globo" type="color" /></label>
         <div id="estilos-globo" class="estilos"></div>
         <button id="btn-borrar-nota">Borrar</button>
         <button id="btn-cerrar-globo" aria-label="Cerrar la nota">✕</button>
+      </div>
+      <!-- Siempre a la vista, por larga que sea la nota: cambiar el color es lo que más se usa. -->
+      <div class="colores-fijos">
+        <div id="colores-globo" class="colores"></div>
+        <label class="color-amplio" title="Más colores">+<input id="color-amplio-globo" type="color" /></label>
       </div>
     </section>
 

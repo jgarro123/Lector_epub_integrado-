@@ -839,7 +839,24 @@ body[data-vista="lector"] #barra-seleccion:not([hidden]) {
 #editor-nota::placeholder { color: var(--tenue); font-style: italic; }
 
 #globo-nota .acciones { display: flex; flex-wrap: wrap; gap: var(--e2); align-items: center; }
-#globo-nota > .acciones { margin-top: var(--e4); padding-top: var(--e3); border-top: 1px dashed var(--borde); }
+#globo-nota > .acciones { flex: none; margin-top: auto; padding-block: var(--e2); }
+#globo-nota > :is(#globo-contenido, #edicion-nota) { flex: none; margin-bottom: var(--e3); }
+/* Los colores no se desplazan con la nota. Van al pie porque la ficha crece hacia arriba: ese borde
+   no se mueve cuando termina de cargar una hoja escrita a mano. */
+#globo-nota > .colores-fijos {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  margin: 0 calc(-1 * var(--e5));
+  padding: var(--e1) var(--e5);
+  background: var(--superficie);
+  border-top: 1px dashed var(--borde);
+}
+#globo-nota:not([data-sin-color]) { padding-bottom: 0; scroll-padding-bottom: 72px; } /* lo que se escribe no queda detrás */
 #globo-nota .color-paleta,
 #globo-nota .color-amplio { width: 30px; height: 30px; }
 #globo-nota .estilo-marca { min-height: 30px; font-size: 14px; padding: 0 var(--e2); }
@@ -990,7 +1007,7 @@ html[data-modo="oscuro"] foliate-view { --overlayer-highlight-opacity: 0.3; --ov
    ============================================================================================= */
 
 /* ---------- Globo: variantes ---------- */
-#globo-nota[data-sin-color] :is(.colores, .color-amplio, .estilos) { display: none; }
+#globo-nota[data-sin-color] :is(.colores-fijos, .estilos) { display: none; }
 #globo-nota[data-sin-color] #globo-cita { background: none; }
 #globo-nota[data-tipo="nota_margen"]:not(.de-claude)::before { content: "Al margen"; }
 #globo-nota[data-tipo="marcador"]::before { content: "Marcador"; }
