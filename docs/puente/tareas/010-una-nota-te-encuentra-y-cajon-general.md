@@ -1,6 +1,6 @@
 # 010 · Una nota te encuentra y el cajón general
 
-Estado: en curso (Claude, sesión de experiencia, por encargo de Juan del 2026-12-23): el fichero está programado; faltan las pruebas conjuntas
+Estado: hecha (Claude, sesión de experiencia, 2026-12-23; unida y verificada para la 0.10.0; falta probarla en la tablet)
 Rama: `claude/cajon-general`. Las pruebas se escriben, pero las ejecuta la sesión coordinadora (CLAUDE.md)
 Integrar: sí
 Publicar: no

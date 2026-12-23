@@ -1,6 +1,6 @@
 # 008 · Biblioteca: buscar, ordenar y ficha del libro
 
-Estado: en curso (Claude, sesión «Biblioteca», por encargo de Juan del 2026-12-23): código y pruebas entregados; falta que la coordinadora ejecute `verificar`
+Estado: hecha (Claude, sesión «Biblioteca», 2026-12-23; unida y verificada para la 0.10.0; falta probarla en la tablet)
 Rama: la de esa sesión. Las pruebas se escriben, pero las ejecuta la sesión coordinadora (CLAUDE.md)
 Integrar: sí
 Publicar: no
