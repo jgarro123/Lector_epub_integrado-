@@ -5,7 +5,7 @@ import { detectarPlataforma } from "./actualizaciones";
 import { CONTRATO, type EnlaceEscrito, type EstadoEscrita, type TipoEscrita } from "./core/escritas";
 
 /** Por qué no se pudo usar Las notas. "lista" significa que todo está en orden. */
-export type EstadoLasNotas = "lista" | "sin-enlaces" | "no-instalada" | "antigua" | "desconocida" | "error";
+export type EstadoLasNotas = "lista" | "sin-enlaces" | "ocupada" | "no-instalada" | "antigua" | "desconocida" | "error";
 
 export interface Peticion {
   tipo: TipoEscrita;
@@ -108,7 +108,9 @@ export function puenteConLasNotas(): LasNotas | undefined {
 
 export const EXPLICACION: Record<Exclude<EstadoLasNotas, "lista">, string> = {
   "no-instalada": "Para escribir a mano hace falta la app Las notas en esta tablet.",
-  "sin-enlaces": "Actualiza Las notas para escribir a mano en un cuaderno. Mientras tanto puedes teclear aquí o elegir «Suelta».",
+  // No dice «actualiza»: la versión que lo admite puede no haber salido todavía.
+  "sin-enlaces": "Tu versión de Las notas todavía no escribe a mano en los cuadernos desde aquí. Puedes teclear la nota, o elegir «Suelta» para usar el lápiz.",
+  ocupada: "Las notas está terminando de guardar. Vuelve a tocar el lápiz en un momento.",
   antigua: "Actualiza Las notas para poder escribir a mano desde aquí.",
   desconocida: "La app Las notas de esta tablet no es la original. No se le envió nada.",
   error: "No se pudo abrir Las notas. Vuelve a intentarlo.",

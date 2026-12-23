@@ -24,7 +24,7 @@ export interface PaginaEscrita {
   marca: string; // cambia si cambia algo visible. Solo se compara por igualdad
   escrita: boolean; // false: la hoja existe, pero nunca se escribió en ella
   estado: EstadoEscrita;
-  enlaces?: EnlaceEscrito[]; // solo en los cuadernos del capítulo y del libro
+  enlaces?: EnlaceEscrito[]; // puede haber copias del mismo, y en cualquier hoja: todas se tocan
 }
 
 /** Lo que MI lector sabe de una hoja. La tinta original vive en Las notas. */
@@ -90,10 +90,16 @@ export function esSuHoja(e: Omit<Escrita, "marca">, nota: Nota): boolean {
   return e.libroId === nota.libroId && (nota.capituloCfi ? e.tipo === "capitulo" && e.cfi === nota.capituloCfi : e.tipo === "general");
 }
 
-/** De esa hoja, lo que es de la nota. De una entrada enlazada, solo las páginas donde está su enlace. */
+/**
+ * De esa hoja, lo que es de la nota. De una entrada enlazada, la página de su enlace. En Las notas se
+ * puede copiar la etiqueta: entonces vale la primera que no esté en la papelera, la misma que abre el lápiz.
+ */
 export function paginasDeLaNota<P extends PaginaEscrita>(e: Omit<Escrita, "marca" | "paginas"> & { paginas: P[] }, nota: Nota): P[] {
   if (!esSuHoja(e, nota)) return [];
-  return esEntradaEnlazada(nota) ? e.paginas.filter(p => p.enlaces?.some(l => l.enlaceId === nota.id)) : e.paginas;
+  if (!esEntradaEnlazada(nota)) return e.paginas;
+  const suyas = e.paginas.filter(p => p.enlaces?.some(l => l.enlaceId === nota.id));
+  const pagina = suyas.find(p => p.estado === "activa") ?? suyas[0];
+  return pagina ? [pagina] : [];
 }
 
 /** Las páginas que se muestran: con algo escrito y fuera de la papelera. */

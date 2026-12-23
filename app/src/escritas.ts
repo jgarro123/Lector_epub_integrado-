@@ -125,18 +125,26 @@ export class Escritas {
     return await cargarHoja(paginaId) ?? cargarHojaRecibida(paginaId);
   }
 
+  private huboEnlaces() {
+    return [...this.porId.values()].some(e => e.paginas.some(p => p.enlaces?.length));
+  }
+
   /** `conEnlace`: además debe saber poner un enlace en la hoja de un cuaderno. */
   async comprobar(conEnlace = false): Promise<EstadoLasNotas> {
     if (!this.puente) return "error";
     const estado = await this.puente.comprobar().catch(fallo);
     if (estado !== "lista" || !conEnlace || this.conEnlaces) return estado;
+    await this.lista;
     // Pudo actualizarse sin cerrar MI lector: se vuelve a preguntar antes de decir que no.
     for (let intento = 0; ; intento++) {
       try {
         this.conEnlaces = (await this.puente.cuadernos()).funciones.includes(ENLACES);
         return this.conEnlaces ? "lista" : "sin-enlaces";
       } catch (error) {
-        if (!(error instanceof Ocupada) || intento >= 2) return fallo(error);
+        if (!(error instanceof Ocupada)) return fallo(error);
+        // Sigue ocupada: vale lo último que se supo. Si alguna vez mostró un enlace, los admite. Si no,
+        // no se puede asegurar que haga falta actualizarla, así que tampoco se pide.
+        if (intento >= 2) return this.huboEnlaces() ? "lista" : "ocupada";
         await new Promise(r => setTimeout(r, this.espera / 3));
       }
     }
@@ -245,8 +253,9 @@ export class Escritas {
     const imagenes = new Map<string, Blob>();
     let completa = true, ocupada = false;
     const leidas = await puente.paginas(e.cuadernoId);
-    const enlaces = this.conEnlaces && e.tipo !== "pasaje" ? await this.leerEnlaces(puente, e.cuadernoId) : undefined;
-    if (!enlaces && this.conEnlaces && e.tipo !== "pasaje") completa = false;
+    // También en la hoja de un pasaje: allí se pudo copiar la etiqueta de un cuaderno.
+    const enlaces = this.conEnlaces ? await this.leerEnlaces(puente, e.cuadernoId) : undefined;
+    if (!enlaces && this.conEnlaces) completa = false;
     for (const leida of leidas) {
       const { paginaId, marca, estado } = leida;
       const anterior = antes.get(paginaId);

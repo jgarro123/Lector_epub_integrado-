@@ -262,12 +262,37 @@ test.describe("a mano, en la tablet", () => {
     await expect(page.locator("body")).toHaveAttribute("data-vista", "lector");
   });
 
+  test("con copias del enlace todas se tocan, y una llevada a otro cuaderno vuelve igual a su pasaje", async ({ page }) => {
+    await notaNueva(page);
+    await destino(page, "capitulo").click();
+    await lapiz(page).click();
+    await expect.poll(async () => (await pedidas(page)).length).toBe(1);
+    const [{ cuadernoId, libroId, enlaceId }] = await pedidas(page);
+    await enLasNotas(page, s => {
+      const [primera] = s.enlaces[cuadernoId];
+      s.enlaces[cuadernoId].push({ ...primera, arriba: 0.7 });
+    });
+    await volver(page);
+    await expect(globo(page).locator(".paginas-escritas img")).toHaveCount(1);
+    await expect(globo(page).locator(".zona-enlace")).toHaveCount(2);
+    await globo(page).locator(".zona-enlace").last().click();
+    await expect(globo(page)).toBeHidden();
+
+    // Las notas manda el cuaderno general del libro si la etiqueta está en uno que MI lector no conoce.
+    await irACapitulo(page, 3);
+    await enLasNotas(page, s => { s.vuelta = { cuadernoId: "milector-general-" + libroId, libroId, enlaceId }; });
+    await page.reload();
+    await expect(globo(page)).toBeVisible();
+    await expect(page.locator("#progreso")).toContainText("Capítulo 1");
+    await expect(destino(page, "capitulo")).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("con una versión de Las notas que no sabe de enlaces se explica y se puede teclear", async ({ page }) => {
     await enLasNotas(page, s => { s.funciones = ""; });
     await notaNueva(page);
     await destino(page, "capitulo").click();
     await lapiz(page).click();
-    await expect(page.locator("#aviso-escritas")).toContainText("Actualiza Las notas");
+    await expect(page.locator("#aviso-escritas")).toContainText("Puedes teclear la nota, o elegir «Suelta»");
     expect(await pedidas(page)).toHaveLength(0);
     expect((await guardadas(page)).map(n => n.tipo)).toEqual(["subrayado"]);
     await editor(page).fill("Mi idea");

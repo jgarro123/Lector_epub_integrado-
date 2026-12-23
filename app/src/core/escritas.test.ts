@@ -113,10 +113,14 @@ describe("la hoja de una entrada con enlace", () => {
     expect([esDeLaNota(delCapitulo, cap), esDeLaNota(general, libro)]).toEqual([false, false]);
   });
 
-  it("solo son suyas las páginas donde está su enlace", async () => {
+  it("solo es suya la página donde está su enlace", async () => {
     const una = entrada("libro");
     const hoja = { ...await crearEscrita(una), paginas: [pagina("a", "otra"), pagina("b", "otra", una.id), pagina("c")] };
     expect(paginasDeLaNota(hoja, una).map(p => p.paginaId)).toEqual(["b"]);
+    // Con copias de la etiqueta vale la primera, y antes una hoja activa que una de la papelera.
+    const copias = { ...hoja, paginas: [{ ...pagina("x", una.id), estado: "papelera" as const }, pagina("y", una.id, una.id), pagina("z", una.id)] };
+    expect(paginasDeLaNota(copias, una).map(p => p.paginaId)).toEqual(["y"]);
+    expect(paginasDeLaNota({ ...copias, paginas: copias.paginas.slice(0, 1) }, una).map(p => p.paginaId)).toEqual(["x"]);
     expect(paginasDeLaNota(hoja, crearEntradaCuaderno({ ...datos, id: idNotaGeneral(libroId) }))).toHaveLength(3);
   });
 
