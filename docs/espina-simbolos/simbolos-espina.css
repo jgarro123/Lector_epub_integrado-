@@ -1,0 +1,40 @@
+/* ---------- Lo escrito a mano: tres símbolos en la vista general ---------- */
+/* «.pez svg» coloca el dibujo grande de la espina; los símbolos no deben heredarlo. */
+#espina svg.mano {
+  position: static; inset: auto; flex: none; display: block; overflow: visible;
+  width: var(--lado-mano, 16px); height: var(--lado-mano, 16px); color: var(--tinta); fill: currentColor;
+}
+#espina .tel svg.mano { width: var(--lado-mano, 13px); height: var(--lado-mano, 13px); }
+#espina svg.mano .contorno { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+
+/* En la punta de su barra. El botón es mucho mayor que el dibujo: llega desde la barra hasta las fichas. */
+#espina .simbolo {
+  position: absolute; display: flex; justify-content: center; align-items: flex-end; box-sizing: border-box;
+  padding: 0 0 11px; cursor: pointer; touch-action: none;
+}
+#espina .simbolo.abajo { align-items: flex-start; padding: 11px 0 0; }
+/* Un cerco del color del papel: los hilos pasan por detrás y no se pegan a la silueta. */
+#espina .simbolo svg.mano path:not(.contorno) { stroke: var(--papel); stroke-width: 2.4; paint-order: stroke; }
+#espina .simbolo svg.mano .contorno { fill: var(--papel); }
+#espina .simbolo:hover svg.mano { transform: scale(1.15); }
+#espina .simbolo:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+
+/* La pestaña de la nota de capítulo y la cabeza: el símbolo va en el renglón, antes del texto. */
+#espina .pestana-cap.a-tinta { display: flex; justify-content: center; align-items: center; gap: 5px; overflow: visible; }
+#espina .pestana-cap.a-tinta > span { overflow: hidden; text-overflow: ellipsis; }
+#espina .pestana-cap.a-tinta::before { content: ""; position: absolute; inset: -22px -1px 0; } /* sitio para el dedo */
+#espina :is(.pestana-cap, .cabeza) svg.mano { --lado-mano: 13px; }
+#espina .cabeza p svg.mano { display: inline-block; vertical-align: -2px; margin-right: 4px; }
+
+/* ---------- Pasar de capítulo: ‹ el libro en pequeño › en una sola pieza ---------- */
+#espina .paso-cap {
+  position: absolute; left: 12px; top: 8px; z-index: 6; display: flex; align-items: stretch;
+  background: var(--papel); border: 1px solid var(--borde);
+}
+#espina .paso-cap .mini { position: static; border: 0; border-inline: 1px solid var(--borde); background: none; padding: 4px 6px; min-height: 48px; }
+#espina .paso-cap [data-paso] { width: 48px; display: grid; place-items: center; font-size: 22px; line-height: 1; color: var(--tinta); cursor: pointer; }
+#espina .paso-cap [data-paso]:active { background: var(--hundido); }
+/* En el primero y en el último capítulo la flecha se apaga, pero no se quita ni se corre. */
+#espina .paso-cap [data-paso][aria-disabled="true"] { color: var(--borde); cursor: default; background: none; }
+/* «Leer» empieza debajo de los botones: así el texto no pasa por detrás de ellos. */
+#espina .leer { top: 64px; padding-top: 6px; }
