@@ -1,0 +1,67 @@
+# Espina de pescado y notas a mano de los cuadernos
+
+Pedido por Juan el 2026-12-23. Completa `docs/cuadernos-enlazados.md`. Toca las dos apps.
+
+**La idea:** la vista general de la espina dice *dónde* hay notas; el nivel de capítulo muestra *qué* dicen.
+
+## 1. Vista general: símbolos en lugar de recortes (MI lector)
+
+- Lo escrito a mano deja de verse como recorte. En su lugar va un símbolo pequeño, distinto para **nota suelta**, **nota de capítulo** y **nota del libro**.
+- Una entrada escrita a mano en un cuaderno desde un pasaje pone su símbolo en ese pasaje. Hoy parece un subrayado cualquiera: `enCuaderno` queda vacío y `aMano` mira solo la hoja suelta del pasaje.
+- Las notas **tecleadas** siguen mostrando su texto. Con texto y letra a mano: el texto y el símbolo.
+- La cabeza («Cuaderno del libro») cambia también el recorte por el símbolo, junto a la fecha.
+- El símbolo no puede depender solo del color, y lleva nombre accesible («Nota del libro, escrita a mano»). No pone cifras: la app no mide a Juan.
+- Tocarlo hace lo mismo que hoy la fichita. El área que se toca es cómoda aunque el dibujo sea pequeño.
+- El dibujo de los tres símbolos es de la sesión de diseño.
+
+## 2. Nivel de capítulo: el trozo de cuaderno de cada nota (MI lector)
+
+Las fichas a mano de hoy gustan: **se quedan como están**, con el desvanecido donde la letra sigue. Lo nuevo es que las entradas de los cuadernos, del libro y del capítulo, tengan una ficha igual, con *su* parte de la hoja y no la hoja entera.
+
+**Dónde empieza y termina cada una.** No se adivina mirando la tinta: ya se sabe dónde está la etiqueta de cada enlace (`paginas[].enlaces`, en fracciones de la imagen).
+
+- El tramo empieza debajo de la etiqueta de la entrada y termina donde empieza la etiqueta siguiente, en orden de lectura, sea o no del mismo capítulo.
+- Si no hay otra en esa página, sigue hasta el final y continúa en las páginas siguientes hasta la próxima etiqueta. La ficha enseña el comienzo. «Leer» y la ficha desplegada enseñan el tramo completo.
+- **Una raya que Juan trace a mano nunca cambia los límites.** Mover la etiqueta sí los mueve.
+- Con copias del mismo enlace, la entrada empieza en la primera; todas cuentan como límite.
+- Dentro del tramo se usa el recorte actual (`zonaConTinta`, `recortarHoja`). Sin tinta en el tramo, la ficha no inventa nada: queda la cita.
+- La clave de lo ya recortado incluye los límites: mover una etiqueta vecina cambia el recorte.
+- Sirve para lo ya escrito, porque esas etiquetas ya existen.
+
+## 3. Escribir en el cuaderno sin partir de un pasaje (las dos)
+
+Hoy esa escritura no tiene lugar en el libro ni límite: se confundiría con la nota anterior.
+
+- Empezar una **nota nueva** a mano desde el cuaderno crea una entrada con el lugar del libro donde va Juan, y pide su enlace como las demás. El texto de la etiqueta es la fecha y el capítulo, en vez de una cita.
+- **Abrir el cuaderno solo para mirar o seguir una nota no crea nada.** Hacen falta dos acciones que se distingan bien.
+- Si no llegó a escribir nada, no debe quedar una entrada vacía a la vista.
+- La entrada no tiene pasaje: no inventar un subrayado. Comprobar que la versión publicada lee este registro sin fallar ni perderlo.
+- Lo escrito antes sin enlace no recibe lugar ni marca: no se inventa.
+
+## 4. Pasar de capítulo dentro de la espina (MI lector)
+
+- En el nivel de capítulo, botones **anterior** y **siguiente** siempre en el mismo sitio, para tocar varias veces seguidas. En el PC, también con el teclado.
+- Recorre todos los capítulos en orden, también los que no tienen notas. En los extremos, el botón se desactiva sin moverse.
+- Conserva «Espina» o «Leer», cierra la ficha desplegada y empieza el capítulo por el principio.
+- Tocar rápido no puede mostrar la medición de un capítulo que ya se pasó.
+- «Atrás» vuelve a todo el libro, no recorre los capítulos vistos. No mueve el avance de lectura.
+- Sin gesto de deslizar: ya mueve el dibujo.
+
+## 5. La cita completa en el cuaderno (Las notas, y un ajuste en MI lector)
+
+- La etiqueta muestra la cita **entera**, en cursiva y más pequeña que hoy, en los cuadernos del libro y del capítulo. Hoy se corta a dos renglones.
+- Encima de cada etiqueta nueva, una **raya recta y fina** de lado a lado que separa de la nota anterior. Pertenece a la etiqueta y se mueve con ella. Es una ayuda para la vista: el límite es la posición de la etiqueta.
+- La raya no cambia el sentido de `arriba` y `alto` en la consulta de enlaces: siguen siendo los de la etiqueta.
+- **Las etiquetas ya puestas no cambian de tamaño:** al crecer taparían lo escrito debajo.
+- Si la cita no cabe con sitio para escribir, va a la hoja en blanco siguiente, como hoy.
+- Se ve igual en la pantalla, en el PDF, en el SVG y en la imagen que lee MI lector.
+- El límite de `enlaceTexto` sube de 300 a 2000 caracteres. Las notas lo anuncia con `cita-completa` en `funciones`; sin eso, MI lector sigue enviando 300. El contrato sigue siendo 1.
+
+## 6. Pruebas que no pueden faltar
+
+- Dos y tres entradas en una página; una que sigue en la siguiente; etiquetas de capítulos distintos mezcladas; copias; una etiqueta movida; una raya trazada a mano entre dos notas.
+- Los tres símbolos, un pasaje con texto y letra, y una entrada solo a mano en cada cuaderno.
+- Anterior y siguiente: extremos, toques rápidos, «Leer» y capítulo sin notas.
+- Abrir el cuaderno para mirar no crea entradas. Una nota nueva sí, con su lugar.
+- Las notas con y sin `cita-completa`; citas de 1, 300, 301 y 2000 caracteres.
+- Índices de una versión anterior, sin enlaces en las páginas.
