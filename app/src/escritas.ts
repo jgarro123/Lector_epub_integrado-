@@ -176,8 +176,8 @@ export class Escritas {
     }
   }
 
-  /** Abre la hoja de esa nota. `enlaceTexto` va entero y `enlaceLetra` siempre: aquí se sabe cuánto cabe y qué se entiende. La anota ANTES de salir: Android puede cerrar MI lector mientras se escribe. */
-  async abrir(nota: Nota, { enlaceTexto, enlaceLetra, ...etiquetas }: Pick<Peticion, "libro" | "nombre" | "cita" | "enlaceTexto" | "enlaceLetra">): Promise<EstadoLasNotas> {
+  /** Abre la hoja de esa nota. `cita` y `enlaceTexto` van enteros y `enlaceLetra` siempre: aquí se sabe cuánto cabe y qué se entiende. La anota ANTES de salir: Android puede cerrar MI lector mientras se escribe. */
+  async abrir(nota: Nota, { cita, enlaceTexto, enlaceLetra, ...etiquetas }: Pick<Peticion, "libro" | "nombre" | "cita" | "enlaceTexto" | "enlaceLetra">): Promise<EstadoLasNotas> {
     if (!this.puente) return "error";
     await this.lista;
     let e = this.de(nota);
@@ -194,11 +194,13 @@ export class Escritas {
       enlaceId: nota.id, enlaceTexto: etiqueta(enlaceTexto, this.funciones.has(CITA_COMPLETA) ? 2000 : 300, "Pasaje"),
       ...(enlaceLetra && this.funciones.has(LETRA_CITA) && { enlaceLetra }),
     } : {};
+    // La franja de una nota suelta. Una versión anterior de Las notas la corta ella misma a 300 letras.
+    const franja = etiqueta(cita, 1000, "") || undefined;
     // Va en cada petición: así también la reciben las carpetas creadas antes de que existiera.
     const portada = await cargarLibro(libroId).then(libro => libro?.portada)
       .catch(error => void console.warn("No se pudo leer la portada", error));
     this.pedidas.add(nota.id);
-    return this.puente.abrir({ tipo, cuadernoId, libroId, yaVista, ...etiquetas, ...enlace, portada }).catch(fallo);
+    return this.puente.abrir({ tipo, cuadernoId, libroId, yaVista, ...etiquetas, cita: franja, ...enlace, portada }).catch(fallo);
   }
 
   async recogerVuelta() {

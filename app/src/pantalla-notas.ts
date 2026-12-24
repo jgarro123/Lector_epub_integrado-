@@ -600,7 +600,7 @@ export class PantallaNotas {
     let estado = await this.escritas.comprobar(!!enlaceTexto);
     if (estado === "lista") estado = await this.escritas.abrir(await nota(), {
       libro: etiqueta($("titulo-libro").textContent ?? "", 200, "Libro"), nombre,
-      cita: etiqueta(cita, 300, "") || undefined, ...(enlaceTexto && { enlaceTexto, enlaceLetra: letraEnUso() }),
+      cita, ...(enlaceTexto && { enlaceTexto, enlaceLetra: letraEnUso() }),
     });
     if (estado !== "lista") avisarEscritas(EXPLICACION[estado]);
     return estado === "lista";

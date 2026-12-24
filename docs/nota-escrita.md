@@ -71,7 +71,7 @@ Un `Intent` explícito al paquete `io.github.jgarro123.lasnotas`, acción `io.gi
 | `libroId` | sí | Forma los ids de las carpetas |
 | `yaVista` | sí | `true` si MI lector ya vio alguna vez esta hoja (regla 3) |
 | `libro`, `nombre` | sí | Etiquetas iniciales, de 1 a 200 caracteres |
-| `cita` | no | Franja sobre la hoja, recortada a 300 caracteres |
+| `cita` | no | Franja sobre la hoja, hasta 1000 caracteres. Las versiones de Las notas anteriores a la 0.23.0 la recortan a 300 |
 | `portada` | no | Texto con un `content://` de solo lectura, para la carpeta del libro. Ver abajo |
 
 **Portada.** Sigue siendo el contrato 1: una versión de Las notas que no la conozca la ignora, y MI lector no la envía si el libro no tiene.

@@ -276,6 +276,18 @@ describe("escribir a mano en un cuaderno", () => {
     expect(await enviada(2001, "enlaces", "cita-completa")).toBe("a".repeat(1999) + "…");
   });
 
+  it("la cita de una nota suelta va entera hasta 1000 letras, y nunca vacía", async () => {
+    const { s, puente } = await preparar();
+    const enviada = async (cita?: string) => {
+      await servicio(puente).abrir(pasaje, { ...etiquetas, cita });
+      return s.pedidas[s.pedidas.length - 1].cita;
+    };
+    for (const n of [1, 301, 1000]) expect(await enviada("a".repeat(n))).toBe("a".repeat(n));
+    expect(await enviada("a".repeat(1001))).toBe("a".repeat(999) + "…");
+    expect(await enviada("  ")).toBeUndefined();
+    expect(await enviada()).toBeUndefined();
+  });
+
   it("envía la letra del libro solo con un enlace, y solo si Las notas la sabe usar", async () => {
     const { s, puente, entrada } = await preparar();
     const escritas = servicio(puente);
