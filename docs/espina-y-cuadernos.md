@@ -46,8 +46,22 @@ Hoy esa escritura no tiene lugar en el libro ni límite: se confundiría con la 
 - Los botones son «Nota nueva a mano», que crea la entrada, y «Abrir el cuaderno a mano», que no crea nada. El segundo solo sale cuando ya hay algo escrito.
 - El lugar, en el cuaderno del libro, es la página por donde va la lectura, aunque se esté consultando otra. En el de un capítulo, la página que se ve.
 - La entrada se guarda antes de abrir Las notas, y no se ve hasta que su etiqueta aparece en la hoja.
-- **Por acordar con Las notas:** si se vuelve sin escribir nada, la etiqueta queda puesta y la entrada se ve como «Escrita a mano». Lo más limpio es que Las notas retire la etiqueta recién puesta que se quedó sin nada debajo.
+- **Etiqueta sin nada debajo:** hoy, si se vuelve sin escribir, queda puesta y la entrada se ve como «Escrita a mano». Lo resuelve §3.1.
 - Sin `enlaces` en Las notas, «Nota nueva a mano» abre el cuaderno como antes, sin lugar.
+
+### 3.1 Retirar la etiqueta que se quedó vacía (sin construir; falta que Juan lo apruebe)
+
+Acordado entre las dos apps el 2026-12-23. Quita algo del cuaderno, así que primero lo decide Juan, en el chat de Las notas.
+
+- **MI lector** añade a `ABRIR_NOTA` el dato opcional `enlaceNuevo` (booleano, `true`), solo en «Nota nueva a mano» y solo la primera vez que pide ese enlace. Nunca en un enlace con cita: volver sin escribir puede ser a propósito.
+- **Las notas** lo anuncia con `enlace-nuevo` en `funciones`. El contrato sigue siendo 1. Una versión anterior ignora el dato y deja la etiqueta.
+- Al volver a MI lector, Las notas retira la etiqueta solo si se cumplen todas:
+  1. la puso esa misma visita, pedida con `enlaceNuevo`;
+  2. desde que se puso no se escribió, pegó ni cambió nada en el cuaderno;
+  3. nadie la movió ni la editó.
+- **Ante la duda, se queda.** También si Android cerró la app entre medias.
+- Si para ella se estrenó una hoja al final, la hoja se queda en blanco: borrar hojas es otra decisión.
+- La entrada de MI lector sigue guardada y no se ve, como cualquiera sin etiqueta. No se borra sola.
 
 ## 4. Pasar de capítulo dentro de la espina (MI lector)
 
