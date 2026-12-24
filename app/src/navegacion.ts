@@ -39,9 +39,12 @@ export function montarPestanas(alEntrar: (id: string) => void) {
   const clave = "mi-lector.pestana";
   // Una pestaña escondida tampoco se elige, aunque fuera la última que se usó.
   const botones = Array.from($("pestanas").querySelectorAll("button")).filter(b => !b.hidden);
+  // La historia se abre encima, a pantalla completa: no cambia la pestaña en la que se estaba.
+  const abreEncima = (b: HTMLButtonElement) => b.hasAttribute("aria-haspopup");
+  const pestanas = botones.filter(b => !abreEncima(b));
 
   function elegir(activo: HTMLButtonElement) {
-    for (const boton of botones) {
+    for (const boton of pestanas) {
       boton.setAttribute("aria-selected", String(boton === activo));
       boton.tabIndex = boton === activo ? 0 : -1;
       $(boton.getAttribute("aria-controls")!).hidden = boton !== activo;
@@ -49,9 +52,10 @@ export function montarPestanas(alEntrar: (id: string) => void) {
     localStorage.setItem(clave, activo.id);
   }
   const anterior = localStorage.getItem(clave);
-  elegir(botones.find(b => b.id === anterior) ?? botones[0]);
+  elegir(pestanas.find(b => b.id === anterior) ?? pestanas[0]);
   botones.forEach((boton, i) => {
     boton.onclick = () => {
+      if (abreEncima(boton)) return alEntrar(boton.id);
       const cambia = boton.getAttribute("aria-selected") !== "true";
       elegir(boton);
       if (cambia) alEntrar(boton.id);
@@ -61,9 +65,10 @@ export function montarPestanas(alEntrar: (id: string) => void) {
       ev.preventDefault();
       const paso = ev.key === "ArrowRight" ? 1 : -1;
       const destino = botones[(i + paso + botones.length) % botones.length];
-      destino.click();
+      // Con las flechas solo se llega a ella: se abre con Intro.
+      if (!abreEncima(destino)) destino.click();
       destino.focus();
     };
   });
-  return (id: string) => elegir(botones.find(b => b.id === id)!);
+  return (id: string) => elegir(pestanas.find(b => b.id === id)!);
 }

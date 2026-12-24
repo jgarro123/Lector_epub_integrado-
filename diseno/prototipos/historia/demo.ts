@@ -56,11 +56,11 @@ function abrirEspina(id: string, sitio?: unknown) {
   lector.fraccionActual = l.terminadoEn ? 1 : caso.avance.get(id) ?? 1;
   if (sitio) interna.sitioLibro = sitio;
   const antes = camino.at(-2);
-  $("#espina .volver-cajon").textContent = antes?.que === "historia" ? "Historia" : "Libros";
   // Al quitar un libro se borra por dónde se iba: su espina no puede decir «Estás aquí».
   dialogoEspina.classList.toggle("sin-lugar", !!l.quitado);
   interna.miniHistoria = () => miniaturaHistoria(historia, innerWidth < 900 && innerHeight < 900 ? 110 : 160, undefined, id);
   espina.abrir(l.titulo + (l.quitado ? " · ya no está en tu biblioteca" : ""), construirMapa(notas, capitulos, id, escritas.conTinta), new Map(notas.map(n => [n.id, n])));
+  $("#espina .volver-cajon").textContent = antes?.que === "historia" ? "Historia" : "Libros";
 }
 interna.alSalir = () => { camino.pop(); volver(); };
 // Se entra a la historia por el mismo sitio por el que un capítulo vuelve a «Todo el libro».

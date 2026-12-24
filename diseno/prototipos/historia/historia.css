@@ -1,5 +1,4 @@
-/* La historia lectora. Se suma a los estilos de la espina (styles.css), que valen igual para #historia:
-   construir.mjs cambia allí «#espina» por «:is(#espina, #historia)». */
+/* La historia lectora. Se suma a los estilos de la espina (.vista-espina, en styles.css). */
 #historia .mundo, #historia .ventana { position: absolute; top: 0; left: 0; }
 #historia .ventana { height: 100%; }
 #historia .ventana svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }

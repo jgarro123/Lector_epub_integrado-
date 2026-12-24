@@ -69,6 +69,8 @@
     <nav id="pestanas" role="tablist" aria-label="Biblioteca">
       <button id="pestana-libros" role="tab" aria-selected="true" aria-controls="biblioteca">Libros</button>
       <button id="pestana-notas" role="tab" aria-selected="false" aria-controls="vista-notas" tabindex="-1">Notas</button>
+      <!-- La historia lectora se abre encima, a pantalla completa (pantalla-historia.ts) -->
+      <button id="pestana-historia" role="tab" aria-selected="false" aria-haspopup="dialog" aria-controls="historia" tabindex="-1">Historia</button>
     </nav>
     <p id="estado-libro" role="status" hidden></p>
 
@@ -386,7 +388,21 @@
       </div>
     </section>
 
-    <dialog id="espina" aria-label="Espina del libro">
+    <!-- Todos los libros en una sola espina, con el tiempo en lugar de las páginas (pantalla-historia.ts) -->
+    <dialog id="historia" class="vista-espina" aria-labelledby="titulo-historia">
+      <div class="pantalla">
+        <div class="barra-espina">
+          <i class="titulo" id="titulo-historia">Tu historia lectora</i>
+          <div class="interruptor" role="group" aria-label="Vista">
+            <button class="volver-cajon">Volver</button>
+            <button class="activo" aria-current="true">Historia</button>
+          </div>
+        </div>
+        <div class="lienzo"></div>
+      </div>
+      <div class="girar"><span class="telefono-ico"></span><b>Gira el teléfono</b><span>la historia se lee a lo largo</span></div>
+    </dialog>
+    <dialog id="espina" class="vista-espina" aria-label="Espina del libro">
       <div class="pantalla">
         <div class="barra-espina">
           <i class="titulo"></i>

@@ -1,8 +1,8 @@
 # La historia lectora: todos los libros en una sola espina
 
-Propuesta de diseño del 2026-12-24. **Pendiente de que Juan la apruebe: no se construye antes.** Sustituiría a «El registro» por años (`e-historia.html`), que no le gustó.
+**Aprobada por Juan el 2026-12-24.** Sustituye a «El registro» por años (`e-historia.html`), que no le gustó. La etapa 1 está escrita (§7 bis); las demás, no.
 
-**Prototipo:** `diseno/prototipos/i-historia-espina.html`. Es un solo archivo: se abre sin servidor y sin internet, en el PC, la tablet o el teléfono. Libros, portadas, notas y letra son inventados. Las fuentes están en `diseno/prototipos/historia/` y se rehace con `node diseno/prototipos/historia/construir.mjs`.
+**Prototipo,** con todas las etapas: `diseno/prototipos/i-historia-espina.html`. Es un solo archivo: se abre sin servidor y sin internet, en el PC, la tablet o el teléfono. Libros, portadas, notas y letra son inventados. Las fuentes están en `diseno/prototipos/historia/` y se rehace con `node diseno/prototipos/historia/construir.mjs`.
 
 ## 1. La idea
 
@@ -73,15 +73,15 @@ En una nota, el símbolo dice la forma (lápiz, ficha, libro); en un tramo, el f
 **Cambios en lo que ya existe,** listados en `construir.mjs`:
 - `espina.ts`: el botón «Toda la historia» y avisar al cerrarse.
 - `pez.ts`: las fichas no crecen hasta meterse debajo de ese botón.
-- `styles.css`: los estilos de `#espina` tienen que servir también para `#historia` (mejor una clase común).
+- `styles.css`: los estilos de `#espina` tienen que servir también para `#historia` (mejor una clase común). *Hecho en la etapa 1: `.vista-espina`.*
 
 ## 5. Los datos
 
-La historia sale solo de lo que MI lector ya guarda. **Alcanza con lo que hay:** `lecturas` (días por libro y dispositivo, desde la v0.2.1), `creadoEn` de cada nota, portada y `terminadoEn`. Un día cuenta si se leyó o si se escribió. Dos equipos el mismo día son un solo día. Una temporada nueva empieza tras 45 días sin abrir el libro.
+La historia sale solo de lo que MI lector ya guarda. **Alcanza con lo que hay:** `lecturas` (días por libro y dispositivo, desde la v0.2.1), `creadoEn` de cada nota, portada y `terminadoEn`. Un día cuenta si se leyó o si se escribió. Dos equipos el mismo día son un solo día. Una temporada nueva empieza tras 45 días sin abrir el libro, o al volver a su comienzo después de terminarlo. Abrir uno terminado por el final, para consultar algo, no es releerlo.
 
 **Falta guardar,** por orden de urgencia:
 
-1. **Quién era un libro quitado.** Hoy `borrarLibro` conserva sus días y sus notas, pero borra la ficha: se pierden el título, el autor, el color y la portada en ese dispositivo. Si se subió a Drive, su ficha sigue allí, sin portada. Hay que dejar un recuerdo local con esos cuatro datos. **Cada libro que se quite antes de hacerlo queda sin nombre en la historia.**
+1. **Quién era un libro quitado.** Hoy `borrarLibro` conserva sus días y sus notas, pero borraba la ficha: se perdían el título, el autor, el color y la portada en ese dispositivo. **Resuelto el 2026-12-24:** queda un recuerdo local con esos cuatro datos, y de los quitados antes se recupera lo que llegó a Drive. De un libro del que no conste nada sale una ficha en blanco, sin inventarle un nombre.
 2. **Más de una fecha de terminado.** `terminadoEn` guarda solo una. Al releer y volver a marcarlo, se pierde la primera. La relectura se sigue viendo por los días, pero no cuándo se terminó cada vez.
 
 **Límites:** las portadas no viajan por Drive (salen del EPUB al descargarlo). En un equipo nuevo se verían como fichas con título hasta entonces. El mismo libro en dos EPUB distintos sale como dos.
@@ -110,13 +110,27 @@ Para la app: leer del dispositivo solo las portadas que se ven, y guardar ademá
 4. **Espina sin abrir el libro.** Guardar la lista de capítulos de cada libro la primera vez que se abre: su espina saldría al instante y el EPUB solo haría falta al entrar a un capítulo.
 5. **Las varias fechas de terminado** (§5.2).
 
-## 8. Lo que solo puede decidir Juan
+## 7 bis. La etapa 1 en la app
 
-**¿Plegar los meses sin libros, o verlos de su tamaño?** Recomiendo plegarlos: con los años, lo leído seguiría viéndose bien.
+| Archivo | Qué hace |
+|---|---|
+| `core/historia.ts` | Temporadas, pliegues del tiempo, periodos y sus nombres. Sin pantalla |
+| `core/acomodo-historia.ts` | Dónde van portadas, tramos y barras. Sin pantalla |
+| `historia-svg.ts` | El marcado de lo que cae en la ventana visible |
+| `pantalla-historia.ts` | El diálogo: gestos, teclas, atrás, portadas |
+| `medida-historia.ts` | La medida de fluidez |
 
-El nombre de la pestaña («Historia» en vez de «Registro») lo elegí yo; si no le gusta, se cambia.
+- **Abrir la espina de un libro no es leer.** El libro se abre debajo con el modo de consulta que ya usaba «Ver las notas». No suma un día, no mueve la posición, no cambia el libro que se reabre al arrancar y no deja nada pendiente para Drive. Si no estaba en el dispositivo, se descarga.
+- **Volver.** De la espina, a la historia tal como estaba. Si se fue a la página de un capítulo o de una nota, Atrás de Android vuelve también a la historia; el botón «Biblioteca», a la biblioteca. En cuanto se pasa una página ya se está leyendo, y Atrás hace lo de siempre.
+- **Un libro quitado** dice que ya no está en el dispositivo. Su espina sin capítulos queda para la etapa 4.
+- **Diferencias con el prototipo:** la espina queda más centrada, porque aún no hay fichas debajo; se acerca hasta ver cerca de una semana; y con poca historia los pliegues son más pequeños.
+- **La medida:** cinco toques seguidos en el título «Tu historia lectora» la enseñan doce segundos: lo que tardó en entrar, lo que tarda cada dibujo y lo que pasa entre dos dibujos de un gesto (lo habitual y el peor 5 %). Queda en `localStorage`, `mi-lector.medida-historia`, solo en ese dispositivo.
 
-## 9. Qué se comprobó
+## 8. Lo que decidió Juan
+
+Plegar los meses sin libros y llamar «Historia» a la pestaña, tal como se propuso, al aprobar el diseño.
+
+## 9. Qué se comprobó en el prototipo
 
 En el prototipo, con Chromium, no en la app:
 - 400 vistas, cada una de diez acercamientos y ocho lugares: «Dos semanas» y «Cinco años» en 1280 × 800 y en teléfono de pie (390 × 780), y «Cinco años» en teléfono tumbado (844 × 390). Ni portadas, ni títulos, ni fichas, ni símbolos, ni rótulos, ni botones se pisan. Lo que está entero en pantalla recibe el toque en su centro.

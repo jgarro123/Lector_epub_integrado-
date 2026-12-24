@@ -5,6 +5,7 @@ import type { Nota } from "./core/notas";
 import type { Lector } from "./lector";
 import { LetraAMano, type FuenteEscrita } from "./letra-a-mano";
 import { lienzoLibre } from "./lienzo-libre";
+import { tenderLamina } from "./pantalla-girada";
 import { contenidoFicha, dibujarPez, esc, medidasPez, miniatura, prepararPez, trazosCapitulo,
   type LibroPez, type MarcaPez } from "./pez";
 
@@ -18,6 +19,13 @@ interface Vista {
   zoom(): number;
   acercar(zoom: number, x: number, y: number): void;
   recordar(): void;
+}
+
+/** Quien abrió la espina, si no fue el cajón: cómo se llama su botón de volver y qué hacer al cerrarse. */
+export interface SalidaEspina {
+  nombre: string;
+  /** `saliendo`: con «atrás» o con ese botón. Si no, se cerró para ir a un lugar del libro. */
+  alCerrar(saliendo: boolean): void;
 }
 
 const AVISO_GIRAR_MS = 4000;
@@ -40,6 +48,7 @@ export class Espina {
   private medidas?: Promise<[number, Paginacion]>;
   private vista?: Vista;
   private animacion = 0;
+  private salida?: SalidaEspina;
   // Dónde estaba mirando: en el libro, qué fracción de la espina; en el capítulo, además, cuánto
   // se aparta de ella. No son píxeles, así que valen aunque gire la pantalla o llegue una nota.
   private sitioLibro = { zoom: 1, x: 0 };
@@ -75,7 +84,7 @@ export class Espina {
     };
     this.dialogo.oncancel = ev => {
       ev.preventDefault();
-      this.cerrar();
+      this.cerrar(true);
     };
     this.dialogo.onclick = ev => this.tocar(ev.target as Element);
     let espera = 0;
@@ -90,8 +99,10 @@ export class Espina {
     });
   }
 
-  abrir(titulo: string, mapa: Mapa, notas: ReadonlyMap<string, Nota>) {
+  abrir(titulo: string, mapa: Mapa, notas: ReadonlyMap<string, Nota>, salida?: SalidaEspina) {
+    this.salida = salida;
     this.dialogo.querySelector(".titulo")!.textContent = titulo;
+    this.dialogo.querySelector(".volver-cajon")!.textContent = salida?.nombre ?? "Lista";
     this.dialogo.showModal();
     // El consejo de girar el teléfono se da una vez por visita y deja libre el dibujo.
     this.girar.hidden = false;
@@ -116,7 +127,7 @@ export class Espina {
     if (!this.dialogo.open) return false;
     if (this.cerrarFicha) this.cerrarFicha();
     else if (this.capitulo) this.todo();
-    else this.cerrar();
+    else this.cerrar(true);
     return true;
   }
 
@@ -126,7 +137,7 @@ export class Espina {
     this.cerrarFicha = undefined;
   }
 
-  cerrar() {
+  cerrar(saliendo = false) {
     if (!this.dialogo.open) return;
     clearTimeout(this.esperaGirar);
     this.reiniciarMedidas();
@@ -135,6 +146,9 @@ export class Espina {
     this.lienzo.replaceChildren();
     this.letra.vaciar();
     this.dialogo.close();
+    const { salida } = this;
+    this.salida = undefined;
+    salida?.alCerrar(saliendo);
   }
 
   /** Acerca en unos pocos pasos, para no perder de vista dónde se estaba. */
@@ -185,7 +199,7 @@ export class Espina {
   }
 
   private tocar(el: Element) {
-    if (el.closest(".volver-cajon")) return this.cerrar();
+    if (el.closest(".volver-cajon")) return this.cerrar(true);
     if (el.closest(".girar")) {
       this.girar.hidden = true;
       return;
@@ -229,17 +243,8 @@ export class Espina {
     this.cerrarFicha = undefined;
     this.vista?.recordar();
     this.vista = undefined;
-    const { clientWidth: w, clientHeight: h } = this.dialogo;
-    const W = Math.max(w, h), alto = Math.min(w, h);
-    this.tel = W < 900;
-    this.dialogo.classList.toggle("vertical", h > w);
-    this.dialogo.style.setProperty("--ancho", w + "px");
-    this.pantalla.classList.toggle("tel", this.tel);
-    this.pantalla.style.width = W + "px";
-    this.pantalla.style.height = alto + "px";
-    // Al abrirse, el navegador enfoca un botón cuando la pantalla aún mide lo de la última vez. Si se
-    // giró el teléfono entretanto, desplaza el diálogo para alcanzarlo y el dibujo quedaría fuera.
-    this.dialogo.scrollTo(0, 0);
+    const { W, tel } = tenderLamina(this.dialogo, this.pantalla);
+    this.tel = tel;
     const H = this.lienzo.clientHeight;
     if (!this.capitulo) {
       this.dibujarLibro(libro, W, H);

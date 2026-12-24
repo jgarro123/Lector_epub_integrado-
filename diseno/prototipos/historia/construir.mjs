@@ -44,7 +44,7 @@ const estilos = [
   letra("Newsreader Variable", "-variable/newsreader/files/newsreader-latin-wght-italic.woff2", "font-weight:200 800;font-style:italic"),
   letra("IBM Plex Mono", "/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2", "font-weight:400"),
   letra("IBM Plex Mono", "/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2", "font-weight:600"),
-  leer(resolve(app, "src/styles.css")).replace(/#espina(?![\w-])/g, ":is(#espina, #historia)"),
+  leer(resolve(app, "src/styles.css")).split("/* ---------- LA HISTORIA LECTORA")[0], // los de la app son de la etapa 1
   leer(resolve(aqui, "historia.css")),
 ].join("\n");
 const guion = output[0].code.replace(/<\/script/gi, "<\\/script");

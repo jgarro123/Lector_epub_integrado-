@@ -1458,7 +1458,7 @@ body:has(#hoja-busqueda:not([hidden])) #volver-salto { visibility: hidden; }
 
 /* ESPINA (tarea 011) */
 /* Medidas y trazos del prototipo A, aislados de las hojas y botones del lector. */
-#espina {
+.vista-espina {
   position: fixed; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   margin: 0; padding: 0; border: 0; max-width: none; max-height: none;
   width: calc(100dvw - env(safe-area-inset-left) - env(safe-area-inset-right));
@@ -1466,229 +1466,229 @@ body:has(#hoja-busqueda:not([hidden])) #volver-salto { visibility: hidden; }
   overflow: hidden; background: var(--papel); color: var(--tinta);
   font: 14px var(--letra-archivo); overscroll-behavior: contain;
 }
-#espina::backdrop { background: var(--papel); }
-#espina button {
+.vista-espina::backdrop { background: var(--papel); }
+.vista-espina button {
   min-height: 0; padding: 0; border: 0; box-shadow: none; text-transform: none; font: inherit;
   color: inherit; letter-spacing: inherit; text-align: inherit; white-space: normal; background: none;
 }
-#espina button:active { transform: none; }
-#espina button:focus-visible, #espina [role="button"]:focus-visible { outline-offset: -2px; }
-#espina:not(.vertical) .girar { display: none; }
-#espina.vertical .pantalla { transform-origin: 0 0; transform: translateX(var(--ancho)) rotate(90deg); }
-#espina .girar { white-space: nowrap; }
-#espina .girar[hidden] { display: none; }
-#espina .pantalla { position: relative; background: var(--papel); color: var(--tinta); overflow: hidden; display: flex; flex-direction: column; }
-#espina .girar {
+.vista-espina button:active { transform: none; }
+.vista-espina button:focus-visible, .vista-espina [role="button"]:focus-visible { outline-offset: -2px; }
+.vista-espina:not(.vertical) .girar { display: none; }
+.vista-espina.vertical .pantalla { transform-origin: 0 0; transform: translateX(var(--ancho)) rotate(90deg); }
+.vista-espina .girar { white-space: nowrap; }
+.vista-espina .girar[hidden] { display: none; }
+.vista-espina .pantalla { position: relative; background: var(--papel); color: var(--tinta); overflow: hidden; display: flex; flex-direction: column; }
+.vista-espina .girar {
   position: absolute; left: 50%; top: 18px; transform: translateX(-50%) rotate(-2deg); z-index: 20;
   background: var(--papel); color: var(--acento); border: 2px solid var(--acento); padding: 6px 14px;
   display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
   box-shadow: 0 10px 20px -12px rgb(0 0 0 / .5);
 }
-#espina .girar span:last-child { font-family: var(--letra-pagina); font-style: italic; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--tenue); }
-#espina .telefono-ico { width: 30px; height: 18px; border: 2px solid var(--acento); border-radius: 4px; margin-bottom: 4px; position: relative; }
-#espina .telefono-ico::after { content: "↻"; position: absolute; right: -16px; top: -8px; font-size: 14px; }
+.vista-espina .girar span:last-child { font-family: var(--letra-pagina); font-style: italic; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--tenue); }
+.vista-espina .telefono-ico { width: 30px; height: 18px; border: 2px solid var(--acento); border-radius: 4px; margin-bottom: 4px; position: relative; }
+.vista-espina .telefono-ico::after { content: "↻"; position: absolute; right: -16px; top: -8px; font-size: 14px; }
 
 /* ---------- La barra de la espina (dentro de la app) ---------- */
-#espina .barra-espina {
+.vista-espina .barra-espina {
   flex: none; display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 16px;
   border-bottom: 2px solid var(--tinta); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
 }
-#espina .tel .barra-espina { height: 34px; padding: 0 14px; }
-#espina .barra-espina button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-transform: uppercase; letter-spacing: .06em; }
-#espina .barra-espina .titulo { flex: 1; font-family: var(--letra-pagina); font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#espina .interruptor { display: inline-flex; border: 1.5px solid var(--tinta); }
-#espina .interruptor button { padding: 3px 9px; color: var(--tenue); }
-#espina .interruptor button.activo { background: var(--tinta); color: var(--papel); }
-#espina .lienzo { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.vista-espina .tel .barra-espina { height: 34px; padding: 0 14px; }
+.vista-espina .barra-espina button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-transform: uppercase; letter-spacing: .06em; }
+.vista-espina .barra-espina .titulo { flex: 1; font-family: var(--letra-pagina); font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vista-espina .interruptor { display: inline-flex; border: 1.5px solid var(--tinta); }
+.vista-espina .interruptor button { padding: 3px 9px; color: var(--tenue); }
+.vista-espina .interruptor button.activo { background: var(--tinta); color: var(--papel); }
+.vista-espina .lienzo { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 
 
 /* A · El pez. La metáfora al pie de la letra, pero dibujada con pluma, no con caricatura:
    el cuaderno es la cabeza (una ficha con su opérculo), el libro es la espina, los capítulos
    son vértebras de largo proporcional, y la cola se abre al final, aún por leer.
    Cada nota es una barra: donde subrayaste mucho, se ven muchas juntas. */
-#espina .pez svg { position: absolute; inset: 0; overflow: visible; }
-#espina .vertebra-zona { position: absolute; cursor: zoom-in; }
-#espina .vertebra-zona:hover { background: color-mix(in oklab, var(--apoyo) 7%, transparent); }
-#espina .num { position: absolute; transform: translateX(-50%); font-size: 9.5px; color: var(--tenue); letter-spacing: .04em; pointer-events: none; }
-#espina .tel .num { font-size: 8px; }
+.vista-espina .pez svg { position: absolute; inset: 0; overflow: visible; }
+.vista-espina .vertebra-zona { position: absolute; cursor: zoom-in; }
+.vista-espina .vertebra-zona:hover { background: color-mix(in oklab, var(--apoyo) 7%, transparent); }
+.vista-espina .num { position: absolute; transform: translateX(-50%); font-size: 9.5px; color: var(--tenue); letter-spacing: .04em; pointer-events: none; }
+.vista-espina .tel .num { font-size: 8px; }
 /* La cabeza: el cuaderno del libro, una ficha apilada */
-#espina .cabeza {
+.vista-espina .cabeza {
   position: absolute; background: var(--superficie); border: 1px solid var(--borde); padding: 8px 10px 9px; cursor: pointer;
   box-shadow: 3px -3px 0 -1px var(--papel), 3px -3px 0 0 var(--borde), 6px -6px 0 -1px var(--papel), 6px -6px 0 0 var(--borde);
 }
-#espina .cabeza small { display: block; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; padding-bottom: 5px; margin-bottom: 6px; border-bottom: 1.5px solid var(--acento); }
-#espina .cabeza p { margin: 0; font-family: var(--letra-pagina); font-size: 13px; line-height: 1.3; }
-#espina .cabeza p + p { margin-top: 6px; }
-#espina .cabeza time { font-family: var(--letra-archivo); font-size: 9px; color: var(--apoyo); letter-spacing: .06em; text-transform: uppercase; margin-right: 4px; }
-#espina .tel .cabeza { padding: 6px 8px 7px; }
-#espina .tel .cabeza p { font-size: 11px; }
+.vista-espina .cabeza small { display: block; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; padding-bottom: 5px; margin-bottom: 6px; border-bottom: 1.5px solid var(--acento); }
+.vista-espina .cabeza p { margin: 0; font-family: var(--letra-pagina); font-size: 13px; line-height: 1.3; }
+.vista-espina .cabeza p + p { margin-top: 6px; }
+.vista-espina .cabeza time { font-family: var(--letra-archivo); font-size: 9px; color: var(--apoyo); letter-spacing: .06em; text-transform: uppercase; margin-right: 4px; }
+.vista-espina .tel .cabeza { padding: 6px 8px 7px; }
+.vista-espina .tel .cabeza p { font-size: 11px; }
 /* Fichitas: las notas al final de su espina */
-#espina .fichita {
+.vista-espina .fichita {
   position: absolute; background: var(--superficie); border: 1px solid var(--borde); border-top: 3px solid var(--c, var(--tinta));
   padding: 4px 6px 5px; font-family: var(--letra-pagina); font-size: 12px; line-height: 1.22; cursor: pointer; overflow: hidden;
   box-shadow: 0 4px 8px -7px rgb(0 0 0 / .6);
 }
-#espina .fichita:hover { transform: translateY(-1px); border-color: var(--tinta); }
-#espina .tel .fichita { font-size: 10.5px; padding: 3px 5px 4px; }
-#espina .fichita.margen { border-top: 1px solid var(--borde); border-left: 3px solid var(--tinta); font-style: italic; }
-#espina .fichita.marcador { border-top-color: var(--acento); }
-#espina .fichita .cita { display: block; font-style: italic; color: var(--tenue); font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#espina .fichita.apilada { box-shadow: 2px 2px 0 -1px var(--papel), 2px 2px 0 0 var(--borde), 4px 4px 0 -1px var(--papel), 4px 4px 0 0 var(--borde); font-family: var(--letra-archivo); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); border-top-color: var(--borde); display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.vista-espina .fichita:hover { transform: translateY(-1px); border-color: var(--tinta); }
+.vista-espina .tel .fichita { font-size: 10.5px; padding: 3px 5px 4px; }
+.vista-espina .fichita.margen { border-top: 1px solid var(--borde); border-left: 3px solid var(--tinta); font-style: italic; }
+.vista-espina .fichita.marcador { border-top-color: var(--acento); }
+.vista-espina .fichita .cita { display: block; font-style: italic; color: var(--tenue); font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vista-espina .fichita.apilada { box-shadow: 2px 2px 0 -1px var(--papel), 2px 2px 0 0 var(--borde), 4px 4px 0 -1px var(--papel), 4px 4px 0 0 var(--borde); font-family: var(--letra-archivo); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); border-top-color: var(--borde); display: flex; align-items: center; justify-content: center; white-space: nowrap; }
 /* Nota de capítulo: una pestaña de cartón colgada de su vértebra */
-#espina .pestana-cap {
+.vista-espina .pestana-cap {
   position: absolute; transform: translateX(-50%); background: var(--hundido); border: 1px solid var(--borde); border-top: 0;
   border-radius: 0 0 6px 6px; padding: 3px 7px 4px; font-family: var(--letra-pagina); font-style: italic; font-size: 11px; line-height: 1.2;
   max-width: 150px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-#espina .tel .pestana-cap { font-size: 9.5px; max-width: 90px; padding: 2px 5px 3px; }
-#espina .aqui {
+.vista-espina .tel .pestana-cap { font-size: 9.5px; max-width: 90px; padding: 2px 5px 3px; }
+.vista-espina .aqui {
   position: absolute; transform: translateX(-50%) rotate(-4deg); color: var(--acento); border: 2px solid var(--acento); background: var(--papel);
   font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; padding: 1px 7px; white-space: nowrap; pointer-events: none;
 }
-#espina .tel .aqui { font-size: 8.5px; padding: 0 5px; }
-#espina .vacio-msg { position: absolute; transform: translateX(-50%); font-family: var(--letra-pagina); font-style: italic; font-size: 17px; color: var(--tenue); text-align: center; line-height: 1.35; }
-#espina .tel .vacio-msg { font-size: 14px; }
+.vista-espina .tel .aqui { font-size: 8.5px; padding: 0 5px; }
+.vista-espina .vacio-msg { position: absolute; transform: translateX(-50%); font-family: var(--letra-pagina); font-style: italic; font-size: 17px; color: var(--tenue); text-align: center; line-height: 1.35; }
+.vista-espina .tel .vacio-msg { font-size: 14px; }
 
 /* ---------------------------------------------------------------------------------------------
    Capítulo abierto: un lienzo libre en los dos ejes (como un PDF). La espina va en horizontal;
    las fichas se acomodan hacia arriba y hacia abajo según el perfil (ver docs/diseno.md).
    --------------------------------------------------------------------------------------------- */
-#espina .abierto { position: absolute; inset: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--borde) transparent; cursor: grab; }
-#espina .abierto.arrastrando { cursor: grabbing; user-select: none; }
-#espina .abierto .lamina { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-#espina .abierto .mesa { position: relative; overflow: hidden; }
-#espina .abierto.todo { overflow-y: hidden; scrollbar-width: none; outline: none; }
+.vista-espina .abierto { position: absolute; inset: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--borde) transparent; cursor: grab; }
+.vista-espina .abierto.arrastrando { cursor: grabbing; user-select: none; }
+.vista-espina .abierto .lamina { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.vista-espina .abierto .mesa { position: relative; overflow: hidden; }
+.vista-espina .abierto.todo { overflow-y: hidden; scrollbar-width: none; outline: none; }
 /* Mientras se pellizca, la lámina se mueve como una imagen; al soltar se vuelve a pintar nítida. */
-#espina .abierto.pellizcando .lamina { will-change: transform; }
-#espina .mini { position: absolute; left: 12px; top: 8px; z-index: 6; background: var(--papel); border: 1px solid var(--borde); padding: 4px 6px; cursor: pointer; }
-#espina .mini small { display: block; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); margin-bottom: 2px; }
-#espina .acciones-cap { position: absolute; right: 12px; top: 12px; z-index: 6; display: flex; gap: 8px; }
-#espina .modo-cap { display: inline-flex; border: 1.5px solid var(--tinta); background: var(--papel); }
-#espina .modo-cap button { font: inherit; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--tenue); background: none; border: 0; padding: 4px 10px; cursor: pointer; }
-#espina .modo-cap button.activo { background: var(--tinta); color: var(--papel); }
-#espina .titulo-cap { position: absolute; font-family: var(--letra-pagina); font-size: 30px; line-height: 1; color: var(--tinta); pointer-events: none; }
-#espina .titulo-cap small { display: block; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); margin-bottom: 4px; }
-#espina .tel .titulo-cap { font-size: 22px; }
+.vista-espina .abierto.pellizcando .lamina { will-change: transform; }
+.vista-espina .mini { position: absolute; left: 12px; top: 8px; z-index: 6; background: var(--papel); border: 1px solid var(--borde); padding: 4px 6px; cursor: pointer; }
+.vista-espina .mini small { display: block; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); margin-bottom: 2px; }
+.vista-espina .acciones-cap { position: absolute; right: 12px; top: 12px; z-index: 6; display: flex; gap: 8px; }
+.vista-espina .modo-cap { display: inline-flex; border: 1.5px solid var(--tinta); background: var(--papel); }
+.vista-espina .modo-cap button { font: inherit; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--tenue); background: none; border: 0; padding: 4px 10px; cursor: pointer; }
+.vista-espina .modo-cap button.activo { background: var(--tinta); color: var(--papel); }
+.vista-espina .titulo-cap { position: absolute; font-family: var(--letra-pagina); font-size: 30px; line-height: 1; color: var(--tinta); pointer-events: none; }
+.vista-espina .titulo-cap small { display: block; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); margin-bottom: 4px; }
+.vista-espina .tel .titulo-cap { font-size: 22px; }
 /* La ficha: comienzo … final del pasaje, marcado como en el libro; la nota debajo */
-#espina .ficha-cita {
+.vista-espina .ficha-cita {
   position: absolute; background: var(--superficie); border: 1px solid var(--borde); padding: 6px 8px 7px;
   font-family: var(--letra-pagina); font-size: 13px; line-height: 1.3; cursor: pointer; box-shadow: 0 4px 8px -7px rgb(0 0 0 / .6);
 }
-#espina .tel .ficha-cita { font-size: 12px; padding: 5px 7px 6px; }
-#espina .ficha-cita:hover { border-color: var(--tinta); }
-#espina .ficha-cita .q { font-style: italic; }
-#espina .ficha-cita .q.fondo { background: linear-gradient(transparent 10%, color-mix(in oklab, var(--c) var(--fuerza-marca), transparent) 10% 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-#espina .ficha-cita .q.linea { text-decoration: underline 1.5px; text-decoration-color: var(--t); text-underline-offset: 3px; }
-#espina .ficha-cita .q.ondulado { text-decoration: underline wavy 1.2px; text-decoration-color: var(--t); text-underline-offset: 3px; }
-#espina .ficha-cita .salto-texto { font-style: normal; color: var(--tenue); letter-spacing: .1em; }
-#espina .ficha-cita .n { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--borde); font-style: normal; }
-#espina .ficha-cita .rotulo { display: block; font-family: var(--letra-archivo); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); margin-bottom: 2px; }
-#espina .ficha-cita.margen { border-left: 3px solid var(--tinta); }
-#espina .ficha-cita.margen .q { font-style: normal; }
-#espina .ficha-cita.marcador { border-top: 3px solid var(--acento); }
+.vista-espina .tel .ficha-cita { font-size: 12px; padding: 5px 7px 6px; }
+.vista-espina .ficha-cita:hover { border-color: var(--tinta); }
+.vista-espina .ficha-cita .q { font-style: italic; }
+.vista-espina .ficha-cita .q.fondo { background: linear-gradient(transparent 10%, color-mix(in oklab, var(--c) var(--fuerza-marca), transparent) 10% 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.vista-espina .ficha-cita .q.linea { text-decoration: underline 1.5px; text-decoration-color: var(--t); text-underline-offset: 3px; }
+.vista-espina .ficha-cita .q.ondulado { text-decoration: underline wavy 1.2px; text-decoration-color: var(--t); text-underline-offset: 3px; }
+.vista-espina .ficha-cita .salto-texto { font-style: normal; color: var(--tenue); letter-spacing: .1em; }
+.vista-espina .ficha-cita .n { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--borde); font-style: normal; }
+.vista-espina .ficha-cita .rotulo { display: block; font-family: var(--letra-archivo); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); margin-bottom: 2px; }
+.vista-espina .ficha-cita.margen { border-left: 3px solid var(--tinta); }
+.vista-espina .ficha-cita.margen .q { font-style: normal; }
+.vista-espina .ficha-cita.marcador { border-top: 3px solid var(--acento); }
 /* Desplegada: el pasaje completo, sin salir de la espina */
-#espina .lamina.con-desplegada .ficha-cita:not(.desplegada), #espina .lamina.con-desplegada svg { opacity: .35; }
-#espina .ficha-cita.desplegada { z-index: 5; border: 1.5px solid var(--tinta); box-shadow: 4px 4px 0 var(--tinta); cursor: default; padding: 10px 12px 12px; font-size: 15px; line-height: 1.4; }
-#espina .tel .ficha-cita.desplegada { font-size: 13.5px; }
-#espina .ficha-cita.desplegada .acciones { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--borde); }
-#espina .ficha-cita.desplegada .acciones button { font: inherit; font-family: var(--letra-archivo); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; padding: 6px 10px; }
-#espina .ficha-cita.desplegada .ir { background: var(--acento); color: var(--papel); border: 1.5px solid var(--tinta); box-shadow: 2px 2px 0 var(--tinta); }
-#espina .ficha-cita.desplegada .cerrar { background: none; border: 0; color: var(--tenue); }
+.vista-espina .lamina.con-desplegada .ficha-cita:not(.desplegada), .vista-espina .lamina.con-desplegada svg { opacity: .35; }
+.vista-espina .ficha-cita.desplegada { z-index: 5; border: 1.5px solid var(--tinta); box-shadow: 4px 4px 0 var(--tinta); cursor: default; padding: 10px 12px 12px; font-size: 15px; line-height: 1.4; }
+.vista-espina .tel .ficha-cita.desplegada { font-size: 13.5px; }
+.vista-espina .ficha-cita.desplegada .acciones { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--borde); }
+.vista-espina .ficha-cita.desplegada .acciones button { font: inherit; font-family: var(--letra-archivo); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; padding: 6px 10px; }
+.vista-espina .ficha-cita.desplegada .ir { background: var(--acento); color: var(--papel); border: 1.5px solid var(--tinta); box-shadow: 2px 2px 0 var(--tinta); }
+.vista-espina .ficha-cita.desplegada .cerrar { background: none; border: 0; color: var(--tenue); }
 /* Leer: el capítulo como relato, completo y en orden */
-#espina .leer { position: absolute; inset: 0; overflow-y: auto; padding: 62px 0 30px; }
-#espina .leer .col { max-width: 640px; margin: 0 auto; padding: 0 22px; }
-#espina .leer h2 { font-family: var(--letra-pagina); font-weight: 400; font-size: 34px; margin: 0 0 4px; }
-#espina .leer h2 small { display: block; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); }
-#espina .leer .del-cap { font-family: var(--letra-pagina); font-style: italic; font-size: 16px; border-left: 2px solid var(--tinta); padding-left: 10px; margin: 10px 0 22px; }
-#espina .leer .entrada { display: grid; grid-template-columns: 34px 1fr; gap: 10px; margin-bottom: 18px; font-family: var(--letra-pagina); font-size: 16.5px; line-height: 1.5; cursor: pointer; }
-#espina .tel .leer .entrada { font-size: 14.5px; grid-template-columns: 26px 1fr; }
-#espina .leer .pag { font-family: var(--letra-archivo); font-size: 10px; color: var(--tenue); text-align: right; padding-top: 4px; }
-#espina .leer .q { font-style: italic; }
-#espina .leer .q.fondo { background: linear-gradient(transparent 12%, color-mix(in oklab, var(--c) var(--fuerza-marca), transparent) 12% 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-#espina .leer .q.linea { text-decoration: underline 1.5px; text-decoration-color: var(--t); text-underline-offset: 3px; }
-#espina .leer .q.ondulado { text-decoration: underline wavy 1.2px; text-decoration-color: var(--t); text-underline-offset: 3px; }
-#espina .leer .n { display: block; margin-top: 4px; padding-left: 12px; border-left: 1.5px solid var(--borde); }
-#espina .leer .margen .cuerpo { border-left: 2px solid var(--tinta); padding-left: 10px; font-style: italic; }
-#espina .leer .rotulo { margin-right: 6px; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
-#espina .barra-espina button { white-space: nowrap; min-height: 28px; }
-#espina .pestana-cap:active { transform: translateX(-50%); }
-#espina .cabeza, #espina .ficha-cita, #espina .leer { overflow-wrap: anywhere; }
-#espina .cabeza p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-#espina .mini svg { display: block; }
-#espina .lamina > svg { position: absolute; inset: 0; pointer-events: none; }
-#espina .lamina .capitulo { background: var(--hundido); }
-#espina .lamina .desplegada { overflow-y: auto; overscroll-behavior: contain; }
-#espina .lamina .desplegada .acciones { position: sticky; bottom: -12px; background: var(--superficie); padding-bottom: 8px; }
-#espina .lamina.con-desplegada .titulo-cap { opacity: .35; }
-#espina .abierto, #espina .leer { overscroll-behavior: contain; }
+.vista-espina .leer { position: absolute; inset: 0; overflow-y: auto; padding: 62px 0 30px; }
+.vista-espina .leer .col { max-width: 640px; margin: 0 auto; padding: 0 22px; }
+.vista-espina .leer h2 { font-family: var(--letra-pagina); font-weight: 400; font-size: 34px; margin: 0 0 4px; }
+.vista-espina .leer h2 small { display: block; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); }
+.vista-espina .leer .del-cap { font-family: var(--letra-pagina); font-style: italic; font-size: 16px; border-left: 2px solid var(--tinta); padding-left: 10px; margin: 10px 0 22px; }
+.vista-espina .leer .entrada { display: grid; grid-template-columns: 34px 1fr; gap: 10px; margin-bottom: 18px; font-family: var(--letra-pagina); font-size: 16.5px; line-height: 1.5; cursor: pointer; }
+.vista-espina .tel .leer .entrada { font-size: 14.5px; grid-template-columns: 26px 1fr; }
+.vista-espina .leer .pag { font-family: var(--letra-archivo); font-size: 10px; color: var(--tenue); text-align: right; padding-top: 4px; }
+.vista-espina .leer .q { font-style: italic; }
+.vista-espina .leer .q.fondo { background: linear-gradient(transparent 12%, color-mix(in oklab, var(--c) var(--fuerza-marca), transparent) 12% 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.vista-espina .leer .q.linea { text-decoration: underline 1.5px; text-decoration-color: var(--t); text-underline-offset: 3px; }
+.vista-espina .leer .q.ondulado { text-decoration: underline wavy 1.2px; text-decoration-color: var(--t); text-underline-offset: 3px; }
+.vista-espina .leer .n { display: block; margin-top: 4px; padding-left: 12px; border-left: 1.5px solid var(--borde); }
+.vista-espina .leer .margen .cuerpo { border-left: 2px solid var(--tinta); padding-left: 10px; font-style: italic; }
+.vista-espina .leer .rotulo { margin-right: 6px; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+.vista-espina .barra-espina button { white-space: nowrap; min-height: 28px; }
+.vista-espina .pestana-cap:active { transform: translateX(-50%); }
+.vista-espina .cabeza, .vista-espina .ficha-cita, .vista-espina .leer { overflow-wrap: anywhere; }
+.vista-espina .cabeza p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.vista-espina .mini svg { display: block; }
+.vista-espina .lamina > svg { position: absolute; inset: 0; pointer-events: none; }
+.vista-espina .lamina .capitulo { background: var(--hundido); }
+.vista-espina .lamina .desplegada { overflow-y: auto; overscroll-behavior: contain; }
+.vista-espina .lamina .desplegada .acciones { position: sticky; bottom: -12px; background: var(--superficie); padding-bottom: 8px; }
+.vista-espina .lamina.con-desplegada .titulo-cap { opacity: .35; }
+.vista-espina .abierto, .vista-espina .leer { overscroll-behavior: contain; }
 /* El lienzo mueve y acerca por su cuenta (lienzo-libre.ts); la ficha abierta se desplaza sola. */
-#espina .abierto { touch-action: none; user-select: none; }
-#espina .lamina .desplegada { touch-action: pan-x pan-y; transform-origin: 0 0; transform: scale(max(1, 1 / var(--zoom, 1))); }
-#espina .leer .del-cap { cursor: pointer; }
-#espina .leer .entrada { width: 100%; }
-#espina .leer .marcador .q { font-style: normal; }
-#espina .leer .col { padding-top: 10px; }
-#espina .ficha-cita.marcador .q { font-style: normal; }
+.vista-espina .abierto { touch-action: none; user-select: none; }
+.vista-espina .lamina .desplegada { touch-action: pan-x pan-y; transform-origin: 0 0; transform: scale(max(1, 1 / var(--zoom, 1))); }
+.vista-espina .leer .del-cap { cursor: pointer; }
+.vista-espina .leer .entrada { width: 100%; }
+.vista-espina .leer .marcador .q { font-style: normal; }
+.vista-espina .leer .col { padding-top: 10px; }
+.vista-espina .ficha-cita.marcador .q { font-style: normal; }
 /* Lo escrito a mano: se ve la letra, no una etiqueta. En las fichas pequeñas la tinta va directa
    sobre el cartón, y de noche se aclara. Solo la ficha desplegada enseña la hoja tal como es. */
-#espina .a-mano { display: block; font: italic 1em/1.25 var(--letra-pagina); color: var(--tenue); }
-#espina .a-mano canvas { display: block; width: 100%; height: auto; }
+.vista-espina .a-mano { display: block; font: italic 1em/1.25 var(--letra-pagina); color: var(--tenue); }
+.vista-espina .a-mano canvas { display: block; width: 100%; height: auto; }
 [data-hoja].sin-tinta { display: none !important; }
-#espina :is(.corte-ficha, .corte-leer) canvas[data-papel="claro"] { mix-blend-mode: multiply; }
-html[data-modo="oscuro"] #espina :is(.corte-ficha, .corte-leer) canvas[data-papel="claro"] { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
-#espina .cita-suelta { display: block; font-style: italic; color: var(--tenue); }
-#espina :is(.ficha-cita, .leer) .a-mano { margin-top: 6px; }
+.vista-espina :is(.corte-ficha, .corte-leer) canvas[data-papel="claro"] { mix-blend-mode: multiply; }
+html[data-modo="oscuro"] .vista-espina :is(.corte-ficha, .corte-leer) canvas[data-papel="claro"] { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
+.vista-espina .cita-suelta { display: block; font-style: italic; color: var(--tenue); }
+.vista-espina :is(.ficha-cita, .leer) .a-mano { margin-top: 6px; }
 /* Más páginas detrás: el borde de otra hoja asoma por debajo. Nada de contarlas. */
-#espina .corte-ficha.varias::after { content: ""; display: block; height: 4px; margin: 0 4px; border: 1px solid var(--borde); border-top: 0; }
-#espina .corte-ficha.varias canvas { border-bottom: 1px solid var(--borde); }
-#espina .leer .a-mano { max-width: 460px; }
-#espina .corte-hoja canvas { border: 1px solid var(--borde); }
-#espina .a-mano canvas + canvas { margin-top: 8px; }
+.vista-espina .corte-ficha.varias::after { content: ""; display: block; height: 4px; margin: 0 4px; border: 1px solid var(--borde); border-top: 0; }
+.vista-espina .corte-ficha.varias canvas { border-bottom: 1px solid var(--borde); }
+.vista-espina .leer .a-mano { max-width: 460px; }
+.vista-espina .corte-hoja canvas { border: 1px solid var(--borde); }
+.vista-espina .a-mano canvas + canvas { margin-top: 8px; }
 /* ---------- Lo escrito a mano: tres símbolos en la vista general ---------- */
 /* «.pez svg» coloca el dibujo grande de la espina; los símbolos no deben heredarlo. */
-#espina svg.mano {
+.vista-espina svg.mano {
   position: static; inset: auto; flex: none; display: block; overflow: visible;
   width: var(--lado-mano, 16px); height: var(--lado-mano, 16px); color: var(--tinta); fill: currentColor;
 }
-#espina .tel svg.mano { width: var(--lado-mano, 13px); height: var(--lado-mano, 13px); }
-#espina svg.mano .contorno { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
-#espina svg.mano .lapiz { stroke-width: 1.25; stroke-linecap: round; }
-#espina svg.mano .lapiz.menor { stroke-width: 1; }
+.vista-espina .tel svg.mano { width: var(--lado-mano, 13px); height: var(--lado-mano, 13px); }
+.vista-espina svg.mano .contorno { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.vista-espina svg.mano .lapiz { stroke-width: 1.25; stroke-linecap: round; }
+.vista-espina svg.mano .lapiz.menor { stroke-width: 1; }
 
 /* En la punta de su barra. El botón es mucho mayor que el dibujo: llega desde la barra hasta las fichas. */
-#espina .simbolo {
+.vista-espina .simbolo {
   position: absolute; display: flex; justify-content: center; align-items: flex-end; box-sizing: border-box;
   padding: 0 0 11px; cursor: pointer; touch-action: none;
 }
-#espina .simbolo.abajo { align-items: flex-start; padding: 11px 0 0; }
+.vista-espina .simbolo.abajo { align-items: flex-start; padding: 11px 0 0; }
 /* Un cerco del color del papel: los hilos pasan por detrás y no se pegan a la silueta. */
-#espina .simbolo svg.mano path:not(.contorno) { stroke: var(--papel); stroke-width: 2.4; paint-order: stroke; }
-#espina .simbolo svg.mano .contorno { fill: var(--papel); }
-#espina .simbolo:hover svg.mano { transform: scale(1.15); }
-#espina .simbolo:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+.vista-espina .simbolo svg.mano path:not(.contorno) { stroke: var(--papel); stroke-width: 2.4; paint-order: stroke; }
+.vista-espina .simbolo svg.mano .contorno { fill: var(--papel); }
+.vista-espina .simbolo:hover svg.mano { transform: scale(1.15); }
+.vista-espina .simbolo:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
 
 /* La pestaña de la nota de capítulo y la cabeza: el símbolo va en el renglón, antes del texto. */
-#espina .pestana-cap.a-tinta { display: flex; justify-content: center; align-items: center; gap: 5px; overflow: visible; }
-#espina .pestana-cap.a-tinta > span { overflow: hidden; text-overflow: ellipsis; }
-#espina .pestana-cap.a-tinta::before { content: ""; position: absolute; inset: -22px -1px 0; } /* sitio para el dedo */
-#espina :is(.pestana-cap, .cabeza) svg.mano { --lado-mano: 13px; }
-#espina .cabeza p svg.mano { display: inline-block; vertical-align: -2px; margin-right: 4px; }
+.vista-espina .pestana-cap.a-tinta { display: flex; justify-content: center; align-items: center; gap: 5px; overflow: visible; }
+.vista-espina .pestana-cap.a-tinta > span { overflow: hidden; text-overflow: ellipsis; }
+.vista-espina .pestana-cap.a-tinta::before { content: ""; position: absolute; inset: -22px -1px 0; } /* sitio para el dedo */
+.vista-espina :is(.pestana-cap, .cabeza) svg.mano { --lado-mano: 13px; }
+.vista-espina .cabeza p svg.mano { display: inline-block; vertical-align: -2px; margin-right: 4px; }
 
 /* ---------- Pasar de capítulo: ‹ el libro en pequeño › en una sola pieza ---------- */
-#espina .paso-cap {
+.vista-espina .paso-cap {
   position: absolute; left: 12px; top: 8px; z-index: 6; display: flex; align-items: stretch;
   background: var(--papel); border: 1px solid var(--borde);
 }
-#espina .paso-cap .mini { position: static; border: 0; border-inline: 1px solid var(--borde); background: none; padding: 4px 6px; min-height: 48px; }
-#espina .paso-cap [data-paso] { width: 48px; display: grid; place-items: center; font-size: 22px; line-height: 1; color: var(--tinta); cursor: pointer; }
-#espina .paso-cap [data-paso]:active { background: var(--hundido); }
+.vista-espina .paso-cap .mini { position: static; border: 0; border-inline: 1px solid var(--borde); background: none; padding: 4px 6px; min-height: 48px; }
+.vista-espina .paso-cap [data-paso] { width: 48px; display: grid; place-items: center; font-size: 22px; line-height: 1; color: var(--tinta); cursor: pointer; }
+.vista-espina .paso-cap [data-paso]:active { background: var(--hundido); }
 /* En el primero y en el último capítulo la flecha se apaga, pero no se quita ni se corre. */
-#espina .paso-cap [data-paso][aria-disabled="true"] { color: var(--borde); cursor: default; background: none; }
+.vista-espina .paso-cap [data-paso][aria-disabled="true"] { color: var(--borde); cursor: default; background: none; }
 /* «Leer» empieza debajo de los botones: así el texto no pasa por detrás de ellos. */
-#espina .leer { top: 64px; padding-top: 6px; }
-#espina .ficha-cita .acciones button { min-height: 34px; }
-#espina .entrada:focus-visible { outline-offset: 2px; }
-#espina .preparando { margin-top: 72px; text-align: center; color: var(--tenue); }
+.vista-espina .leer { top: 64px; padding-top: 6px; }
+.vista-espina .ficha-cita .acciones button { min-height: 34px; }
+.vista-espina .entrada:focus-visible { outline-offset: 2px; }
+.vista-espina .preparando { margin-top: 72px; text-align: center; color: var(--tenue); }
 
 /* =============================================================================================
    Revisión visual del 2026-12-21, aprobada por Juan (mejoras 3 y 4; de la 1, lo que no depende
@@ -2024,19 +2024,19 @@ body[data-hojas="lateral"] #panel-pagina:not([hidden]) { max-height: none; }
 #btn-filtrar-cajon::after { content: ""; position: absolute; inset: -8px 0; }
 #btn-abrir::after { content: ""; position: absolute; inset: -8px; }
 #sello-drive::before { content: ""; position: absolute; inset: -12px 0; }
-#espina .barra-espina, #espina .tel .barra-espina { height: 50px; }
+.vista-espina .barra-espina, .vista-espina .tel .barra-espina { height: 50px; }
 /* Los botones de la espina no compiten con las fichas: se ven de 26 px y se tocan en 48. */
-#espina .interruptor button, #espina .modo-cap button, #espina .acciones-cap > button {
+.vista-espina .interruptor button, .vista-espina .modo-cap button, .vista-espina .acciones-cap > button {
   position: relative; min-height: 0; height: 23px; padding: 0 8px; line-height: 1; font-size: 9.5px; letter-spacing: .05em; cursor: pointer;
 }
-#espina .interruptor button, #espina .modo-cap button { min-width: 50px; }
-#espina .acciones-cap > button {
+.vista-espina .interruptor button, .vista-espina .modo-cap button { min-width: 50px; }
+.vista-espina .acciones-cap > button {
   height: 26px; background: var(--papel); border: 1.5px solid var(--tinta); text-transform: uppercase;
 }
-#espina .interruptor button::after, #espina .modo-cap button::after { content: ""; position: absolute; inset: -13px 0 -12px; }
-#espina .acciones-cap > button::after { content: ""; position: absolute; inset: -12px -4px -13px -12px; }
-#espina .mini { min-height: 50px; }
-#espina .ficha-cita.desplegada .acciones button { min-height: 48px; }
+.vista-espina .interruptor button::after, .vista-espina .modo-cap button::after { content: ""; position: absolute; inset: -13px 0 -12px; }
+.vista-espina .acciones-cap > button::after { content: ""; position: absolute; inset: -12px -4px -13px -12px; }
+.vista-espina .mini { min-height: 50px; }
+.vista-espina .ficha-cita.desplegada .acciones button { min-height: 48px; }
 
 /* =============================================================================================
    PROVISIONAL · 010. Una nota te encuentra: el mazo de NOTAS y la fichita diaria de LIBROS.
@@ -2448,3 +2448,58 @@ body[data-hojas="abajo"] #hoja-libro { bottom: env(safe-area-inset-bottom); max-
 #entrada { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--papel); transition: opacity 350ms; }
 #entrada.yendose { opacity: 0; pointer-events: none; }
 #entrada secuencia-png { width: min(100vw, 760px); height: min(100dvh, 500px); }
+
+/* ---------- LA HISTORIA LECTORA (docs/historia-lectora.md) ----------
+   Todos los libros en una espina. Comparte .vista-espina con la de un libro; aquí, solo lo suyo. */
+#historia .mundo, #historia .ventana { position: absolute; top: 0; left: 0; }
+#historia .ventana { height: 100%; }
+#historia .ventana svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+#historia :is(.capa-fondo, .capa-libros, .capa-nombre) { position: absolute; left: 0; top: 0; }
+#historia .hilos path { fill: none; stroke-width: 1.1; opacity: .75; }
+#historia .num, #historia .sin-libros { white-space: nowrap; }
+#historia .sin-libros { position: absolute; transform: translateX(-50%); font: italic 12px var(--letra-pagina); color: var(--tenue); pointer-events: none; }
+#historia .tel .sin-libros { font-size: 10.5px; }
+#historia .tramo-libro :is(line, path) { stroke: var(--c); fill: none; }
+#historia .tramo-libro .tenue { opacity: .6; }
+
+/* La portada acompaña a la espina. El botón mide al menos 48 px de lado aunque el dibujo sea menor. */
+#historia .cubierta { position: absolute; left: 0; top: 0; display: flex; align-items: flex-end; justify-content: center; cursor: pointer; -webkit-touch-callout: none; }
+#historia .dibujo { position: relative; flex: none; width: var(--w); height: var(--h); background: var(--hundido); box-shadow: 0 0 0 1px color-mix(in oklab, var(--tinta) 30%, transparent), 0 4px 7px -5px rgb(0 0 0 / .7); }
+#historia .cubierta:hover .dibujo { box-shadow: 0 0 0 2px var(--tinta), 0 5px 8px -5px rgb(0 0 0 / .8); }
+#historia .cubierta:focus-visible { outline: 0; }
+#historia .cubierta:focus-visible .dibujo { outline: 3px solid var(--acento); outline-offset: 2px; }
+#historia .dibujo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#historia .sin-portada {
+  display: block; width: 100%; height: 100%; overflow: hidden; background: var(--superficie); border: 1px solid var(--borde); border-top: 6px solid var(--c);
+  padding: 7px 6px; font: 12px/1.15 var(--letra-pagina); overflow-wrap: anywhere;
+}
+#historia .chica .sin-portada { font-size: 8px; padding: 3px; border-top-width: 4px; }
+/* De cerca, el título al lado: una portada pequeña no siempre se deja leer. */
+#historia .titulo-libro { display: none; }
+#historia .con-titulo { justify-content: flex-start; }
+#historia .con-titulo .titulo-libro { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; flex: 1; min-width: 0; padding: 0 2px 0 9px; font: 14px/1.2 var(--letra-pagina); overflow-wrap: anywhere; }
+#historia .tel .con-titulo .titulo-libro { font-size: 12px; -webkit-line-clamp: 4; padding-left: 7px; }
+#historia :is(.titulo-libro, .nombre) small { display: block; margin-top: 3px; font: 9.5px/1.3 var(--letra-archivo); color: var(--tenue); }
+/* De lejos, al señalarla, al llegar con Tab o al mantenerla tocada. */
+#historia .capa-nombre { z-index: 4; pointer-events: none; }
+#historia .nombre { position: absolute; transform: translateX(-50%); width: max-content; max-width: 230px; background: var(--papel); border: 1px solid var(--tinta); padding: 4px 9px 5px; font: 15px/1.2 var(--letra-pagina); text-align: center; }
+/* Varias en el mismo sitio: un mazo. Sin número: al tocarlo se acerca y se abre. */
+#historia .mazo .dibujo { box-shadow: 0 0 0 1px var(--borde), 3px -3px 0 -1px var(--hundido), 3px -3px 0 0 var(--tenue), 6px -6px 0 -1px var(--hundido), 6px -6px 0 0 var(--tenue); }
+/* Ya no está en la biblioteca: papel de calco y la esquina doblada. */
+#historia .quitada .dibujo { box-shadow: 0 0 0 1px var(--tenue); }
+#historia .quitada :is(img, .sin-portada) { opacity: .45; }
+#historia .quitada .dibujo::after { content: ""; position: absolute; right: 0; top: 0; border: solid transparent; border-width: 0 13px 13px 0; border-right-color: var(--papel); }
+
+/* Al señalar un libro, los demás se apagan. La portada sigue siendo opaca: los hilos de detrás no se ven a través. */
+#historia .lejano { opacity: .22; }
+#historia .hilos path.lejano { opacity: .16; }
+#historia .cubierta.lejano { opacity: 1; }
+#historia .lejano .dibujo { background: var(--papel); box-shadow: 0 0 0 1px var(--borde); }
+#historia .cubierta :is(img, .sin-portada, .titulo-libro) { transition: opacity .16s; }
+#historia .cubierta.lejano :is(img, .sin-portada, .titulo-libro) { opacity: .24; }
+
+#historia .donde { position: absolute; left: 312px; top: 15px; font: 26px/1.15 var(--letra-pagina); white-space: nowrap; pointer-events: none; }
+#historia .tel .donde { left: 246px; top: 17px; font-size: 18px; }
+#historia .aviso-historia { position: absolute; left: 50%; bottom: 18px; z-index: 8; transform: translateX(-50%); width: max-content; max-width: min(560px, 90%); margin: 0; background: var(--papel); border: 1.5px solid var(--tinta); box-shadow: 3px 3px 0 var(--tinta); padding: 10px 16px; font: 16px/1.35 var(--letra-pagina); }
+#historia .ocupado .abierto { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { #historia .cubierta :is(img, .sin-portada, .titulo-libro) { transition: none; } }

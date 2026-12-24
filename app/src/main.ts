@@ -25,6 +25,7 @@ import { PantallaNotas } from "./pantalla-notas";
 import { PantallaIndice } from "./pantalla-indice";
 import { PantallaSorpresa } from "./pantalla-sorpresa";
 import { PantallaFichero } from "./pantalla-fichero";
+import { PantallaHistoria } from "./pantalla-historia";
 import { Escritas } from "./escritas";
 import { avisarEscritas } from "./hoja-escrita";
 import { puenteConLasNotas, type Vuelta } from "./las-notas";
@@ -46,6 +47,10 @@ import { abrirHoja, cerrarHoja, hayHojaAbierta, montarHojas } from "./hojas";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const elegirPestana = montarPestanas(id => {
+  if (id === "pestana-historia") {
+    const actual = document.querySelector("#pestanas [aria-selected='true']");
+    return void historia.entrar(actual?.textContent ?? "Libros");
+  }
   if (id !== "pestana-notas") return;
   void sorpresa.entrar();
   void fichero.entrar();
@@ -64,6 +69,9 @@ let restaurando = false;
 // Se abrió el libro solo para ver una nota. Hasta pasar una página, no cuenta como lectura:
 // ni cambia el avance, ni sube el libro a «Leyendo ahora», ni se reabre la próxima vez.
 let consultando = false;
+// De la espina de un libro, abierta desde la historia, se pasó a su página. Sin haber leído nada allí,
+// «atrás» devuelve a la historia.
+let deLaHistoria = false;
 const CLAVE_AVANCE = "mi-lector.avance-descartado";
 const entrada = montarEntrada(); // lo primero: tapa la app mientras se prepara
 const CLAVE_VERSION = "mi-lector.version-descartada";
@@ -153,7 +161,7 @@ const lector = new Lector(zona, {
 });
 function empezarALeer() {
   if (!consultando || !libroActual) return;
-  consultando = false;
+  consultando = deLaHistoria = false;
   void guardarLibroAbierto(libroActual);
 }
 // «Me quedo aquí» también es empezar a leer. Se escucha antes que el propio botón.
@@ -189,7 +197,7 @@ function cerrarAlTocar() {
 // «Volver a donde ibas» no entra aquí: mover el libro no es cerrar algo.
 function cerrarLoUltimo() {
   if (foto.cerrar()) return true;
-  if (notas.retrocederEspina()) return true;
+  if (notas.retrocederEspina() || historia.retroceder()) return true;
   if (panelDrive.cerrar() || fichaLibro.cerrar()) return true;
   if (busqueda.listaVisible) busqueda.cerrar();
   // Una segunda pulsación mientras se guarda la nota cierra después el cajón al que se vuelve.
@@ -226,11 +234,63 @@ const fichaLibro = new PantallaFichaLibro(dispositivo, {
   conTinta: (nota) => escritas.conTinta(nota),
 });
 
-// Las dos pestañas: los libros y la nota que te encuentra.
+// ——— La historia lectora ———
+// Al volver de una espina la biblioteca se prepara debajo, tapada. El águila espera a que se vea.
+let aguilaPendiente = false;
+const historia = new PantallaHistoria({
+  abrirEspina: libroId => void verEspina(libroId),
+  cancelar: () => void mostrarBiblioteca(),
+  alSalir() {
+    if (aguilaPendiente) aguila.volar();
+    aguilaPendiente = false;
+  },
+  conTinta: nota => escritas.conTinta(nota),
+});
+
+/**
+ * La espina de un libro, encima de la historia. El libro se abre debajo de consulta: no suma un día de
+ * lectura, no mueve la posición, no cambia el libro que se reabre y no manda nada a Drive.
+ */
+async function verEspina(libroId: string) {
+  if (apertura) return;
+  const turno = apertura = Symbol();
+  try {
+    await escritas.preparadas();
+    await abrirEnLector(libroId, false, turno, async () => {
+      historia.espinaLista();
+      notas.abrirEspina({
+        nombre: "Historia",
+        alCerrar(saliendo) {
+          if (saliendo) return void mostrarBiblioteca().then(() => historia.volverDe(libroId));
+          // Se eligió un pasaje o un capítulo: se ve en su página.
+          deLaHistoria = true;
+          historia.esconder();
+        },
+      });
+    });
+    // Si el libro se quitó desde otro dispositivo entretanto, no hay espina: que no siga diciendo que abre.
+    if (!apertura || apertura === turno) historia.espinaLista();
+  } catch (error) {
+    if (apertura !== turno) return;
+    console.error("No se pudo abrir la espina", error);
+    await mostrarBiblioteca();
+    historia.noSePudo(error instanceof Error && !(error instanceof TypeError) ? error.message :
+      "No se pudo descargar el libro. Revisa la conexión y vuelve a tocar su portada.");
+  } finally {
+    if (apertura === turno) apertura = undefined;
+  }
+}
+
+async function volverALaHistoria(libroId: string) {
+  await mostrarBiblioteca();
+  await historia.reabrir(libroId);
+}
+
+// Las dos pestañas: los libros y la nota que te encuentra. Y la historia, si está abierta encima.
 async function mostrarFichero() {
   await biblioteca.mostrar();
   await fichaLibro.actualizar();
-  await Promise.all([sorpresa.actualizar(), fichero.actualizar()])
+  await Promise.all([sorpresa.actualizar(), fichero.actualizar(), historia.actualizar()])
     .catch(error => console.error("No se pudieron mostrar las notas", error));
 }
 
@@ -239,7 +299,7 @@ async function mostrarBiblioteca() {
   apertura = undefined;
   restaurando = false;
   libroActual = null;
-  consultando = false;
+  consultando = deLaHistoria = false;
   posicionAlArrancar = undefined;
   busqueda.olvidarLibro();
   foto.olvidar();
@@ -253,7 +313,11 @@ async function mostrarBiblioteca() {
   verVista("biblioteca");
   await mostrarFichero();
   // El águila espera a que termine la entrada. Mientras tanto se pudo abrir un libro.
-  void entrada.fin.then(() => { if (!apertura && document.body.dataset.vista === "biblioteca") aguila.volar(); });
+  void entrada.fin.then(() => {
+    if (apertura || document.body.dataset.vista !== "biblioteca") return;
+    if (historia.abierta) aguilaPendiente = true;
+    else aguila.volar();
+  });
   completarLosDatos();
 }
 
@@ -336,14 +400,16 @@ async function abrirEnLector(libroId: string, reabrir: boolean, turno: symbol, c
     if (apertura !== turno) return;
     console.error(error);
     // Sin un documento que reciba el toque central tampoco habría cómo volver.
-    // El mismo aviso de la biblioteca sirve para un EPUB que no se puede abrir.
-    await olvidarLibroAbierto();
+    // El mismo aviso de la biblioteca sirve para un EPUB que no se puede abrir. De consulta no se olvida
+    // nada: el libro que se reabre al arrancar puede ser otro.
+    if (!consulta) await olvidarLibroAbierto();
     throw new Error("No se pudo abrir el libro.");
   }
 }
 
 // «Volver al libro» desde Las notas: la nota de esa hoja, esté donde esté la app.
 async function verNotaEscrita({ cuadernoId, libroId, enlaceId }: Vuelta) {
+  historia.esconder(); // taparía el libro que se va a abrir
   await escritas.preparadas();
   const entrada = enlaceId ? await cargarNota(enlaceId) : undefined;
   const escrita = escritas.porCuaderno(cuadernoId);
@@ -449,7 +515,8 @@ $("btn-biblioteca").addEventListener("click", () => void salirDelLibro());
 void escucharAtras(() => {
   if (cerrarLoUltimo()) return true;
   if (document.body.dataset.vista !== "lector") return false;
-  void salirDelLibro();
+  if (deLaHistoria && libroActual) void volverALaHistoria(libroActual);
+  else void salirDelLibro();
   return true;
 });
 

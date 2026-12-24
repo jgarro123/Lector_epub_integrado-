@@ -21,6 +21,7 @@ import { cargarNota, guardarNota, listarNotasDeLibro } from "./almacen";
 import { AvisoDeshacer } from "./aviso-deshacer";
 import { alGuardarCambio } from "./cola-sync";
 import { CajonLibro } from "./cajon-libro";
+import type { SalidaEspina } from "./espina";
 import { guardarHastaElFinal, HojasNotas, NOMBRE_CUADERNO, nombreDelCapitulo } from "./hojas-notas";
 import { abrirHoja, cerrarHoja } from "./hojas";
 import { marcadorEnPagina, Marcadores, ubicacionMarcador } from "./marcadores";
@@ -229,6 +230,11 @@ export class PantallaNotas {
 
   prepararCajon(titulo: string, notas = this.cajon.todas()) {
     this.cajon.preparar(titulo, this.lector.capitulos(), notas.map(n => this.lector.paraMapa(n)));
+  }
+
+  /** La espina del libro que se acaba de abrir de consulta (la historia lectora). */
+  abrirEspina(salida: SalidaEspina) {
+    this.cajon.abrirEspina(salida);
   }
 
   retrocederEspina() {

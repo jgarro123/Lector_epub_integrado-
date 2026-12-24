@@ -2,6 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { abrir, cajon, irACapitulo, paginaLimpia, seleccionar } from "./ayudas-cajon";
+import { abrirHistoria, historia, lugar, portada, rango, sembrarHistoria, todoLoGuardado } from "./ayudas-historia";
 import { mostrarBarras } from "./barras";
 
 const libro = fileURLToPath(new URL("./fixtures/prueba.epub", import.meta.url));
@@ -238,6 +239,56 @@ test.describe("botón Atrás de Android", () => {
     await expect(page.locator("#panel-drive")).toBeVisible();
     await atras(page);
     await expect(page.locator("#panel-drive")).toBeHidden();
+    expect(await salidas(page)).toBe(0);
+    await atras(page);
+    await expect.poll(() => salidas(page)).toBe(1);
+  });
+
+  test("de un pasaje vuelve a la historia, al mismo punto y acercamiento, y luego a la biblioteca", async ({ page }) => {
+    test.setTimeout(60000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await prepararAtras(page);
+    await sembrarHistoria(page, [{ titulo: "La casa", leido: rango(110, 20), conNotas: true }]);
+    await abrirHistoria(page);
+    const todo = await lugar(page), espina = page.locator("#espina");
+    await historia(page).locator("[data-periodo]").first().click();
+    await expect(historia(page).locator(".donde")).toBeVisible();
+    const mirando = await lugar(page), antes = await todoLoGuardado(page);
+    const seMiraLoMismo = async (sitio: typeof mirando) => {
+      const ahora = await lugar(page);
+      expect(parseFloat(ahora.ancho)).toBeCloseTo(parseFloat(sitio.ancho), 0);
+      expect(Math.abs(ahora.izquierda - sitio.izquierda)).toBeLessThanOrEqual(2);
+    };
+
+    // Dentro de la espina, primero el capítulo y después la espina.
+    await portada(page, "La casa").click();
+    await espina.locator(".vertebra-zona").first().click();
+    await expect(espina.locator(".titulo-cap")).toBeVisible();
+    await atras(page);
+    await expect(espina.locator(".pez")).toBeVisible();
+    await atras(page);
+    await expect(espina).toBeHidden();
+    await expect(page.locator("body")).toHaveAttribute("data-vista", "biblioteca");
+    await seMiraLoMismo(mirando);
+
+    // De la espina a la página de un capítulo, y de ahí a la historia.
+    await portada(page, "La casa").click();
+    await espina.locator(".vertebra-zona").first().click();
+    await espina.locator("[data-ir-capitulo]").click();
+    await expect(historia(page)).toBeHidden();
+    await expect(page.locator("body")).toHaveAttribute("data-vista", "lector");
+    await expect(page.locator("#progreso")).toContainText("%");
+    await atras(page);
+    await expect(historia(page)).toBeVisible();
+    await expect(portada(page, "La casa")).toBeFocused();
+    await seMiraLoMismo(mirando);
+    expect(await todoLoGuardado(page)).toEqual(antes);
+
+    // Lo que se había acercado, la historia y, por último, la app.
+    await atras(page);
+    await expect.poll(() => lugar(page)).toEqual(todo);
+    await atras(page);
+    await expect(historia(page)).toBeHidden();
     expect(await salidas(page)).toBe(0);
     await atras(page);
     await expect.poll(() => salidas(page)).toBe(1);

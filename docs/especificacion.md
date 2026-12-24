@@ -47,7 +47,7 @@ Vienen del trabajo de diseño (dirección visual «Ficha», ver `docs/diseno.md`
 - **El cajón:** una sección aparte, biblioteca de todas las notas. Al entrar, *una nota te encuentra*: se muestra una al azar con su contexto («pág. 112, la escribiste hace dos años en la tablet»). Debajo hay un fichero filtrable por libro. El azar tiene criterio: prefiere notas viejas o que hace tiempo no se ven, y no repite la última. **Un subrayado solo, sin comentario, es una nota completa** (Juan, 2026-12-18): en muchas épocas subrayaba sin tiempo para comentar, y esos subrayados valen tanto como las reflexiones. Entran en la sorpresa, en el fichero, en el cajón del libro y en la espina; la cita es su contenido.
 - **Mapa de notas en espina de pescado** (sustituye a «mapa sobre la barra de progreso» de §2.4). Al tocar la barra del pie se abre una hoja con el libro como espina, los capítulos como vértebras y cada nota como una espina que termina en una fichita. **Incluye todos los subrayados, también los que no tienen nota**: el usuario subraya mucho sin anotar.
 
-- **El registro:** la historia de lectura por años, que «se va rellenando con los años». Cada año es una ficha con 12 meses; cada libro, un renglón con una franja del color de su portada desde el día en que se empezó hasta el último día leído, con rayitas para sus notas y subrayados en la fecha en que se hicieron. Lleva sellos de «Terminado», los libros dejados se ven desvaídos y los abiertos se desvanecen hacia «hoy». Totales: libros, notas, subrayados, terminados y el mes más lector. Habrá una miniatura «Tu año» en la biblioteca.
+- **La historia lectora** (sustituye a «El registro» por años desde el 2026-12-24: a Juan no le gustó su representación y aprobó esta). Todos los libros en una sola espina, con el tiempo en lugar de las páginas: arriba, las portadas; abajo, una barra por cada nota; los meses sin libros, plegados. Se acerca de los años a los días, y tocar una portada abre la espina de ese libro sin que cuente como lectura. Sin totales, rachas ni cifras. Es la pestaña HISTORIA. Detalle, datos que faltan y etapas: `docs/historia-lectora.md`.
 - **La regla del pie del lector:** una barra con marcas cada 10 %, las notas como cuadritos y los subrayados como rayitas. Al tocarla se abre el índice y al arrastrarla se recorre el libro (§8.3, desde el 2026-12-21).
 
 Requisitos de datos que imponen:
@@ -592,7 +592,7 @@ aparecen cuando se piden y caben en tres botones.
 - **«← Volver a donde ibas»** (salto, punto A) flota sobre la regla, aunque las barras estén ocultas. Después de pasar
   página se muestra solo con las barras.
 
-*3. Fuera del libro: un fichero con tres pestañas.* Son **LIBROS · NOTAS · REGISTRO**, pestañas de cartón como las de un
+*3. Fuera del libro: un fichero con tres pestañas.* Son **LIBROS · NOTAS · HISTORIA**, pestañas de cartón como las de un
 fichero de biblioteca. No lleva barra de iconos abajo: es lo que hace genérica una app.
 - **LIBROS:**
   - la búsqueda, el orden y los filtros (punto F);
@@ -600,7 +600,7 @@ fichero de biblioteca. No lleva barra de iconos abajo: es lo que hace genérica 
   - **una vez al día**, una fichita discreta arriba con «Una nota te encontró», que se puede descartar. Si saliera
     siempre, dejaría de ser sorpresa.
 - **NOTAS:** el cajón general (punto D). Abre con «una nota te encontró» y debajo está el fichero de todas las notas.
-- **REGISTRO:** la historia por años, más adelante. Hasta entonces, la pestaña no aparece.
+- **HISTORIA:** todos los libros en una espina (§2.2.1). Se abre encima, a pantalla completa, y al volver sigue la pestaña en la que se estaba.
 - **Drive deja de ser un botón** y pasa a ser un sello pequeño de estado: «al día», «sincronizando», «sin conexión» o
   «revisar». Al tocarlo se abre el panel de Drive. «Añadir libro» queda como un «+».
 

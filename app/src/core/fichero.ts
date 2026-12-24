@@ -45,7 +45,7 @@ export function epocaDe(iso: string, ahora: Date): Pick<FichaNota, "epoca" | "di
 
 // Un subrayado solo es una nota completa y un marcador también cuenta. Solo queda fuera lo que no
 // tendría nada que mostrar.
-function seMuestra(nota: Nota, aMano: boolean) {
+export function seMuestra(nota: Nota, aMano: boolean) {
   if (nota.borrado || nota.autor !== "yo" || nota.tipo === "consulta") return false;
   return nota.tipo === "marcador" || !!nota.ancla?.cita.trim() || !estaVacia(nota, aMano);
 }

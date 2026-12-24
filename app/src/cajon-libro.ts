@@ -2,7 +2,7 @@ import { construirMapa, filtrarMapa, marcasDeRegla, ordenarPorFecha,
   type CapituloLibro, type EntradaMapa, type Mapa, type MarcaMapa, type TipoFiltro } from "./core/mapa";
 import type { Destino } from "./core/cuadernos";
 import type { Nota } from "./core/notas";
-import { Espina } from "./espina";
+import { Espina, type SalidaEspina } from "./espina";
 import type { Lector } from "./lector";
 import type { FuenteEscrita } from "./letra-a-mano";
 import { abrirHoja } from "./hojas";
@@ -130,10 +130,8 @@ export class CajonLibro {
       grupo.append(el);
     }
     this.regla.insertBefore(grupo, this.actual);
-    if (this.visible) {
-      this.pintar();
-      this.espina.actualizar(this.mapa, this.notas);
-    }
+    if (this.visible) this.pintar();
+    this.espina.actualizar(this.mapa, this.notas); // si está abierta
   }
 
   abrir(origen: HTMLElement) {
@@ -153,16 +151,22 @@ export class CajonLibro {
     if (this.origen) this.abrir(this.origen);
   }
 
+  /** Desde la historia: la espina sola, sin el cajón debajo. */
+  abrirEspina(salida: SalidaEspina) {
+    this.origen = undefined; // al cerrar una nota se queda en la página: no había cajón al que volver
+    this.espina.abrir(this.titulo, this.mapa, this.notas, salida);
+  }
+
   /** Atrás dentro de la espina: la ficha, el capítulo y por último la espina misma. */
   retrocederEspina() {
     return this.espina.retroceder();
   }
 
   alCerrar() {
+    this.espina.cerrar();
     if (!this.visible) return;
     this.posicion = this.hoja.scrollTop;
     $("btn-notas").setAttribute("aria-expanded", "false");
-    this.espina.cerrar();
     this.origen?.focus({ preventScroll: true });
     this.lista.replaceChildren();
   }
