@@ -99,6 +99,7 @@ export const guardarLibro = (libro: Libro, archivo: Blob) =>
     tx.objectStore("libros").put(libro);
     tx.objectStore("archivos").put({ libroId: libro.libroId, epub: archivo });
     tx.objectStore("datos").delete("quitado:" + libro.libroId);
+    tx.objectStore("datos").delete(RECUERDO + libro.libroId); // vuelve a tener su ficha
     encolar(tx, { tipo: "biblioteca", fila: fichaCompartida(libro) });
   });
 
@@ -147,14 +148,15 @@ export async function cargarArchivo(libroId: string): Promise<Blob | undefined> 
 }
 
 /** Quita un libro de este dispositivo: su ficha, su archivo y su progreso.
- *  Sus notas y sus días de lectura no se tocan, y se recuerda si estaba terminado: son tu
- *  historia, aunque el libro ya no esté. */
+ *  Sus notas y sus días de lectura no se tocan, y se recuerda qué libro era y si estaba terminado:
+ *  son tu historia, aunque el libro ya no esté. */
 export const borrarLibro = (libroId: string) =>
   operar<void>(["libros", "archivos", "progreso", "datos"], "readwrite", (tx) => {
     const datos = tx.objectStore("datos");
     const libros = tx.objectStore("libros");
     const ficha = libros.get(libroId);
     ficha.onsuccess = () => {
+      if (ficha.result) recordarLibro(datos, ficha.result);
       const { terminadoEn, marcaEn } = (ficha.result ?? {}) as Partial<Libro>;
       if (marcaEn) datos.put({ terminadoEn, marcaEn } satisfies MarcaTerminado, TERMINADO + libroId);
       libros.delete(libroId);
@@ -170,6 +172,30 @@ export const borrarLibro = (libroId: string) =>
     };
     datos.delete("pendiente:progreso:" + libroId);
   });
+
+/** Quién era un libro que ya no está en este dispositivo. */
+export type RecuerdoLibro = Pick<Libro, "libroId" | "titulo" | "autor" | "color" | "portada">;
+export const RECUERDO = "recuerdo:";
+
+/** Va en la misma transacción que quita la ficha: o pasan las dos cosas, o ninguna. */
+export function recordarLibro(datos: IDBObjectStore, { libroId, titulo, autor, color, portada }: RecuerdoLibro) {
+  datos.put({ libroId, titulo, autor, color, ...(portada && { portada }) } satisfies RecuerdoLibro, RECUERDO + libroId);
+}
+
+/** Los libros quitados de este dispositivo que se sabe cuáles eran. Los que tienen ficha no salen. */
+export async function listarRecuerdos(): Promise<RecuerdoLibro[]> {
+  let recuerdos: RecuerdoLibro[] = [];
+  await operar<void>(["datos", "libros"], "readonly", (tx) => {
+    const guardados = tx.objectStore("datos").getAll(IDBKeyRange.bound(RECUERDO, RECUERDO + "\uffff"));
+    const fichas = tx.objectStore("libros").getAllKeys();
+    fichas.onsuccess = () => {
+      // Una versión anterior pudo volver a añadirlo sin borrar su recuerdo.
+      const presentes = new Set(fichas.result.map(String));
+      recuerdos = (guardados.result as RecuerdoLibro[]).filter((r) => !presentes.has(r.libroId));
+    };
+  });
+  return recuerdos;
+}
 
 export type MarcaTerminado = Pick<Libro, "terminadoEn" | "marcaEn">;
 const TERMINADO = "terminado:";

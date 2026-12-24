@@ -4,9 +4,9 @@ import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   borrarSesion, cargarArchivo, cargarLibro, cargarNota, cargarPaleta, cargarProgreso, guardarLibro,
-  guardarNota, guardarPaleta, listarLecturas, obtenerDispositivoId, operar,
+  guardarNota, guardarPaleta, listarLecturas, listarRecuerdos, obtenerDispositivoId, operar,
 } from "./almacen";
-import { activarSync, cola, cuentaActiva, elegirVersion, estadoSync, hayPendientes } from "./almacen-sync";
+import { activarSync, cola, completarRecuerdos, confirmarCiclo, cuentaActiva, elegirVersion, estadoSync, hayPendientes } from "./almacen-sync";
 import { anadirLibro, marcarTerminado, quitarLibro, registrarLectura } from "./biblioteca";
 import { cambiarNota, marcarPagina, quitarNota, recuperarNota } from "./notas";
 import { crearEntradaCuaderno, editarNota } from "./core/notas";
@@ -221,6 +221,44 @@ describe("Fase 4 con dos IndexedDB y un Drive en memoria", () => {
     await sincronizarDrive(drive, pc);
     expect(await cargarLibro(libroId)).toMatchObject({ terminadoEn: expect.any(String), titulo: "Uno" });
     expect(await cargarArchivo(libroId)).toBeDefined();
+  });
+
+  it("de un libro quitado con una versión anterior se recupera cuál era, sin internet", async () => {
+    const { drive } = nube();
+    await poblar();
+    await sincronizarDrive(drive, pc, true);
+    await quitarLibro(libroId);
+    expect((await listarRecuerdos())[0].portada).toBeDefined();
+    await completarRecuerdos();
+    expect((await listarRecuerdos())[0].portada).toBeDefined(); // la copia, sin portada, no lo pisa
+    // Hasta la 0.12.0, quitarlo no dejaba recuerdo.
+    await operar<void>(["datos"], "readwrite", tx => void tx.objectStore("datos").delete("recuerdo:" + libroId));
+    expect(await listarRecuerdos()).toEqual([]);
+    await completarRecuerdos();
+    expect(await listarRecuerdos()).toEqual([expect.objectContaining({ libroId, titulo: "Uno", autor: "Autora" })]);
+    expect(await cargarLibro(libroId)).toBeUndefined(); // y no vuelve a la biblioteca
+    expect(await listarLecturas()).toHaveLength(1);
+    expect(await cargarNota("nota")).toBeDefined();
+  });
+
+  it("sin Drive, de un libro quitado hace tiempo no se inventa nada", async () => {
+    await poblar();
+    await quitarLibro(libroId);
+    await operar<void>(["datos"], "readwrite", tx => void tx.objectStore("datos").delete("recuerdo:" + libroId));
+    await completarRecuerdos();
+    expect(await listarRecuerdos()).toEqual([]);
+  });
+
+  it("si la ficha se borra desde otro equipo, aquí se recuerda cuál era", async () => {
+    await poblar();
+    await activarSync("cuenta", await obtenerDispositivoId());
+    const { portada: _portada, ...ficha } = (await cargarLibro(libroId))!;
+    const datos = { biblioteca: [{ ...ficha, borrado: true }], progreso: [], notas: [], paletas: [], lecturas: [], dispositivos: [], conflictos: [] };
+    await confirmarCiclo("cuenta", { copias: [], conflictos: [], ultima: "" }, datos, await cola());
+    expect(await cargarLibro(libroId)).toBeUndefined();
+    const [recuerdo] = await listarRecuerdos();
+    expect(recuerdo).toMatchObject({ titulo: "Uno", autor: "Autora" });
+    expect(await recuerdo.portada!.text()).toBe("imagen");
   });
 
   it("deshacer un borrado que ya viajó devuelve la nota también al otro dispositivo, sin conflicto", async () => {
