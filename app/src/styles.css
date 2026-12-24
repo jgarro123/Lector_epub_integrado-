@@ -1638,6 +1638,7 @@ body:has(#hoja-busqueda:not([hidden])) #volver-salto { visibility: hidden; }
    sobre el cartón, y de noche se aclara. Solo la ficha desplegada enseña la hoja tal como es. */
 #espina .a-mano { display: block; font: italic 1em/1.25 var(--letra-pagina); color: var(--tenue); }
 #espina .a-mano canvas { display: block; width: 100%; height: auto; }
+[data-hoja].sin-tinta { display: none !important; }
 #espina :is(.corte-ficha, .corte-leer) canvas[data-papel="claro"] { mix-blend-mode: multiply; }
 html[data-modo="oscuro"] #espina :is(.corte-ficha, .corte-leer) canvas[data-papel="claro"] { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
 #espina .fichita.manuscrita { display: flex; flex-direction: column; justify-content: center; gap: 2px; text-align: left; }

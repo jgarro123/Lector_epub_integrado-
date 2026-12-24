@@ -261,6 +261,31 @@ describe("escribir a mano en un cuaderno", () => {
     expect(escritas.conTinta({ ...entrada, id: "otra" })).toBe(false);
   });
 
+  it("de la hoja compartida, cada nota enseña solo su parte", async () => {
+    const { s, puente, entrada, cuadernoId } = await preparar();
+    s.paginas[cuadernoId] = [pagina("p1"), pagina("p2"), pagina("p3")];
+    s.enlaces.push({ paginaId: "p2", enlaceId: "otra", ...zona, arriba: 0.6 });
+    const escritas = servicio(puente);
+    await escritas.refrescar();
+    expect(escritas.tramos(entrada)).toEqual([{ paginaId: "p2", marca: "1", desde: 0.25, hasta: 0.6, parcial: true }]);
+    expect(escritas.tramos({ ...entrada, id: "otra" }).map(t => t.paginaId)).toEqual(["p2", "p3"]);
+    // El cuaderno del libro se queda con lo escrito antes de la primera etiqueta.
+    const general = (await cargarNota(idNotaGeneral(libroId)))!;
+    expect(escritas.tramos(general).map(t => [t.paginaId, t.hasta])).toEqual([["p1", 1], ["p2", 0.2]]);
+    expect(escritas.paginas(general)).toHaveLength(3); // la hoja completa se sigue viendo en su cuaderno
+  });
+
+  it("la hoja de un pasaje es entera suya, aunque tenga pegada una etiqueta", async () => {
+    const { s, puente, entrada } = await preparar();
+    const suya = await crearEscrita(pasaje);
+    s.cuadernos = [{ cuadernoId: suya.cuadernoId, estado: "activa", marca: "a" }];
+    s.paginas[suya.cuadernoId] = [pagina("suelta")];
+    s.enlaces = [{ paginaId: "suelta", enlaceId: entrada.id, ...zona }];
+    const escritas = servicio(puente);
+    await escritas.refrescar();
+    expect(escritas.tramos(pasaje)).toEqual([{ paginaId: "suelta", marca: "1", desde: 0, hasta: 1, parcial: false }]);
+  });
+
   it("sin la función, avisa antes de crear nada; al actualizar Las notas se nota sin reiniciar", async () => {
     const { s, puente } = await preparar();
     s.funciones = [];

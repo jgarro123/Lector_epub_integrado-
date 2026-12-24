@@ -147,7 +147,7 @@ export class PantallaFichero {
   // Todo lo que cambia lo que se ve. La página a mano entra con su marca: cambia si cambia la letra.
   private firmar() {
     return JSON.stringify(this.fichas.map(f => [f.nota.id, f.nota.version, f.titulo, f.epoca,
-      f.aMano && this.escritas.paginas(f.nota).map(p => p.marca)]));
+      f.aMano && this.escritas.tramos(f.nota)]));
   }
 
   private mostrarFiltros(abierto: boolean) {

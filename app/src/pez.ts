@@ -17,16 +17,29 @@ const dias = [
 export function prepararPez(mapa: Mapa, notas: ReadonlyMap<string, Nota>, aqui: number) {
   const capitulos = mapa.capitulos.map(({ desde, hasta, etiqueta }, i) =>
     ({ desde, hasta, etiqueta, romano: romano(i + 1), i }));
-  const marcas = mapa.capitulos.flatMap((c, cap) => c.marcas.map(m => {
+  const delLibro = mapa.capitulos.flatMap((c, cap) => c.marcas.map(m => {
     const original = notas.get(m.notaId)!;
     const color = m.color && /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : "#edc74b";
     const tipo = m.tipo === "nota_margen" ? "margen" : m.tipo === "nota_capitulo" ? "capitulo" : m.tipo;
     return {
       id: m.notaId, cap, x: m.fraccion, tipo, color, trazo: colorDeTrazo(color),
       estilo: m.estilo === "linea" || m.estilo === "ondulado" ? m.estilo : "fondo",
-      cita: original.ancla!.cita, nota: sinMarkdown(original.contenido) || m.enCuaderno || "", aMano: m.aMano, original,
+      cita: original.ancla!.cita, nota: sinMarkdown(original.contenido) || m.enCuaderno || "", manuscritas: m.manuscritas, original,
     };
   }));
+  // Las del cuaderno que no salen con ningún subrayado, en su lugar del libro.
+  const delCuaderno = mapa.cuaderno.flatMap(m => {
+    const original = notas.get(m.notaId);
+    if (!m.sinPasaje || !original) return [];
+    const lugar = m.deCapitulo === undefined ? "libro" as const : "capitulo" as const;
+    return [{
+      id: m.notaId, cap: m.sinPasaje.capitulo, x: m.sinPasaje.fraccion, tipo: "cuaderno" as const,
+      color: "#edc74b", trazo: colorDeTrazo("#edc74b"), estilo: "fondo" as const,
+      cita: m.cita ?? "", nota: sinMarkdown(original.contenido),
+      manuscritas: m.aMano ? [{ notaId: m.notaId, lugar }] : [], original,
+    }];
+  });
+  const marcas = [...delLibro, ...delCuaderno].sort((a, b) => a.cap - b.cap || a.x - b.x);
   const cuaderno = mapa.cuaderno.filter(m => m.deCapitulo === undefined).slice(0, 3).map(m => {
     const fecha = new Date(m.creadoEn);
     return {
@@ -95,7 +108,7 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, 
   // Una barra por nota. Las que llevan ficha se alternan entre sí, para que las fichas también se
   // repartan arriba y abajo. Los marcadores cuelgan siempre.
   const largoBarra = tel ? 23 : 34;
-  const conFicha = (m: MarcaPez) => m.tipo === "margen" || !!m.nota || m.aMano;
+  const conFicha = (m: MarcaPez) => m.tipo === "margen" || !!m.nota || !!m.manuscritas.length;
   const conBarra = libro.marcas.filter((m) => m.tipo !== "capitulo").sort((a, b) => a.x - b.x);
   const turnos = [0, 0];
   const lados = conBarra.map((m) => m.tipo === "marcador" ? 1 : turnos[+conFicha(m)]++ % 2 ? 1 : -1);
@@ -135,7 +148,7 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, 
   const barras = conBarra.map((m) => {
     const { x, lado } = barraDe.get(m)!;
     // Lo escrito a mano termina en una gota de tinta, como cuando se levanta la pluma.
-    const gota = m.aMano ? `<circle class="gota" cx="${x}" cy="${y0 + lado * largoBarra}" r="${tel ? 2 : 2.8}" fill="var(--tinta)"/>` : "";
+    const gota = m.manuscritas.length ? `<circle class="gota" cx="${x}" cy="${y0 + lado * largoBarra}" r="${tel ? 2 : 2.8}" fill="var(--tinta)"/>` : "";
     if (m.tipo === "marcador") { // una cinta que cuelga de la espina
       const w = grueso + (tel ? 2 : 3), h = largoBarra - 1;
       return `<path class="cinta" d="M${x - w / 2},${y0 + 1} h${w} v${h} l${-w / 2},${-w * 0.7} l${-w / 2},${w * 0.7} Z" fill="var(--acento)"/>` + gota;
@@ -188,10 +201,10 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, 
     const c = m.tipo === "margen" ? "var(--tinta)" : m.tipo === "marcador" ? "var(--acento)" : m.color;
     svg += `<path class="hilo-nota" d="${hilo(xm, ym, amarre(xm, x, cw, 8), yAncla)}" stroke="${m.tipo === "subrayado" ? m.trazo : c}" stroke-width="1" fill="none" opacity=".8"/>`;
 
-    const clase = (m.tipo === "margen" ? "margen" : m.tipo === "marcador" ? "marcador" : "") + (m.aMano ? " manuscrita" : "");
+    const clase = (m.tipo === "margen" ? "margen" : m.tipo === "marcador" ? "marcador" : "") + (m.manuscritas.length ? " manuscrita" : "");
     // Con letra a mano, la ficha enseña la letra. Si además hay texto, los dos solo caben al acercar:
     // apretados no se leería ninguno, y la gota de la barra ya dice que hay algo más.
-    const texto = !m.aMano ? esc(m.nota)
+    const texto = !m.manuscritas.length ? esc(m.nota)
       : !m.nota ? letra(m.id, "trozo")
       : `<span class="texto">${esc(m.nota)}</span>` + (ch >= (tel ? 52 : 66) ? letra(m.id, "trozo") : "");
     html += `<button class="fichita ${clase}" data-saltar="${esc(m.id)}" style="left:${x}px; top:${top}px; width:${cw}px; height:${ch}px; font-size:${cuerpo}px; --c:${c}">${texto}</button>`;
@@ -212,7 +225,7 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, 
   libro.marcas.filter((m) => m.tipo === "capitulo").forEach((m) => {
     const c = libro.capitulos[m.cap];
     const ancho = Math.max(tel ? 14 : 18, X(c.hasta) - X(c.desde) - 4);
-    const texto = esc(m.nota || (m.aMano ? "Escrita a mano" : ""));
+    const texto = esc(m.nota || (m.manuscritas.length ? "Escrita a mano" : ""));
     html += `<button class="pestana-cap" data-saltar="${esc(m.id)}" title="${texto}" style="left:${(X(c.desde) + X(c.hasta)) / 2}px; top:${H - (tel ? 20 : 30)}px; width:${ancho}px">${ancho > 40 ? texto : "&nbsp;"}</button>`;
     svg += `<line x1="${(X(c.desde) + X(c.hasta)) / 2}" y1="${y0 + (tel ? 18 : 22)}" x2="${(X(c.desde) + X(c.hasta)) / 2}" y2="${H - (tel ? 20 : 30)}" stroke="var(--borde)" stroke-width="1" stroke-dasharray="1 3"/>`;
   });
@@ -236,11 +249,15 @@ export function dibujarPez(libro: LibroPez, W: number, H: number, tel: boolean, 
 /** `corte`: «ficha» resume; «leer» y «hoja» llevan la cita completa y todas las páginas a mano. */
 export function contenidoFicha(m: MarcaPez, tel: boolean, corte: "ficha" | "leer" | "hoja" = "ficha") {
   const completo = corte !== "ficha";
-  const hoja = m.aMano ? letra(m.id, corte) : "";
+  const hoja = m.manuscritas.map(({ notaId }) => letra(notaId, corte)).join("");
   const q = m.nota && `<span class="q">${esc(m.nota)}</span>`;
   if (m.tipo === "capitulo") return `<span class="rotulo">Nota del capítulo</span>${q}${hoja}`;
   if (m.tipo === "marcador") return `<span class="rotulo">Esquina doblada</span>${q}${hoja}`;
   if (m.tipo === "margen") return `<span class="rotulo">Al margen</span>${q}${hoja}`;
+  if (m.tipo === "cuaderno") {
+    const cita = m.cita && `<span class="cita-suelta">${esc(completo ? m.cita : comienzoYFinal(m.cita, PERFIL.telefono.corte).join(" … "))}</span>`;
+    return `<span class="rotulo">Cuaderno del ${m.original.capituloCfi ? "capítulo" : "libro"}</span>${cita}${q}${hoja}`;
+  }
   const limite = tel ? PERFIL.telefono.corte : PERFIL.grande.corte;
   const cita = completo ? esc(m.cita) : comienzoYFinal(m.cita, limite).map(esc).join(' <span class="salto-texto">…</span> ');
   return `<span class="q ${m.estilo}">${cita}</span>${m.nota ? `<span class="n">${esc(m.nota)}</span>` : ""}${hoja}`;

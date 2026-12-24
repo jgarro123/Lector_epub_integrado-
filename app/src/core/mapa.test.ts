@@ -127,3 +127,25 @@ describe("pasajes con su nota en un cuaderno", () => {
     expect(con(false)).not.toHaveProperty("enCuaderno");
   });
 });
+
+describe("lo escrito a mano, y dónde vive", () => {
+  const pasaje = nota(1, "subrayado", 0.2);
+  const en = (id: string, cuaderno: "capitulo" | "libro") => ({ ...prepararEntrada([pasaje],
+    { pasaje, cuaderno, capitulo: { cfi: "uno", etiqueta: "Uno" } }, "", { dispositivoId: "pc" }), id });
+  const mapaCon = (notas: Nota[], ...conTinta: string[]) => construirMapa(notas, capitulos, "libro", n => conTinta.includes(n.id));
+
+  it("el pasaje reúne lo suyo y lo de sus entradas", () => {
+    const m = mapaCon([pasaje, en("cap", "capitulo"), en("lib", "libro")], "1", "cap", "lib");
+    expect(m.capitulos[0].marcas[0].manuscritas).toEqual([
+      { notaId: "1", lugar: "suelta" }, { notaId: "cap", lugar: "capitulo" }, { notaId: "lib", lugar: "libro" }]);
+    expect(m.cuaderno.every(e => !e.sinPasaje)).toBe(true);
+    expect(mapaCon([nota(5, "nota_capitulo", 0.7)], "5").capitulos[1].marcas[0].manuscritas).toEqual([{ notaId: "5", lugar: "capitulo" }]);
+  });
+
+  it("si se borró el subrayado, la entrada ocupa su lugar del libro", () => {
+    const m = mapaCon([{ ...pasaje, borrado: true }, en("lib", "libro")], "lib");
+    expect(m.capitulos[0].marcas).toEqual([]);
+    expect(m.cuaderno[0]).toMatchObject({ notaId: "lib", sinPasaje: { capitulo: 0, fraccion: 0.2 } });
+    expect(marcasDeRegla(m)).toEqual([]);
+  });
+});

@@ -11,6 +11,7 @@ import {
   type EnlaceEscrito, type Escrita, type EscritaPublicada, type PaginaEscrita,
 } from "./core/escritas";
 import { esEntradaEnlazada } from "./core/cuadernos";
+import { hastaLaEtiqueta, hojaEntera, tramosDeEnlace, type TramoEscrito } from "./core/tramos";
 import { crearEntradaCuaderno, editarNota, restaurarNota, type Nota } from "./core/notas";
 import { Ocupada, type CuadernoLeido, type EstadoLasNotas, type LasNotas, type Peticion } from "./las-notas";
 
@@ -108,6 +109,25 @@ export class Escritas {
       for (const p of e.paginas) vistas.add(p.paginaId);
     }
     return paginas;
+  }
+
+  /**
+   * Lo escrito a mano de esa nota, y solo eso. De una entrada de cuaderno, lo que va debajo de su
+   * etiqueta. De la nota del capítulo y del cuaderno del libro, lo que hay antes de la primera. Quien
+   * quiera ver la hoja completa usa `paginas`.
+   */
+  tramos(nota: Nota): TramoEscrito[] {
+    if (esEntradaEnlazada(nota)) {
+      const propia = this.de(nota);
+      const hojas = [...(propia ? [paginasVisibles(propia)] : []), ...this.deOtros(nota).map(e =>
+        paginasVisibles(e).map(p => ({ ...p, marca: this.descargadas.get(p.paginaId) ?? "" })))];
+      // La primera que la tenga: la de este dispositivo y, si no, la más reciente.
+      const suya = hojas.find(paginas => paginas.some(p => p.enlaces?.some(l => l.enlaceId === nota.id)));
+      return suya ? tramosDeEnlace(suya, nota.id) : [];
+    }
+    const paginas = this.paginas(nota);
+    const compartida = nota.tipo === "nota_capitulo" || nota.id === idNotaGeneral(nota.libroId);
+    return compartida && paginas.some(p => p.enlaces?.length) ? hastaLaEtiqueta(paginas) : paginas.map(hojaEntera);
   }
 
   /** Lo que conviene explicar junto a la hoja, si algo no está como siempre. */

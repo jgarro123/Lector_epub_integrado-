@@ -22,11 +22,16 @@ export type NombreCorte = keyof typeof CORTES;
 
 const DISTINTO = 36; // cuánto debe apartarse un píxel del papel para contar como tinta (de 0 a 255)
 
+/** Qué filas de la imagen se miran: las de esa nota, si comparte la hoja con otras. */
+export interface Franja { desde: number; hasta: number }
+
 /**
  * La zona escrita y si el papel es claro. El papel es el color que más se repite. Una fila o columna
- * casi llena es un renglón o un margen impreso, no letra. Si no se distingue, vale la hoja entera.
+ * casi llena es un renglón o un margen impreso, no letra. Si no se distingue, vale la franja entera y
+ * `vacia` lo dice. El papel se busca en toda la hoja: una franja estrecha podría ser casi todo tinta.
  */
-export function zonaConTinta(pixeles: ArrayLike<number>, ancho: number, alto: number): { zona: Zona; claro: boolean } {
+export function zonaConTinta(pixeles: ArrayLike<number>, ancho: number, alto: number,
+  { desde, hasta }: Franja = { desde: 0, hasta: alto }): { zona: Zona; claro: boolean; vacia: boolean } {
   const veces = new Map<number, number>();
   const cubo = (i: number) => (pixeles[i] >> 4) << 8 | (pixeles[i + 1] >> 4) << 4 | pixeles[i + 2] >> 4;
   for (let i = 0; i < ancho * alto * 4; i += 4) veces.set(cubo(i), (veces.get(cubo(i)) ?? 0) + 1);
@@ -42,7 +47,7 @@ export function zonaConTinta(pixeles: ArrayLike<number>, ancho: number, alto: nu
     if (lejos > DISTINTO) { tinta[y * ancho + x] = 1; filas[y]++; columnas[x]++; }
   }
   let x0 = ancho, x1 = -1, y0 = alto, y1 = -1, total = 0;
-  for (let y = 0; y < alto; y++) {
+  for (let y = desde; y < hasta; y++) {
     if (filas[y] > ancho * 0.7) continue;
     for (let x = 0; x < ancho; x++) {
       if (!tinta[y * ancho + x] || columnas[x] > alto * 0.7) continue;
@@ -51,17 +56,18 @@ export function zonaConTinta(pixeles: ArrayLike<number>, ancho: number, alto: nu
       y0 = Math.min(y0, y); y1 = Math.max(y1, y);
     }
   }
-  if (total < 3) return { zona: { x: 0, y: 0, ancho, alto }, claro };
-  return { zona: { x: x0, y: y0, ancho: x1 - x0 + 1, alto: y1 - y0 + 1 }, claro };
+  if (total < 3) return { zona: { x: 0, y: desde, ancho, alto: hasta - desde }, claro, vacia: true };
+  return { zona: { x: x0, y: y0, ancho: x1 - x0 + 1, alto: y1 - y0 + 1 }, claro, vacia: false };
 }
 
 /** El rectángulo de la página que se enseña, y si por la derecha o por abajo quedó letra fuera. */
-export function recortarHoja(zona: Zona, ancho: number, alto: number, corte: Corte) {
+export function recortarHoja(zona: Zona, ancho: number, alto: number, corte: Corte,
+  { desde, hasta }: Franja = { desde: 0, hasta: alto }) {
   const aire = ancho * 0.03;
   // Una palabra suelta no debe verse gigante: nunca se acerca más que a media página.
   const w = Math.min(corte.parte * ancho, Math.max(ancho * (corte.todas ? 1 : 0.5), zona.ancho + 2 * aire));
   const x = Math.max(0, Math.min(ancho - w, zona.x - aire));
-  const y = Math.max(0, zona.y - aire);
-  const h = Math.min(alto - y, zona.alto + 2 * aire, w * corte.alto);
+  const y = Math.max(desde, zona.y - aire);
+  const h = Math.min(hasta - y, zona.alto + 2 * aire, w * corte.alto);
   return { x, y, ancho: w, alto: h, sigueDerecha: zona.x + zona.ancho > x + w, sigueAbajo: zona.y + zona.alto > y + h };
 }

@@ -272,7 +272,7 @@ export class Espina {
     }
     // Si se giró la pantalla, llegó una nota o se salió del capítulo,
     // la medición anterior no puede sustituir la vista nueva.
-    const aMano = this.letra.preparar(marcas.filter(m => m.aMano).map(m => m.original), this.relato ? "leer" : "ficha");
+    const aMano = this.letra.preparar(marcas.flatMap(m => m.manuscritas.flatMap(({ notaId }) => this.nota(notaId) ?? [])), this.relato ? "leer" : "ficha");
     void Promise.all([this.medidas, document.fonts.ready, aMano]).then(([[longitud, paginas]]) => {
       if (!espera.isConnected) return;
       espera.remove();
@@ -469,7 +469,7 @@ export class Espina {
     el.style.maxHeight = Math.max(112, (vista.clientHeight - 86) / real) + "px";
     el.removeAttribute("role");
     el.innerHTML = contenidoFicha(marca, this.tel, "hoja") +
-      `<div class="acciones"><button class="cerrar">Cerrar</button><button class="ir" data-saltar="${esc(marca.id)}">Ir al pasaje</button></div>`;
+      `<div class="acciones"><button class="cerrar">Cerrar</button><button class="ir" data-saltar="${esc(marca.id)}">${marca.tipo === "cuaderno" ? "Ver en el cuaderno" : "Ir al pasaje"}</button></div>`;
     // Dejamos a la vista las acciones y la miniatura.
     const situar = () => {
       const alto = el.offsetHeight * real;
@@ -490,6 +490,6 @@ export class Espina {
       el.focus({ preventScroll: true });
     };
     // La hoja completa llega un instante después y la ficha crece: se vuelve a acomodar.
-    if (marca.aMano) void this.letra.colocar(el, this.nota).then(() => { if (this.cerrarFicha === cerrar) situar(); });
+    if (marca.manuscritas.length) void this.letra.colocar(el, this.nota).then(() => { if (this.cerrarFicha === cerrar) situar(); });
   }
 }

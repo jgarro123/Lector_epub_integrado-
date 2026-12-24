@@ -1,21 +1,25 @@
 // La letra de Juan en la espina: recortes de sus hojas de Las notas, del tamaño que pide cada ficha.
 // Se dibujan en lienzos que se guardan y se vuelven a poner: al acercar, la espina se rehace muchas
 // veces por segundo y una imagen que se cargara de nuevo parpadearía.
-import type { PaginaEscrita } from "./core/escritas";
+import type { TramoEscrito } from "./core/tramos";
 import type { Nota } from "./core/notas";
 import { CORTES, recortarHoja, zonaConTinta, type NombreCorte } from "./core/recorte";
 
 /** De dónde salen las hojas. Lo cumple `Escritas`. */
 export interface FuenteEscrita {
   conTinta(nota: Nota): boolean;
-  paginas(nota: Nota): PaginaEscrita[];
+  /** Solo lo que es de esa nota, si comparte la hoja con otras. */
+  tramos(nota: Nota): TramoEscrito[];
   imagen(paginaId: string): Promise<Blob | undefined>;
 }
 
 const ANALISIS = 240; // ancho de la copia pequeña donde se busca la letra
 
+/** `sinTinta`: se miró todo lo suyo y no hay nada escrito. Es distinto de que falte la imagen. */
+interface Recorte { lienzos: HTMLCanvasElement[]; sinTinta: boolean }
+
 export class LetraAMano {
-  private listas = new Map<string, HTMLCanvasElement[]>();
+  private listas = new Map<string, Recorte>();
   private enCurso = new Map<string, Promise<void>>();
   // De una en una: cada hoja abierta ocupa varios megas mientras se recorta.
   private cola: Promise<void> = Promise.resolve();
@@ -25,30 +29,32 @@ export class LetraAMano {
   /**
    * Pone la letra en cada hueco `[data-hoja]`. Lo que ya está recortado entra en el acto. Lo demás,
    * al llegar; hasta entonces, o si la hoja no está en este dispositivo, queda el texto del hueco.
+   * Si la nota no tiene nada escrito en su parte, el hueco desaparece: no se inventa nada.
    */
   async colocar(raiz: ParentNode, nota: (id: string) => Nota | undefined) {
     await Promise.all([...raiz.querySelectorAll<HTMLElement>("[data-hoja]")].map(async hueco => {
       const suya = nota(hueco.dataset.hoja!);
       if (!suya) return;
       const corte = hueco.dataset.corte as NombreCorte;
-      const { clave, paginas } = this.pedir(suya, corte);
+      const { clave, tramos } = this.pedir(suya, corte);
       if (!this.listas.has(clave)) {
-        await this.recortar(clave, paginas, corte);
+        await this.recortar(clave, tramos, corte);
         if (!hueco.isConnected) return;
       }
-      const lienzos = this.listas.get(clave);
-      if (!lienzos?.length) return;
-      hueco.replaceChildren(...lienzos);
+      const recorte = this.listas.get(clave);
+      hueco.classList.toggle("sin-tinta", !!recorte?.sinTinta);
+      if (!recorte?.lienzos.length) return;
+      hueco.replaceChildren(...recorte.lienzos);
       hueco.classList.add("lista");
-      hueco.classList.toggle("varias", paginas.length > lienzos.length);
+      hueco.classList.toggle("varias", tramos.length > recorte.lienzos.length);
     }));
   }
 
   /** Deja listos los recortes, para poder medir las fichas con su letra dentro. */
   async preparar(notas: readonly Nota[], corte: NombreCorte) {
     await Promise.all(notas.map(n => {
-      const { clave, paginas } = this.pedir(n, corte);
-      return this.listas.has(clave) ? undefined : this.recortar(clave, paginas, corte);
+      const { clave, tramos } = this.pedir(n, corte);
+      return this.listas.has(clave) ? undefined : this.recortar(clave, tramos, corte);
     }));
   }
 
@@ -70,39 +76,47 @@ export class LetraAMano {
   }
 
   private pedir(nota: Nota, corte: NombreCorte) {
-    const paginas = this.fuente.paginas(nota).filter(p => p.marca); // sin marca, su imagen no ha llegado
-    return { paginas, clave: corte + "|" + nota.id + "|" + paginas.map(p => p.paginaId + ":" + p.marca).join() };
+    const tramos = this.fuente.tramos(nota).filter(t => t.marca); // sin marca, su imagen no ha llegado
+    // Con sus límites: mover la etiqueta de al lado cambia lo que se recorta de la misma imagen.
+    return { tramos, clave: corte + "|" + nota.id + "|" + tramos.map(t => [t.paginaId, t.marca, t.desde, t.hasta].join(":")).join() };
   }
 
-  private recortar(clave: string, paginas: readonly PaginaEscrita[], corte: NombreCorte) {
+  private recortar(clave: string, tramos: readonly TramoEscrito[], corte: NombreCorte) {
     let tarea = this.enCurso.get(clave);
     if (tarea) return tarea;
-    const elegidas = "todas" in CORTES[corte] ? paginas : paginas.slice(0, 1);
+    const todos = "todas" in CORTES[corte];
     tarea = this.cola = this.cola.then(async () => {
       if (this.enCurso.get(clave) !== tarea) return; // se cerró la espina
       const lienzos: HTMLCanvasElement[] = [];
-      for (const [i, { paginaId }] of elegidas.entries()) {
+      let vacios = 0;
+      for (const tramo of tramos) {
         try {
-          const imagen = await this.fuente.imagen(paginaId);
+          const imagen = await this.fuente.imagen(tramo.paginaId);
           if (!imagen) continue;
-          const lienzo = await dibujar(imagen, corte);
-          lienzo.setAttribute("role", "img");
-          lienzo.setAttribute("aria-label", elegidas.length > 1 ? `Escrita a mano, página ${i + 1} de ${elegidas.length}` : "Escrita a mano");
-          lienzos.push(lienzo);
+          const lienzo = await dibujar(imagen, corte, tramo);
+          if (lienzo) lienzos.push(lienzo);
+          else vacios++;
         } catch (error) {
           console.warn("No se pudo mostrar una hoja escrita a mano", error);
         }
+        // Para una ficha basta el comienzo, que puede estar en la página siguiente a la de su etiqueta.
+        if (lienzos.length && !todos) break;
       }
+      lienzos.forEach((lienzo, i) => {
+        lienzo.setAttribute("role", "img");
+        lienzo.setAttribute("aria-label", lienzos.length > 1 ? `Escrita a mano, página ${i + 1} de ${lienzos.length}` : "Escrita a mano");
+      });
       if (this.enCurso.get(clave) !== tarea) return;
       this.enCurso.delete(clave);
-      this.listas.set(clave, lienzos);
+      this.listas.set(clave, { lienzos, sinTinta: vacios > 0 && vacios === tramos.length });
     });
     this.enCurso.set(clave, tarea);
     return tarea;
   }
 }
 
-async function dibujar(imagen: Blob, nombre: NombreCorte) {
+/** Nada si es la parte de una nota en una hoja compartida y ahí no hay tinta. */
+async function dibujar(imagen: Blob, nombre: NombreCorte, { desde, hasta, parcial }: TramoEscrito) {
   const mapa = await createImageBitmap(imagen);
   try {
     const lienzo = (ancho: number, alto: number) => {
@@ -118,10 +132,13 @@ async function dibujar(imagen: Blob, nombre: NombreCorte) {
     pequena.c.fillStyle = "white"; // si la hoja viniera sin papel
     pequena.c.fillRect(0, 0, w, h);
     pequena.c.drawImage(mapa, 0, 0, w, h);
-    const { zona, claro } = zonaConTinta(pequena.c.getImageData(0, 0, w, h).data, w, h);
+    // Una fila de margen junto a cada etiqueta: su borde, difuminado al reducir, parecería letra.
+    const franja = { desde: desde ? Math.min(h, Math.ceil(desde * h) + 1) : 0, hasta: hasta < 1 ? Math.floor(hasta * h) - 1 : h };
+    const { zona, claro, vacia } = zonaConTinta(pequena.c.getImageData(0, 0, w, h).data, w, h, franja);
+    if (vacia && parcial) return;
 
     const corte = CORTES[nombre];
-    const r = recortarHoja(zona, w, h, corte);
+    const r = recortarHoja(zona, w, h, corte, franja);
     const escala = mapa.width / w;
     const ancho = Math.min(corte.ancho, r.ancho * escala); // nunca más grande que el original
     const { el, c } = lienzo(ancho, ancho * r.alto / r.ancho);
