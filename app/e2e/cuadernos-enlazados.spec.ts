@@ -381,7 +381,7 @@ test.describe("a mano, en la tablet", () => {
     await irACapitulo(page, 1);
     await cajon(page);
     await page.locator("#btn-espina").click();
-    await expect(page.locator("#espina .escrita-pez")).toHaveAttribute("aria-label", "Nota del libro, escrita a mano");
+    await expect(page.locator("#espina .simbolo")).toHaveAttribute("aria-label", /^Nota del libro, escrita a mano: «.* · Capítulo 2»$/);
     await page.locator("#espina .vertebra-zona").nth(1).click();
     await expect(page.locator("#espina [data-ficha]")).toContainText("Capítulo 2");
     await page.locator("#espina .volver-cajon").click();

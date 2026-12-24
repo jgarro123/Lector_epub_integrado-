@@ -98,22 +98,34 @@ async function espina(page: Page) {
 test("en el pez, un símbolo dice que hay algo a mano; lo tecleado enseña su texto", async ({ page }, info) => {
   await conHojas(page);
   const pez = await espina(page);
-  // Sigue habiendo una barra por nota. Las escritas a mano terminan en una gota de tinta.
+  // Sigue habiendo una barra por nota. Las escritas a mano llevan su símbolo en la punta, también
+  // «lejos», cuya imagen no ha llegado a este dispositivo.
   await expect(pez.locator(".barra-nota")).toHaveCount(4);
-  await expect(pez.locator(".gota")).toHaveCount(4);
-  const sola = pez.getByRole("button", { name: "Nota suelta, escrita a mano" }).first();
-  await expect(sola).toHaveAttribute("data-saltar", "sola");
-  await expect(pez.locator(".escrita-pez")).toHaveCount(3); // «sola», «margen» y «lejos», cuya imagen no ha llegado
+  await expect(pez.locator(".simbolo")).toHaveCount(4);
+  await expect(pez.locator(".gota")).toHaveCount(0); // hay sitio para todos
+  const simbolo = (id: string) => pez.locator(`.simbolo[data-saltar="${id}"]`);
+  for (const id of ["sola", "mixta", "margen", "lejos"]) {
+    await expect(simbolo(id)).toHaveAttribute("aria-label", /^Nota suelta, escrita a mano: «Párrafo \d/);
+  }
+  const sola = simbolo("sola");
+  // La ficha es para lo tecleado: lo que solo está a mano no lleva ninguna.
+  await expect(pez.locator(".fichita")).toHaveCount(1);
   const mixta = pez.locator('.fichita[data-saltar="mixta"]');
   await expect(mixta).toHaveText("La paciencia del viejo.");
-  await expect(mixta.getByRole("img", { name: "Nota suelta, escrita a mano" })).toBeVisible();
   await expect(pez.locator(".cabeza").getByRole("img", { name: "Nota del libro, escrita a mano" })).toBeVisible();
-  await expect(pez.locator(".pestana-cap")).toHaveAttribute("title", "Nota de capítulo, escrita a mano");
+  await expect(pez.locator(".pestana-cap")).toHaveAttribute("aria-label", "Nota del capítulo, escrita a mano");
   await expect(pez.locator("canvas")).toHaveCount(0); // ningún recorte de la hoja
   for (const [width, height] of [[390, 844], [844, 390], [1133, 744], [1366, 768]]) {
     await page.setViewportSize({ width, height });
     await expect(pez.locator(".pantalla")).toHaveCSS("width", Math.max(width, height) + "px");
-    await expect(sola).toBeInViewport();
+    // Cada uno se toca en su sitio: ninguno queda tapado por otro ni por una ficha. En vertical hay que
+    // esperar a que se vaya el letrero de girar el teléfono.
+    for (const id of ["sola", "mixta", "margen", "lejos"]) {
+      await expect.poll(() => simbolo(id).evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".simbolo") === el;
+      })).toBe(true);
+    }
     await page.screenshot({ path: info.outputPath("pez-" + width + ".png") });
   }
 
@@ -217,9 +229,9 @@ const mirar = (lienzo: Locator) => lienzo.evaluate((el: HTMLCanvasElement) => {
 test("cada nota de un cuaderno se ve en su pasaje: el símbolo en el libro y su parte de la hoja en el capítulo", async ({ page }, info) => {
   await conCuadernos(page);
   const pez = await espina(page);
-  const simbolo = (id: string) => pez.locator(`.escrita-pez[data-saltar="${id}"]`);
-  await expect(simbolo("uno")).toHaveAttribute("aria-label", "Nota de capítulo, escrita a mano");
-  for (const id of ["dos", "tres", "sin-pasaje"]) await expect(simbolo(id)).toHaveAttribute("aria-label", "Nota del libro, escrita a mano");
+  const simbolo = (id: string) => pez.locator(`.simbolo[data-saltar="${id}"]`);
+  await expect(simbolo("uno")).toHaveAttribute("aria-label", /^Nota del capítulo, escrita a mano: «Párrafo 1/);
+  for (const id of ["dos", "tres", "sin-pasaje"]) await expect(simbolo(id)).toHaveAttribute("aria-label", /^Nota del libro, escrita a mano/);
   await page.screenshot({ path: info.outputPath("pez-cuadernos.png") });
 
   await pez.locator(".vertebra-zona").first().click();
@@ -296,6 +308,35 @@ test("en el capítulo, la ficha enseña la letra y al desplegarla la hoja", asyn
   await page.screenshot({ path: info.outputPath("leer.png") });
 });
 
+test("si un pasaje está escrito en dos sitios, cada símbolo abre el suyo", async ({ page }) => {
+  await conCuadernos(page);
+  // «uno» ya tiene nota en el cuaderno del capítulo. Ahora también una hoja suelta.
+  await page.evaluate(() => new Promise<void>(listo => {
+    const bd = indexedDB.open("mi-lector");
+    bd.onsuccess = () => {
+      const tx = bd.result.transaction(["notas", "datos"], "readwrite");
+      const nota = tx.objectStore("notas").get("uno");
+      nota.onsuccess = () => tx.objectStore("datos").put({
+        cuadernoId: "milector-pasaje-uno", tipo: "pasaje", notaId: "uno", libroId: nota.result.libroId, vista: true, estado: "activa",
+        paginas: [{ paginaId: "suelta", marca: "a1", escrita: true, estado: "activa" }],
+      }, "escrita:milector-pasaje-uno");
+      tx.oncomplete = () => { bd.result.close(); listo(); };
+    };
+  }));
+  await page.reload();
+  await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
+  const pez = await espina(page);
+  const lugares = () => pez.locator('.simbolo[data-saltar="uno"]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.mano));
+  expect(await lugares()).toEqual(["suelta", "capitulo"]);
+  for (const lugar of ["capitulo", "suelta"]) {
+    await pez.locator(`.simbolo[data-saltar="uno"][data-mano="${lugar}"]`).click();
+    await expect(page.locator(`#destinos-nota [data-destino="${lugar}"]`)).toHaveAttribute("aria-pressed", "true");
+    await page.locator("#btn-cerrar-globo").click(); // se vuelve al cajón, de donde se vino
+    await page.locator("#btn-espina").click();
+    await expect(pez.locator(".pez")).toBeVisible();
+  }
+});
+
 test("de noche la letra se aclara y la hoja desplegada queda como es", async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await conHojas(page);
@@ -322,10 +363,9 @@ test.describe("en la tablet", () => {
     await page.locator("#btn-cerrar-globo").click();
     const pez = await espina(page);
     await expect(pez.locator(".barra-nota")).toHaveCount(1);
-    await expect(pez.locator(".gota")).toHaveCount(0);
+    await expect(pez.locator(".simbolo")).toHaveCount(0);
     await escribir(page);
     await volver(page, false);
-    await expect(pez.locator(".gota")).toHaveCount(1);
     await expect(pez.getByRole("button", { name: "Nota suelta, escrita a mano" })).toBeVisible();
   });
 });

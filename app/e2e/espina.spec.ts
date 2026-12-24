@@ -427,7 +427,7 @@ test("anterior y siguiente recorren todos los capítulos sin salir, con el rató
   const siguiente = pez.getByRole("button", { name: "Capítulo siguiente" });
   const titulo = pez.locator(".titulo-cap");
   await expect(titulo).toHaveText("CapítuloI");
-  await expect(anterior).toBeDisabled();
+  await expect(anterior).toHaveAttribute("aria-disabled", "true");
   const sitio = await siguiente.boundingBox();
 
   // La ficha desplegada se cierra, y el capítulo sin notas también se visita.
@@ -439,9 +439,12 @@ test("anterior y siguiente recorren todos los capítulos sin salir, con el rató
   expect(await siguiente.boundingBox()).toEqual(sitio);
   await siguiente.click();
   await expect(titulo).toHaveText("CapítuloIII");
-  await expect(siguiente).toBeDisabled();
+  await expect(siguiente).toHaveAttribute("aria-disabled", "true");
   expect(await siguiente.boundingBox()).toEqual(sitio);
-  await expect(anterior).toBeFocused();
+  // El foco no salta: Intro repetido avanza, y en el último no pasa nada.
+  await expect(siguiente).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(titulo).toHaveText("CapítuloIII");
 
   // Varios toques en el mismo instante: solo queda el último, con su propia medición.
   await pez.locator(".paso-cap").evaluate(() => {
@@ -452,14 +455,17 @@ test("anterior y siguiente recorren todos los capítulos sin salir, con el rató
   await expect(pez.locator(".lamina")).toHaveCount(1);
   await expect(pez.locator(".preparando")).toHaveCount(0);
 
-  // «Leer» se conserva al pasar. Allí bastan las flechas.
+  // «Leer» se conserva al pasar, y su texto empieza debajo de los botones, que siguen en su sitio.
   await pez.locator('[data-modo-cap="leer"]').click();
   await expect(pez.locator(".leer .entrada")).toHaveCount(1);
-  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Control+ArrowRight");
   await expect(pez.locator(".leer h2")).toHaveText("Capítulo 2");
+  expect(await siguiente.boundingBox()).toEqual(sitio);
+  const [leer, botones] = [(await pez.locator(".leer").boundingBox())!, (await pez.locator(".paso-cap").boundingBox())!];
+  expect(leer.y).toBeGreaterThanOrEqual(botones.y + botones.height);
   await pez.locator('[data-modo-cap="espina"]').click();
   await expect(titulo).toHaveText("CapítuloII");
-  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Control+ArrowRight");
   await expect(titulo).toHaveText("CapítuloIII");
   // Atrás no repasa lo visto: vuelve al libro entero, y ahí sigue el avance de siempre.
   await page.keyboard.press("Escape");
@@ -467,4 +473,25 @@ test("anterior y siguiente recorren todos los capítulos sin salir, con el rató
   await expect(pez.locator(".paso-cap")).toHaveCount(0);
   await page.keyboard.press("Escape");
   expect((await guardado(page)).progreso.cfi).toBe(antes.progreso.cfi);
+});
+
+test("cerrarla en horizontal, girar el teléfono y abrirla otra vez la deja en su sitio", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await abrir(page);
+  await espina(page);
+  const pez = page.locator("#espina");
+  const pantalla = pez.locator(".pantalla");
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    await pez.locator(".volver-cajon").click();
+    await expect(pez).toBeHidden();
+    await page.setViewportSize({ width, height });
+    await page.locator("#btn-espina").click();
+    await expect(pez.locator(".pez")).toBeVisible();
+    // Antes, el navegador la desplazaba para enfocar un botón y quedaba en blanco.
+    await expect.poll(async () => {
+      const r = (await pantalla.boundingBox())!;
+      return [r.x, r.y, r.width, r.height].map(Math.round);
+    }).toEqual([0, 0, width, height]);
+    expect(await pez.evaluate(el => [el.scrollLeft, el.scrollTop])).toEqual([0, 0]);
+  }
 });

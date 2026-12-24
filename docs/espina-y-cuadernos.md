@@ -12,7 +12,8 @@ Pedido por Juan el 2026-12-23. Completa `docs/cuadernos-enlazados.md`. Toca las 
 - La cabeza («Cuaderno del libro») cambia también el recorte por el símbolo, junto a la fecha.
 - El símbolo no puede depender solo del color, y lleva nombre accesible («Nota del libro, escrita a mano»). No pone cifras: la app no mide a Juan.
 - Tocarlo hace lo mismo que hoy la fichita. El área que se toca es cómoda aunque el dibujo sea pequeño.
-- El dibujo de los tres símbolos es de la sesión de diseño.
+- El dibujo de los tres símbolos es de la sesión de diseño: `docs/espina-simbolos/`, ya integrado en `simbolos-espina.ts`.
+- Si un pasaje está escrito en varios sitios, cada símbolo abre la nota enseñando el suyo.
 
 ## 2. Nivel de capítulo: el trozo de cuaderno de cada nota (MI lector)
 

@@ -9,6 +9,7 @@ import {
 
 export type Destino = "suelta" | "capitulo" | "libro";
 export type Cuaderno = Exclude<Destino, "suelta">;
+/** El orden vale también para enseñarlos juntos: en la ventana de la nota y en la espina. */
 export const DESTINOS: readonly Destino[] = ["suelta", "capitulo", "libro"];
 
 /** El capítulo de un pasaje. Se reconoce por dónde empieza: dos pueden llamarse igual. */

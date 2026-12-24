@@ -1,5 +1,6 @@
 import { construirMapa, filtrarMapa, marcasDeRegla, ordenarPorFecha,
   type CapituloLibro, type EntradaMapa, type Mapa, type MarcaMapa, type TipoFiltro } from "./core/mapa";
+import type { Destino } from "./core/cuadernos";
 import type { Nota } from "./core/notas";
 import { Espina } from "./espina";
 import type { Lector } from "./lector";
@@ -43,7 +44,7 @@ export class CajonLibro {
 
   private espina: Espina;
 
-  constructor(abrir: (origen: HTMLElement) => void, elegir: (id: string) => void,
+  constructor(abrir: (origen: HTMLElement) => void, elegir: (id: string, destino?: Destino) => void,
     lector: Lector, cuaderno: () => void, irACapitulo: (fraccion: number) => void,
     private escritas: FuenteEscrita) {
     this.espina = new Espina(lector, elegir, cuaderno, irACapitulo, escritas);
