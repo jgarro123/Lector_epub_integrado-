@@ -175,6 +175,9 @@ test("de la espina a un pasaje: se ve en su página sin contar como lectura, y a
 
 test("volver mientras el libro se abre lo cancela, y se puede abrir otro", async ({ page }) => {
   await sembrarHistoria(page, MESES.slice(0, 2));
+  // Al mostrarse, la biblioteca elige la nota del día y la anota. Aquí, antes de mirar lo guardado.
+  await page.reload();
+  await biblioteca(page);
   await abrirHistoria(page);
   const antes = await todoLoGuardado(page);
   // El primer libro tarda en abrirse.

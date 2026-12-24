@@ -249,6 +249,9 @@ test.describe("botón Atrás de Android", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await prepararAtras(page);
     await sembrarHistoria(page, [{ titulo: "La casa", leido: rango(110, 20), conNotas: true }]);
+    // Al mostrarse, la biblioteca elige la nota del día y la anota. Aquí, antes de mirar lo guardado.
+    await page.reload();
+    await expect(page.locator("body")).toHaveAttribute("data-vista", "biblioteca");
     await abrirHistoria(page);
     const todo = await lugar(page), espina = page.locator("#espina");
     await historia(page).locator("[data-periodo]").first().click();

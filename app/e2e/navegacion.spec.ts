@@ -259,19 +259,19 @@ test("si falla la apertura no se queda atrapado en el lector sin barras", async 
 test("el fichero conserva la pestaña al reabrir y al volver del libro", async ({ page }) => {
   await page.route("https://api.github.com/**", r => r.fulfill({ status: 404, body: "{}" }));
   await page.goto("/");
-  const tabs = page.getByRole("tab");
-  await expect(tabs).toHaveText(["Libros", "Notas"]);
+  const tabs = page.getByRole("tab"), notas = page.getByRole("tab", { name: "Notas" });
+  await expect(tabs).toHaveText(["Libros", "Notas", "Historia"]);
   await expect(page.getByRole("button", { name: "Añadir libro" })).toHaveText("+");
-  await tabs.last().click();
+  await notas.click();
   await expect(page.locator("#vista-notas")).toContainText("tus notas volverán a encontrarte aquí");
   await expect(page.locator("#biblioteca")).toBeHidden();
   await page.reload();
-  await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
+  await expect(notas).toHaveAttribute("aria-selected", "true");
   await page.locator("#selector").setInputFiles(libro);
   await mostrarBarras(page);
   await page.locator("#btn-biblioteca").click();
   await expect(page.locator("#vista-notas")).toBeVisible();
-  await tabs.last().press("ArrowLeft");
+  await notas.press("ArrowLeft");
   await expect(tabs.first()).toBeFocused();
   await expect(page.locator(".libro-abrir")).toBeVisible();
 });
