@@ -1,5 +1,6 @@
-// Las notas escritas a mano dentro de la espina: se ve la letra, y no una etiqueta.
-import { test, expect, type Page } from "@playwright/test";
+// Las notas escritas a mano dentro de la espina. En el libro entero, un símbolo dice que las hay y
+// dónde viven; al abrir el capítulo se ve la letra, y de un cuaderno, solo la parte de cada nota.
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { abrir, cajon, guardado, seleccionar } from "./ayudas-cajon";
 import { escribir, simulada, simularLasNotas, TABLET, volver } from "./ayudas-lasnotas";
 import type { Nota } from "../src/core/notas";
@@ -94,55 +95,161 @@ async function espina(page: Page) {
   return page.locator("#espina");
 }
 
-test("en el pez se ve la letra de cada nota, también al acercar", async ({ page }, info) => {
+test("en el pez, un símbolo dice que hay algo a mano; lo tecleado enseña su texto", async ({ page }, info) => {
   await conHojas(page);
   const pez = await espina(page);
   // Sigue habiendo una barra por nota. Las escritas a mano terminan en una gota de tinta.
   await expect(pez.locator(".barra-nota")).toHaveCount(4);
   await expect(pez.locator(".gota")).toHaveCount(4);
-  const sola = pez.locator('.fichita[data-saltar="sola"]');
-  await expect(sola.getByRole("img", { name: "Escrita a mano" })).toBeVisible();
-  await expect(sola).toHaveText("");
-  // Un trozo de la hoja con la letra dentro, no la página entera casi vacía.
-  const { forma, tinta } = await sola.locator("canvas").evaluate((el: HTMLCanvasElement) => {
-    const { data } = el.getContext("2d")!.getImageData(0, 0, el.width, el.height);
-    let tinta = 0;
-    for (let i = 0; i < data.length; i += 4) if (data[i] < 110 && data[i + 3] > 200) tinta++;
-    return { forma: el.width / el.height, tinta: tinta / (el.width * el.height) };
-  });
-  expect(forma).toBeGreaterThan(1.4);
-  expect(tinta).toBeGreaterThan(0.01);
+  const sola = pez.getByRole("button", { name: "Nota suelta, escrita a mano" }).first();
+  await expect(sola).toHaveAttribute("data-saltar", "sola");
+  await expect(pez.locator(".escrita-pez")).toHaveCount(3); // «sola», «margen» y «lejos», cuya imagen no ha llegado
   const mixta = pez.locator('.fichita[data-saltar="mixta"]');
   await expect(mixta).toHaveText("La paciencia del viejo.");
-  // Sin su imagen en este dispositivo, la ficha lo dice con palabras.
-  await expect(pez.locator('.fichita[data-saltar="lejos"]')).toHaveText("Escrita a mano");
-  await expect(pez.locator(".cabeza canvas")).toBeVisible();
-  await expect(pez.locator(".pestana-cap")).toHaveAttribute("title", "Escrita a mano");
+  await expect(mixta.getByRole("img", { name: "Nota suelta, escrita a mano" })).toBeVisible();
+  await expect(pez.locator(".cabeza").getByRole("img", { name: "Nota del libro, escrita a mano" })).toBeVisible();
+  await expect(pez.locator(".pestana-cap")).toHaveAttribute("title", "Nota de capítulo, escrita a mano");
+  await expect(pez.locator("canvas")).toHaveCount(0); // ningún recorte de la hoja
   for (const [width, height] of [[390, 844], [844, 390], [1133, 744], [1366, 768]]) {
     await page.setViewportSize({ width, height });
     await expect(pez.locator(".pantalla")).toHaveCSS("width", Math.max(width, height) + "px");
-    await expect(sola.locator("canvas")).toBeVisible();
+    await expect(sola).toBeInViewport();
     await page.screenshot({ path: info.outputPath("pez-" + width + ".png") });
   }
 
-  // Al acercar se rehace el dibujo, pero la letra es la misma: si se cargara otra vez, parpadearía.
-  await sola.locator("canvas").evaluate(el => { el.dataset.prueba = "la misma"; });
   await page.keyboard.press("+");
   await expect.poll(() => pez.locator(".abierto").evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
-  await expect(sola.locator('canvas[data-prueba="la misma"]')).toBeVisible();
-  // Con más sitio, la que tiene texto y tinta enseña las dos cosas.
-  await expect(async () => {
-    await page.keyboard.press("+");
-    await expect(mixta.locator("canvas")).toBeVisible({ timeout: 400 });
-  }).toPass();
-  await expect(mixta).toContainText("La paciencia del viejo.");
-  await page.screenshot({ path: info.outputPath("pez-cerca.png") });
-
   await page.keyboard.press("0");
   await expect.poll(() => pez.locator(".abierto").evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false);
   await sola.click();
   await expect(pez).toBeHidden();
   await expect(page.locator("#globo-nota .paginas-escritas img")).toBeVisible();
+});
+
+/** Una hoja de cuaderno: cada línea es letra, o la etiqueta de una entrada. La altura, de 0 a 1. */
+type Linea = { y: number; texto: string; entrada?: string };
+/**
+ * Siembra pasajes anotados a mano en los dos cuadernos:
+ * - «uno» (capítulo 1) en el cuaderno del capítulo; «dos» (capítulo 1) y «tres» (capítulo 2), en el del libro;
+ * - «sin-pasaje», del cuaderno del libro, cuyo subrayado se borró, y «blanca», que solo tiene la etiqueta.
+ */
+async function conCuadernos(page: Page) {
+  await abrir(page);
+  const { libroId } = (await guardado(page)).progreso;
+  const hojas: Record<string, Linea[]> = {
+    capitulo: [{ y: 0.12, texto: "Del capítulo entero" }, { y: 0.4, texto: "cita", entrada: "e-uno" }, { y: 0.52, texto: "Es de la primera" }],
+    libro1: [{ y: 0.1, texto: "cita", entrada: "e-dos" }, { y: 0.22, texto: "Es de la segunda" },
+      { y: 0.6, texto: "cita", entrada: "e-tres" }, { y: 0.72, texto: "Es de la tercera" }],
+    libro2: [{ y: 0.12, texto: "y sigue aquí" }, { y: 0.5, texto: "cita", entrada: "sin-pasaje" }, { y: 0.62, texto: "De nadie" },
+      { y: 0.85, texto: "cita", entrada: "blanca" }],
+  };
+  await page.locator("foliate-view").evaluate(async (el, { libroId, hojas }) => {
+    const vista = el as HTMLElement & { getSectionFractions(): number[]; getCFI(i: number, r?: Range): string; lastLocation: { range: Range } };
+    const doc = vista.lastLocation.range.startContainer.ownerDocument!;
+    const limites = vista.getSectionFractions();
+    const fecha = "2026-03-04T15:34:00.000Z";
+    const nota = (id: string, tipo: Nota["tipo"], cap: number, i: number, resto: Partial<Nota> = {}): Nota => {
+      const r = doc.createRange(), texto = doc.querySelectorAll("p")[i].firstChild!;
+      r.setStart(texto, 0);
+      r.setEnd(texto, 30);
+      const fraccion = limites[cap] + (limites[cap + 1] - limites[cap]) * (0.1 + i * 0.3);
+      return { id, libroId, tipo, autor: "yo", dispositivoId: "pc", contenido: "", version: 1, schemaVersion: 1,
+        creadoEn: fecha, actualizadoEn: fecha, borrado: false, etiquetas: [], enlaces: [],
+        ancla: { fraccion, fraccionFin: fraccion + 0.01, cfi: vista.getCFI(cap, r), cita: r.toString(), prefijo: "", sufijo: "" }, ...resto };
+    };
+    const color = { color: "#f2ca52", estilo: "fondo" as const };
+    const cfi = vista.getCFI(0);
+    const pasajes = [nota("uno", "subrayado", 0, 0, color), nota("dos", "subrayado", 0, 1, color), nota("tres", "subrayado", 1, 0, color),
+      nota("borrado", "subrayado", 2, 0, { ...color, borrado: true }), nota("en-blanco", "subrayado", 2, 1, color)];
+    const entrada = (id: string, de: Nota, resto: Partial<Nota> = {}): Nota =>
+      ({ ...de, id, tipo: "nota_libro", enlaces: [de.id], borrado: false, color: undefined, estilo: undefined, ...resto });
+    const notas = [...pasajes, entrada("e-uno", pasajes[0], { capituloCfi: cfi, capitulo: "Capítulo 1" }), entrada("e-dos", pasajes[1]),
+      entrada("e-tres", pasajes[2]), entrada("sin-pasaje", pasajes[3]), entrada("blanca", pasajes[4])];
+    const pagina = (paginaId: string) => ({ paginaId, marca: "a1", escrita: true, estado: "activa" as const,
+      enlaces: hojas[paginaId].flatMap(({ y, entrada }) => entrada ? [{ enlaceId: entrada, izquierda: 0.1, arriba: y, ancho: 0.5, alto: 0.05 }] : []) });
+    const base = { libroId, vista: true, estado: "activa" as const };
+    const escritas: Escrita[] = [
+      { ...base, tipo: "capitulo", cfi, cuadernoId: "milector-capitulo-1", paginas: [pagina("capitulo")] },
+      { ...base, tipo: "general", cuadernoId: "milector-general-" + libroId, paginas: [pagina("libro1"), pagina("libro2")] },
+    ];
+    const imagenes = await Promise.all(Object.entries(hojas).map(async ([id, lineas]) => {
+      const lienzo = new OffscreenCanvas(800, 1100);
+      const c = lienzo.getContext("2d")!;
+      c.fillStyle = "#fdfcf7";
+      c.fillRect(0, 0, 800, 1100);
+      for (const { y, texto, entrada } of lineas) {
+        // La etiqueta es una mancha roja: si se colara en un recorte, se vería.
+        c.fillStyle = entrada ? "#c00000" : "#1d2a57";
+        c.font = '46px "Segoe Script", cursive';
+        if (entrada) c.fillRect(80, y * 1100, 400, 55);
+        else c.fillText(texto, 60, y * 1100);
+      }
+      return [id, await lienzo.convertToBlob({ type: "image/webp" })] as const;
+    }));
+    await new Promise<void>((listo, fallo) => {
+      const bd = indexedDB.open("mi-lector");
+      bd.onsuccess = () => {
+        const tx = bd.result.transaction(["notas", "datos"], "readwrite");
+        for (const n of notas) tx.objectStore("notas").put(n);
+        for (const e of escritas) tx.objectStore("datos").put(e, "escrita:" + e.cuadernoId);
+        for (const [id, imagen] of imagenes) tx.objectStore("datos").put(imagen, "hoja-escrita:" + id);
+        tx.oncomplete = () => { bd.result.close(); listo(); };
+        tx.onabort = () => fallo(tx.error);
+      };
+    });
+  }, { libroId, hojas });
+  await page.reload();
+  await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
+}
+
+/** Cuánta letra y cuánta etiqueta hay en un recorte, y su forma. */
+const mirar = (lienzo: Locator) => lienzo.evaluate((el: HTMLCanvasElement) => {
+  const { data } = el.getContext("2d")!.getImageData(0, 0, el.width, el.height);
+  let letra = 0, etiqueta = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 200) continue;
+    if (data[i] > 150 && data[i + 1] < 80) etiqueta++;
+    else if (data[i] < 110) letra++;
+  }
+  return { letra: letra > 100, etiqueta: etiqueta > 0 };
+});
+
+test("cada nota de un cuaderno se ve en su pasaje: el símbolo en el libro y su parte de la hoja en el capítulo", async ({ page }, info) => {
+  await conCuadernos(page);
+  const pez = await espina(page);
+  const simbolo = (id: string) => pez.locator(`.escrita-pez[data-saltar="${id}"]`);
+  await expect(simbolo("uno")).toHaveAttribute("aria-label", "Nota de capítulo, escrita a mano");
+  for (const id of ["dos", "tres", "sin-pasaje"]) await expect(simbolo(id)).toHaveAttribute("aria-label", "Nota del libro, escrita a mano");
+  await page.screenshot({ path: info.outputPath("pez-cuadernos.png") });
+
+  await pez.locator(".vertebra-zona").first().click();
+  for (const id of ["uno", "dos"]) {
+    const lienzo = pez.locator(`[data-ficha="${id}"] canvas`);
+    await expect(lienzo).toHaveCount(1);
+    expect(await mirar(lienzo)).toEqual({ letra: true, etiqueta: false });
+  }
+  await page.screenshot({ path: info.outputPath("capitulo-cuadernos.png") });
+
+  // La tercera empieza en una página y termina en la siguiente: desplegada se lee entera.
+  await pez.getByRole("button", { name: "Capítulo siguiente" }).click();
+  await expect(pez.locator('[data-ficha="tres"] canvas')).toHaveCount(1);
+  await pez.locator('[data-ficha="tres"]').click();
+  await expect(pez.locator(".desplegada canvas")).toHaveCount(2);
+  for (const lienzo of await pez.locator(".desplegada canvas").all()) expect(await mirar(lienzo)).toEqual({ letra: true, etiqueta: false });
+  await pez.locator(".cerrar").click();
+
+  // Sin subrayado conserva su lugar. Y donde solo está la etiqueta queda la cita, sin inventar letra.
+  await pez.getByRole("button", { name: "Capítulo siguiente" }).click();
+  await expect(pez.locator('[data-ficha="sin-pasaje"]')).toContainText("Cuaderno del libro");
+  await expect(pez.locator('[data-ficha="sin-pasaje"] canvas')).toHaveCount(1);
+  const blanca = pez.locator('[data-ficha="en-blanco"]');
+  await expect(blanca).toContainText("Párrafo 2");
+  await expect(blanca.locator("canvas")).toHaveCount(0);
+  await expect(blanca.locator(".a-mano")).toBeHidden();
+  await pez.locator('[data-modo-cap="leer"]').click();
+  await expect(pez.locator(".leer .entrada canvas")).toHaveCount(1);
+  await pez.locator('.leer [data-saltar="sin-pasaje"]').click();
+  await expect(page.locator("#hoja-cuaderno")).toBeVisible();
 });
 
 test("en el capítulo, la ficha enseña la letra y al desplegarla la hoja", async ({ page }, info) => {
@@ -194,10 +301,9 @@ test("de noche la letra se aclara y la hoja desplegada queda como es", async ({ 
   await conHojas(page);
   await expect(page.locator("html")).toHaveAttribute("data-modo", "oscuro");
   const pez = await espina(page);
-  await expect(pez.locator('.fichita[data-saltar="sola"] .a-mano')).toHaveCSS("filter", /invert\(1\)/);
-  await expect(pez.locator(".cabeza canvas")).toBeVisible();
   await page.screenshot({ path: info.outputPath("pez-noche.png") });
   await pez.locator(".vertebra-zona").first().click();
+  await expect(pez.locator('[data-ficha="sola"] canvas')).toHaveCSS("filter", /invert\(1\)/);
   await pez.locator('[data-ficha="sola"]').click();
   await expect(pez.locator(".desplegada canvas")).toHaveCSS("filter", "none");
   await page.screenshot({ path: info.outputPath("hoja-noche.png") });
@@ -220,6 +326,6 @@ test.describe("en la tablet", () => {
     await escribir(page);
     await volver(page, false);
     await expect(pez.locator(".gota")).toHaveCount(1);
-    await expect(pez.locator(".fichita canvas")).toBeVisible();
+    await expect(pez.getByRole("button", { name: "Nota suelta, escrita a mano" })).toBeVisible();
   });
 });

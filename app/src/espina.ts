@@ -292,7 +292,6 @@ export class Espina {
       // Se cambia el dibujo entero. Si el foco estaba dentro, se queda en el lienzo y las teclas siguen valiendo.
       const conFoco = el.contains(document.activeElement);
       el.innerHTML = dibujarPez(libro, W, H, tel, zoom);
-      void this.letra.colocar(el, this.nota);
       if (conFoco) el.focus({ preventScroll: true });
     };
     const enEspina = (x: number) => {

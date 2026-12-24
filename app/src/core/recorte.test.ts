@@ -65,9 +65,10 @@ describe("una hoja compartida por varias notas", () => {
 describe("recortar la hoja", () => {
   const larga = { x: 10, y: 20, ancho: 80, alto: 100 };
 
-  it("la fichita enseña el comienzo y sabe que la letra sigue", () => {
-    const r = recortarHoja(larga, 100, 140, CORTES.trozo);
-    expect(r).toMatchObject({ x: 7, y: 17, ancho: 50, alto: 30, sigueDerecha: true, sigueAbajo: true });
+  it("la ficha enseña el comienzo y sabe que la letra sigue", () => {
+    const r = recortarHoja(larga, 100, 140, CORTES.ficha);
+    expect(r).toMatchObject({ x: 7, y: 17, ancho: 86, sigueAbajo: true });
+    expect(r.alto).toBeCloseTo(73.1);
   });
 
   it("una palabra suelta no se agranda sin medida ni se sale de la hoja", () => {
@@ -75,12 +76,12 @@ describe("recortar la hoja", () => {
     expect(r.ancho).toBe(50);
     expect(r.x + r.ancho).toBeLessThanOrEqual(100);
     expect(r.y + r.alto).toBeLessThanOrEqual(140);
-    expect(r).toMatchObject({ sigueDerecha: false, sigueAbajo: false });
+    expect(r.sigueAbajo).toBe(false);
   });
 
   it("la hoja desplegada conserva todo el ancho y todo lo escrito", () => {
     const r = recortarHoja(larga, 100, 140, CORTES.hoja);
-    expect(r).toMatchObject({ x: 0, ancho: 100, sigueDerecha: false, sigueAbajo: false });
+    expect(r).toMatchObject({ x: 0, ancho: 100, sigueAbajo: false });
     expect(r.y + r.alto).toBeGreaterThanOrEqual(120);
   });
 });

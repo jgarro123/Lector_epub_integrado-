@@ -3,20 +3,18 @@
 
 export interface Zona { x: number; y: number; ancho: number; alto: number }
 
-/** Cuánto de la hoja se enseña. Las medidas son partes del ancho de la página. */
+/** Cuánto de la hoja se enseña. A lo ancho siempre cabe toda la letra. */
 export interface Corte {
   ancho: number; // píxeles del dibujo
-  parte: number; // hasta qué parte del ancho de la página
   alto: number; // alto máximo, en veces su propio ancho
   todas?: boolean; // todas las páginas, y no solo la primera
 }
 
 export const CORTES = {
-  trozo: { ancho: 340, parte: 0.5, alto: 0.6 }, // fichita: el comienzo, a un tamaño que se reconozca
-  ficha: { ancho: 440, parte: 1, alto: 0.85 }, // capítulo abierto
-  lista: { ancho: 480, parte: 1, alto: 0.42 }, // «Todas tus notas»: los primeros renglones, enteros
-  leer: { ancho: 640, parte: 1, alto: Infinity, todas: true },
-  hoja: { ancho: 1000, parte: 1, alto: Infinity, todas: true }, // ficha desplegada
+  ficha: { ancho: 440, alto: 0.85 }, // capítulo abierto
+  lista: { ancho: 480, alto: 0.42 }, // «Todas tus notas»: los primeros renglones, enteros
+  leer: { ancho: 640, alto: Infinity, todas: true },
+  hoja: { ancho: 1000, alto: Infinity, todas: true }, // ficha desplegada
 } satisfies Record<string, Corte>;
 export type NombreCorte = keyof typeof CORTES;
 
@@ -60,14 +58,14 @@ export function zonaConTinta(pixeles: ArrayLike<number>, ancho: number, alto: nu
   return { zona: { x: x0, y: y0, ancho: x1 - x0 + 1, alto: y1 - y0 + 1 }, claro, vacia: false };
 }
 
-/** El rectángulo de la página que se enseña, y si por la derecha o por abajo quedó letra fuera. */
+/** El rectángulo de la página que se enseña, y si por abajo quedó letra fuera. */
 export function recortarHoja(zona: Zona, ancho: number, alto: number, corte: Corte,
   { desde, hasta }: Franja = { desde: 0, hasta: alto }) {
   const aire = ancho * 0.03;
   // Una palabra suelta no debe verse gigante: nunca se acerca más que a media página.
-  const w = Math.min(corte.parte * ancho, Math.max(ancho * (corte.todas ? 1 : 0.5), zona.ancho + 2 * aire));
+  const w = Math.min(ancho, Math.max(ancho * (corte.todas ? 1 : 0.5), zona.ancho + 2 * aire));
   const x = Math.max(0, Math.min(ancho - w, zona.x - aire));
   const y = Math.max(desde, zona.y - aire);
   const h = Math.min(hasta - y, zona.alto + 2 * aire, w * corte.alto);
-  return { x, y, ancho: w, alto: h, sigueDerecha: zona.x + zona.ancho > x + w, sigueAbajo: zona.y + zona.alto > y + h };
+  return { x, y, ancho: w, alto: h, sigueAbajo: zona.y + zona.alto > y + h };
 }

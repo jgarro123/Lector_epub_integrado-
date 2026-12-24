@@ -146,16 +146,14 @@ async function dibujar(imagen: Blob, nombre: NombreCorte, { desde, hasta, parcia
     c.fillRect(0, 0, el.width, el.height);
     c.drawImage(mapa, r.x * escala, r.y * escala, r.ancho * escala, r.alto * escala, 0, 0, el.width, el.height);
     // Donde la letra sigue, se desvanece en vez de cortarse en seco.
-    c.globalCompositeOperation = "destination-out";
-    const desvanecer = (x0: number, y0: number, x1: number, y1: number) => {
-      const g = c.createLinearGradient(x0, y0, x1, y1);
+    if (r.sigueAbajo) {
+      c.globalCompositeOperation = "destination-out";
+      const g = c.createLinearGradient(0, el.height * 0.75, 0, el.height);
       g.addColorStop(0, "transparent");
       g.addColorStop(1, "black");
       c.fillStyle = g;
       c.fillRect(0, 0, el.width, el.height);
-    };
-    if (r.sigueDerecha) desvanecer(el.width * 0.8, 0, el.width, 0);
-    if (r.sigueAbajo) desvanecer(0, el.height * 0.75, 0, el.height);
+    }
     el.dataset.papel = claro ? "claro" : "oscuro";
     return el;
   } finally {
