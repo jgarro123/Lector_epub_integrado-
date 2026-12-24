@@ -1,5 +1,5 @@
 // El cajón y la espina comparten estas coordenadas. No dependen del tamaño de pantalla.
-import { cuadernoDeEntrada, esDeLugar, esEntradaEnlazada, nombreDeLugar, type Destino } from "./cuadernos";
+import { cuadernoDeEntrada, DESTINOS, esDeLugar, esEntradaEnlazada, nombreDeLugar, type Destino } from "./cuadernos";
 import { estaVacia, type Ancla, type EstiloMarca, type Nota } from "./notas";
 
 export interface CapituloLibro {
@@ -29,7 +29,7 @@ export interface MarcaMapa extends Ficha {
   estilo?: EstiloMarca;
   // Su nota está en un cuaderno: lo que dice allí, o "" si solo está escrita a mano.
   enCuaderno?: string;
-  manuscritas: Manuscrita[]; // lo suyo y lo de sus entradas de cuaderno
+  manuscritas: Manuscrita[]; // lo suyo y lo de sus entradas de cuaderno, en el orden de DESTINOS
 }
 
 export interface EntradaMapa extends Ficha {
@@ -138,7 +138,7 @@ export function construirMapa(
       manuscritas: [
         ...(aMano ? [{ notaId: nota.id, lugar: nota.tipo === "nota_capitulo" ? "capitulo" as const : "suelta" as const }] : []),
         ...alli?.manuscritas ?? [],
-      ],
+      ].sort((a, b) => DESTINOS.indexOf(a.lugar) - DESTINOS.indexOf(b.lugar)),
       tipo: nota.tipo, color: nota.color, estilo: nota.estilo,
       fraccion: nota.tipo === "nota_capitulo" ? grupo.desde : f,
     });

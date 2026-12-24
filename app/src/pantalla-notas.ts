@@ -101,7 +101,7 @@ export class PantallaNotas {
         await this.cerrarEditores();
         if (!abierto && this.libroId) this.cajon.abrir(origen);
       }),
-      id => void this.enOrden(() => this.abrirFicha(id)),
+      (id, destino) => void this.enOrden(() => this.abrirFicha(id, destino)),
       lector,
       () => void this.enOrden(async () => {
         await this.cerrarEditores();
@@ -605,7 +605,8 @@ export class PantallaNotas {
     return estado === "lista";
   }
 
-  private async abrirFicha(id: string) {
+  /** `destino`: si está escrita en varios sitios, el que se quiere ver. */
+  private async abrirFicha(id: string, destino?: Destino) {
     const nota = this.cajon.obtener(id);
     if (!nota || !this.libroId || $<HTMLButtonElement>("btn-cajon-capitulo").disabled) return;
     await this.cerrarEditores();
@@ -621,7 +622,7 @@ export class PantallaNotas {
       const actual = this.lector.capituloActual();
       if (actual) await this.hojas.abrirCapitulo(this.libroId, actual, nota);
     } else {
-      this.mostrarGlobo(nota);
+      this.mostrarGlobo(nota, { destino });
     }
     this.desdeCajon = true;
   }

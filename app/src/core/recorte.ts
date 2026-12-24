@@ -58,6 +58,10 @@ export function zonaConTinta(pixeles: ArrayLike<number>, ancho: number, alto: nu
   return { zona: { x: x0, y: y0, ancho: x1 - x0 + 1, alto: y1 - y0 + 1 }, claro, vacia: false };
 }
 
+// Las notas pone una raya de lado a lado encima de cada etiqueta, para separarla de la nota anterior.
+// Está dentro de esta distancia, en partes del ancho de la hoja, y no es de quien escribió arriba.
+const RAYA_SIGUIENTE = 0.04;
+
 /** El rectángulo de la página que se enseña, y si por abajo quedó letra fuera. */
 export function recortarHoja(zona: Zona, ancho: number, alto: number, corte: Corte,
   { desde, hasta }: Franja = { desde: 0, hasta: alto }) {
@@ -66,6 +70,10 @@ export function recortarHoja(zona: Zona, ancho: number, alto: number, corte: Cor
   const w = Math.min(ancho, Math.max(ancho * (corte.todas ? 1 : 0.5), zona.ancho + 2 * aire));
   const x = Math.max(0, Math.min(ancho - w, zona.x - aire));
   const y = Math.max(desde, zona.y - aire);
-  const h = Math.min(hasta - y, zona.alto + 2 * aire, w * corte.alto);
+  // Junto a la etiqueta siguiente se quita el aire de abajo, nunca la letra: si se escribió hasta
+  // pegarse a ella, se enseña todo.
+  const letra = zona.y + zona.alto;
+  const pie = hasta < alto ? Math.max(Math.min(hasta, letra + 1), hasta - RAYA_SIGUIENTE * ancho) : hasta;
+  const h = Math.min(pie - y, zona.alto + 2 * aire, w * corte.alto);
   return { x, y, ancho: w, alto: h, sigueAbajo: zona.y + zona.alto > y + h };
 }

@@ -1,5 +1,6 @@
 import { acomodarFichas, PERFIL } from "./core/espina";
 import { finDeTramo, type Mapa } from "./core/mapa";
+import type { Destino } from "./core/cuadernos";
 import type { Nota } from "./core/notas";
 import type { Lector } from "./lector";
 import { LetraAMano, type FuenteEscrita } from "./letra-a-mano";
@@ -47,7 +48,7 @@ export class Espina {
   private notas: ReadonlyMap<string, Nota> = new Map();
   private nota = (id: string) => this.notas.get(id);
 
-  constructor(private lector: Lector, private elegir: (id: string) => void, private cuaderno: () => void,
+  constructor(private lector: Lector, private elegir: (id: string, destino?: Destino) => void, private cuaderno: () => void,
     private irACapitulo: (fraccion: number) => void, escritas: FuenteEscrita) {
     this.letra = new LetraAMano(escritas);
     // El diálogo deja el cajón intacto debajo. Sus teclas no deben pasar
@@ -62,8 +63,8 @@ export class Espina {
         ev.preventDefault();
         destino.click();
       } else if (this.capitulo && ["ArrowLeft", "ArrowRight"].includes(ev.key) &&
-          (ev.shiftKey || this.relato || destino.closest(".paso-cap"))) {
-        // Sin Mayús, en «Espina» las flechas mueven el dibujo, salvo desde los propios botones.
+          (ev.shiftKey || this.relato || destino.closest("[data-paso]"))) {
+        // En «Espina» las flechas solas mueven el dibujo, salvo desde los propios botones.
         ev.preventDefault();
         this.pasar(ev.key === "ArrowLeft" ? -1 : 1);
       } else if (this.vista && ["+", "=", "-", "0"].includes(ev.key)) {
@@ -180,9 +181,8 @@ export class Espina {
     this.letra.olvidarPendientes();
     this.dibujar();
     this.sitioCapitulo = undefined; // se empieza por el principio
-    const botones = this.lienzo.querySelectorAll<HTMLButtonElement>(".paso-cap button");
-    const mismo = botones[paso < 0 ? 0 : 1];
-    (mismo.disabled ? botones[paso < 0 ? 1 : 0] : mismo).focus();
+    // En la misma flecha, también en los extremos: Intro repetido avanza sin buscarla.
+    this.lienzo.querySelector<HTMLElement>(`[data-paso="${paso}"]`)?.focus();
   }
 
   private tocar(el: Element) {
@@ -214,8 +214,9 @@ export class Espina {
       this.lienzo.querySelector<HTMLButtonElement>(".modo-cap .activo")?.focus();
       return;
     }
-    const salto = el.closest<HTMLElement>("[data-saltar]")?.dataset.saltar;
-    if (salto) return this.elegir(salto);
+    const salto = el.closest<HTMLElement>("[data-saltar]")?.dataset;
+    // Un símbolo dice en qué sitio está escrita: la nota se abre enseñando ese.
+    if (salto) return this.elegir(salto.saltar!, salto.mano as Destino | undefined);
     if (el.closest(".desplegada") && !el.closest(".cerrar")) return;
     if (this.cerrarFicha) return this.cerrarFicha();
     const ficha = el.closest<HTMLElement>("[data-ficha]");
@@ -237,6 +238,9 @@ export class Espina {
     this.pantalla.classList.toggle("tel", this.tel);
     this.pantalla.style.width = W + "px";
     this.pantalla.style.height = alto + "px";
+    // Al abrirse, el navegador enfoca un botón cuando la pantalla aún mide lo de la última vez. Si se
+    // giró el teléfono entretanto, desplaza el diálogo para alcanzarlo y el dibujo quedaría fuera.
+    this.dialogo.scrollTo(0, 0);
     const H = this.lienzo.clientHeight;
     if (!this.capitulo) {
       this.dibujarLibro(libro, W, H);
@@ -248,20 +252,21 @@ export class Espina {
     const marcas = libro.marcas.filter(m => m.cap === c.i ||
       (m.tipo === "subrayado" && m.cap < c.i && m.original.ancla?.continuaciones?.length &&
         (m.original.ancla.fraccionFin ?? 0) > c.desde));
-    this.lienzo.innerHTML = `<button class="mini" title="Volver a todo el libro"><small>Todo el libro</small>${miniatura(libro, c.i, this.tel ? 110 : 160)}</button>
+    const flecha = (paso: number, nombre: string, signo: string, tecla: string) =>
+      `<button data-paso="${paso}" aria-label="${nombre}" title="${nombre} (Mayús + ${tecla})" aria-keyshortcuts="Shift+Arrow${paso < 0 ? "Left" : "Right"}" aria-disabled="${!libro.capitulos[c.i + paso]}">${signo}</button>`;
+    this.lienzo.innerHTML = `<div class="paso-cap" role="group" aria-label="Capítulos">
+        ${flecha(-1, "Capítulo anterior", "‹", "←")}
+        <button class="mini" title="Volver a todo el libro"><small>Todo el libro</small>${miniatura(libro, c.i, this.tel ? 110 : 160)}</button>
+        ${flecha(1, "Capítulo siguiente", "›", "→")}
+      </div>
       <div class="acciones-cap">
         <button data-ir-capitulo>Ir al capítulo</button>
         <div class="modo-cap" role="group" aria-label="Vista del capítulo">
           <button data-modo-cap="espina" aria-pressed="${!this.relato}" class="${this.relato ? "" : "activo"}">Espina</button>
           <button data-modo-cap="leer" aria-pressed="${this.relato}" class="${this.relato ? "activo" : ""}">Leer</button>
         </div>
-        <div class="paso-cap" role="group" aria-label="Pasar de capítulo">
-          <button data-paso="-1" aria-label="Capítulo anterior" title="Capítulo anterior (Mayús + ←)"${c.i ? "" : " disabled"}>‹</button>
-          <span aria-hidden="true">${c.romano}</span>
-          <button data-paso="1" aria-label="Capítulo siguiente" title="Capítulo siguiente (Mayús + →)"${c.i < libro.capitulos.length - 1 ? "" : " disabled"}>›</button>
-        </div>
       </div>
-      <div class="preparando" role="status">Abriendo capítulo…</div>`;
+      <div class="preparando" role="status">Abriendo el capítulo ${c.romano}…</div>`;
     const espera = this.lienzo.querySelector(".preparando")!;
     if (!this.medidas) {
       this.cancelar = new AbortController();

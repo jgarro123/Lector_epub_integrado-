@@ -390,7 +390,7 @@ test("los botones pequeños se pueden tocar en 48 píxeles", async ({ page }) =>
   await expect(page.locator("#espina .girar")).toBeHidden();
   for (const s of ["#espina .volver-cajon", "#espina .interruptor .activo"]) expect(await toque(s), s).toBe("");
   await page.locator("#espina .vertebra-zona").first().click();
-  for (const s of ["#espina .mini", "#espina [data-ir-capitulo]", "#espina [data-modo-cap=leer]"]) {
+  for (const s of ["#espina .mini", "#espina [data-paso='1']", "#espina [data-ir-capitulo]", "#espina [data-modo-cap=leer]"]) {
     expect(await toque(s), s).toBe("");
   }
   // Y se ven pequeños, para no tapar las fichas. La espina está girada: su alto es el ancho en pantalla.
