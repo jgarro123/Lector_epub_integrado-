@@ -1,9 +1,9 @@
 // Estado privado del dispositivo. Solo los lotes de core/archivos-sync viajan a Drive.
 // Usamos claves nuevas de "datos" para que la v0.3 conserve sus libros y sus notas.
-import { operar } from "./almacen";
+import { operar, RECUERDO, recordarLibro } from "./almacen";
 import { claveCambio, encolar, rangoPendientes, type Pendiente } from "./cola-sync";
 import type { Copia } from "./core/archivos-sync";
-import { fichaCompartida, jsonEstable, type Resultado, type ConflictoNota, type FichaLibro } from "./core/sincronizacion";
+import { combinarDatos, fichaCompartida, jsonEstable, type Resultado, type ConflictoNota, type FichaLibro } from "./core/sincronizacion";
 import { editarNota, type Nota } from "./core/notas";
 
 export interface CopiaLocal extends Copia {
@@ -87,7 +87,11 @@ export async function confirmarCiclo(
         if (ocultos.has(fila.libroId) || proteger.has(claveCambio({ tipo: "biblioteca", fila }))) continue;
         const libros = tx.objectStore("libros");
         if (fila.borrado) {
-          libros.delete(fila.libroId);
+          const previa = libros.get(fila.libroId);
+          previa.onsuccess = () => {
+            if (previa.result) recordarLibro(datos, previa.result);
+            libros.delete(fila.libroId);
+          };
           continue;
         }
         const local = libros.get(fila.libroId);
@@ -115,6 +119,32 @@ export async function confirmarCiclo(
     };
   });
   if (!aplicado) throw new Error("Se desconectó Drive. Tus cambios siguen guardados en el dispositivo.");
+}
+
+/**
+ * Hasta la 0.12.0, quitar un libro borraba también cuál era. Si llegó a Drive, la última copia de su
+ * ficha sigue en este dispositivo: de ahí salen su título, su autor y su color, sin usar internet. La
+ * portada no viaja, así que esa no vuelve. No toca los recuerdos que ya hay.
+ */
+export async function completarRecuerdos() {
+  await operar<void>(["datos"], "readwrite", tx => {
+    const datos = tx.objectStore("datos");
+    const quitados = datos.getAll(IDBKeyRange.bound("quitado:", "quitado:\uffff"));
+    const recuerdos = datos.getAllKeys(IDBKeyRange.bound(RECUERDO, RECUERDO + "\uffff"));
+    recuerdos.onsuccess = () => {
+      const sabidos = new Set(recuerdos.result.map(String));
+      const faltan = new Set((quitados.result as string[]).filter(id => !sabidos.has(RECUERDO + id)));
+      if (!faltan.size) return; // lo normal: no hace falta leer las copias, que pesan
+      const estado = datos.get("estado-sync");
+      estado.onsuccess = () => {
+        const fichas = ((estado.result as EstadoSync | undefined)?.copias ?? [])
+          .flatMap(({ archivo }) => archivo.tipo === "biblioteca" ? archivo.registros : []);
+        for (const ficha of combinarDatos({ biblioteca: fichas }).biblioteca) {
+          if (faltan.has(ficha.libroId)) recordarLibro(datos, ficha);
+        }
+      };
+    };
+  });
 }
 
 // Descargar el EPUB de una ficha existente no crea una nueva alta en la cola.

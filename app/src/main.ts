@@ -30,7 +30,7 @@ import { avisarEscritas } from "./hoja-escrita";
 import { puenteConLasNotas, type Vuelta } from "./las-notas";
 import { acomodarPagina } from "./acomodar-pagina";
 import { avanceDeOtro } from "./avance-de-otro";
-import { estadoSync } from "./almacen-sync";
+import { estadoSync, completarRecuerdos } from "./almacen-sync";
 import { escucharAtras } from "./atras";
 import type { Nota } from "./core/notas";
 import { abrirDescarga, buscarActualizacion } from "./actualizaciones";
@@ -495,6 +495,7 @@ async function arrancar() {
   }
   // Los libros añadidos con la v0.2.0 aún no tienen color: se calcula una sola vez.
   await completarColores(colorDePortada).catch((error) => console.error("No se pudo dar color a los libros", error));
+  void completarRecuerdos().catch((error) => console.error("No se pudo recuperar qué libros se quitaron", error));
 
   const vuelta = await escritas.recogerVuelta();
   void escritas.refrescar();

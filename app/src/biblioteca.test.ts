@@ -20,6 +20,8 @@ import {
   listarLecturas,
   listarLibros,
   listarNotasDeLibro,
+  listarRecuerdos,
+  operar,
 } from "./almacen";
 import { crearEntradaCuaderno } from "./core/notas";
 import { colorDesdeId } from "./core/color";
@@ -132,6 +134,33 @@ describe("quitarLibro", () => {
     expect(await cargarArchivo(libro.libroId)).toBeUndefined();
     expect(await cargarProgreso(libro.libroId)).toBeUndefined();
     expect(await cargarLibroAbierto()).toBeUndefined();
+  });
+
+  it("recuerda qué libro era, con su portada, hasta que se vuelve a añadir", async () => {
+    const conPortada = async () => ({ titulo: "Pedro Páramo", autor: "Juan Rulfo", color: "#7a4fb5", portada: new Blob(["img"]) });
+    const { libro } = await anadirLibro(new File(["R"], "r.epub"), conPortada);
+    const otro = await anadirLibro(new File(["S"], "s.epub"), sinMetadatos);
+    expect(await listarRecuerdos()).toEqual([]);
+
+    await quitarLibro(libro.libroId);
+    await quitarLibro(libro.libroId); // repetirlo no borra lo que se sabía
+    const [recuerdo, ...mas] = await listarRecuerdos();
+    expect(mas).toEqual([]);
+    expect(recuerdo).toMatchObject({ libroId: libro.libroId, titulo: "Pedro Páramo", autor: "Juan Rulfo", color: "#7a4fb5" });
+    expect(await recuerdo.portada!.text()).toBe("img");
+    expect(Object.keys(recuerdo).sort()).toEqual(["autor", "color", "libroId", "portada", "titulo"]);
+    expect((await listarLibros()).map(l => l.libroId)).toEqual([otro.libro.libroId]);
+
+    await anadirLibro(new File(["R"], "r.epub"), conPortada);
+    expect(await listarRecuerdos()).toEqual([]);
+    expect(await cargarLibro(libro.libroId)).toMatchObject({ titulo: "Pedro Páramo" });
+  });
+
+  it("un libro que tiene ficha nunca sale como recuerdo, aunque una versión anterior dejara los dos", async () => {
+    const { libro } = await anadirLibro(new File(["A"], "a.epub"), metadatosFalsos);
+    await operar<void>(["datos"], "readwrite", (tx) =>
+      void tx.objectStore("datos").put({ libroId: libro.libroId, titulo: "Viejo", autor: "" }, "recuerdo:" + libro.libroId));
+    expect(await listarRecuerdos()).toEqual([]);
   });
 });
 
