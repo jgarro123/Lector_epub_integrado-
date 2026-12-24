@@ -458,19 +458,15 @@ test("anterior y siguiente recorren todos los capítulos sin salir, con el rató
   // «Leer» se conserva al pasar, y su texto empieza debajo de los botones, que siguen en su sitio.
   await pez.locator('[data-modo-cap="leer"]').click();
   await expect(pez.locator(".leer .entrada")).toHaveCount(1);
-  await page.keyboard.press("ArrowRight"); // leyendo bastan las flechas
+  await page.keyboard.press("Control+ArrowRight");
   await expect(pez.locator(".leer h2")).toHaveText("Capítulo 2");
   expect(await siguiente.boundingBox()).toEqual(sitio);
   const [leer, botones] = [(await pez.locator(".leer").boundingBox())!, (await pez.locator(".paso-cap").boundingBox())!];
   expect(leer.y).toBeGreaterThanOrEqual(botones.y + botones.height);
   await pez.locator('[data-modo-cap="espina"]').click();
   await expect(titulo).toHaveText("CapítuloII");
-  await page.keyboard.press("ArrowRight"); // en «Espina», solas mueven el dibujo
-  await expect(titulo).toHaveText("CapítuloII");
-  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Control+ArrowRight");
   await expect(titulo).toHaveText("CapítuloIII");
-  await page.keyboard.press("ArrowLeft"); // el foco quedó en su botón
-  await expect(titulo).toHaveText("CapítuloII");
   // Atrás no repasa lo visto: vuelve al libro entero, y ahí sigue el avance de siempre.
   await page.keyboard.press("Escape");
   await expect(pez.locator(".pez")).toBeVisible();
