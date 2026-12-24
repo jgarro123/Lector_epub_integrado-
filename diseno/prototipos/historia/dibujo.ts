@@ -36,25 +36,26 @@ export function acomodar(h: Historia, px: number, W: number, H: number, tel: boo
   const xHoy = X(h.hoy);
   const ancho = Math.max(W, xHoy + cola);
   const nivel = nivelDe(px);
-  // De lejos mandan las portadas y la espina va más abajo. Al acercar sube, para dejar sitio a las notas.
   const cerca = Math.max(0, Math.min(1, Math.log(px / 6) / Math.log(60 / 6)));
-  const baja = Math.max(0, Math.min(1, Math.log(px / 2) / Math.log(20 / 2)));
-  const y0 = Math.round(H * (tel ? 0.68 - 0.13 * baja : 0.74 - 0.2 * baja));
+  const baja = Math.max(0, Math.min(1, Math.log(px / 0.8) / Math.log(20 / 0.8)));
+  // Mandan la espina y las notas. Las portadas caben en una franja: de lejos, varias filas pequeñas; de cerca,
+  // una sola. La espina sube al acercar y deja más de media pantalla a lo escrito.
+  const y0 = Math.round(tel ? Math.max(H * (0.62 - 0.15 * baja), 100 + 64 * baja) : Math.max(H * (0.6 - 0.21 * baja), 170 + 120 * baja));
   const acercado = px > lejos * 1.01;
 
   // ——— Arriba, los libros ———
   // Las pistas suben desde la espina. Con muchas a la vez se juntan un poco.
   const pistas = Math.max(1, ...h.tramos.map(t => t.pista + 1));
-  const pasoPista = Math.min(tel ? 5 : 7, (tel ? 22 : 40) / pistas);
+  const pasoPista = Math.min(tel ? 5 : 8, (tel ? 22 : 40) / pistas);
   const yPista = (t: Tramo) => y0 - (tel ? 7 : 10) - t.pista * pasoPista;
   const suelo = y0 - (tel ? 7 : 10) - pistas * pasoPista - (tel ? 9 : 16); // donde se apoyan las portadas
   const techo = tel ? 8 : 14;
-  const cubiertas = acomodarCubiertas(h.tramos, X, suelo - techo - (acercado ? (tel ? 53 : 50) : 0), x0, ancho, W, tel);
+  const cubiertas = acomodarCubiertas(h.tramos, X, suelo - techo - (acercado ? (tel ? 53 : 50) : 0), x0, ancho, W, tel, baja);
 
   // ——— Abajo, lo que escribiste ———
-  const largoBarra = tel ? 23 : 34, celda = tel ? 26 : 32, ladoMano = tel ? 13 : 16;
+  const largoBarra = Math.round(tel ? 27 - 4 * baja : 44 - 10 * baja), celda = tel ? 26 : 32, ladoMano = tel ? 13 : 16;
   const rotulo = largoBarra + ladoMano + (tel ? 4 : 6);
-  const inicioFichas = tel ? 58 : 84;
+  const inicioFichas = largoBarra + (tel ? 35 : 50);
 
   // Una barra por nota. Las del mismo rato se abren un poco; si ni así caben, su tinta se junta.
   const xs = h.puntos.map(p => X(p.t));
@@ -87,13 +88,14 @@ export function acomodar(h: Historia, px: number, W: number, H: number, tel: boo
   const pieMas = tel ? 24 : 36; // la franja de «más notas»
   const alto = H - y0 - inicioFichas - (tel ? 4 : 6) - pieMas * Math.min(1, cerca * 2), entre = tel ? 6 : 10, sep = tel ? 5 : 8;
   const crecer = (de: number, a: number) => Math.round(de + (a - de) * cerca);
-  const carriles = tel ? 1 : alto > 300 && cerca > 0.5 ? 2 : alto < 190 ? 1 : 2;
-  const ch = crecer(Math.min(tel ? 34 : 46, alto), (alto - entre * (carriles - 1)) / carriles);
+  const deseado = Math.min(alto, crecer(tel ? 34 : 46, tel ? 92 : 94));
+  const carriles = Math.max(1, Math.min(px > 2 ? 3 : 2, Math.floor((alto + entre) / (deseado + entre))));
+  const ch = Math.round(Math.min(deseado * 1.2, (alto - entre * (carriles - 1)) / carriles));
   const cw = crecer(tel ? 100 : 146, tel ? 184 : 228);
   const filas = Array.from({ length: carriles }, (_, k) => ({ k, hilera: new Hilera(cw, sep, x0, ancho), notas: [] as { p: Punto; x: number }[] }));
   const fichas: { p: Punto; x: number; top: number; xBarra: number }[] = [];
   const sobran: Punto[] = [];
-  if (px >= 2.2) {
+  {
     // De lejos la ficha es para el texto: lo escrito a mano lleva su símbolo. De cerca se ve la letra.
     const dice = (p: Punto) => !!p.nota.contenido || (p.aMano && cerca > 0.35);
     // Donde hay sitio, también los subrayados sin nota. Donde no, antes lo que escribiste.
@@ -109,7 +111,7 @@ export function acomodar(h: Historia, px: number, W: number, H: number, tel: boo
       let mejor: (typeof filas)[number] | undefined, menor = Infinity;
       for (const f of filas) {
         const { desvio } = f.hilera.probar(x - cw / 2);
-        if (desvio <= cw * 1.25 && desvio + f.k * 24 < menor) { menor = desvio + f.k * 24; mejor = f; }
+        if (desvio <= cw * (0.45 + 0.8 * cerca) && desvio + f.k * 24 < menor) { menor = desvio + f.k * 24; mejor = f; }
       }
       if (!mejor) { sobran.push(p); return; }
       mejor.hilera.poner(x - cw / 2);
@@ -129,28 +131,34 @@ export function acomodar(h: Historia, px: number, W: number, H: number, tel: boo
     largoBarra, celda, rotulo, inicioFichas };
 }
 
-// Las portadas, del mayor tamaño con el que caben todas. Al llegar al mínimo, las que chocan se apilan.
-function acomodarCubiertas(tramos: readonly Tramo[], X: (t: number) => number, alto: number, x0: number, ancho: number, W: number, tel: boolean) {
-  const mayor = Math.min(tel ? 116 : 240, alto), menor = Math.min(tel ? 62 : 84, alto), sep = tel ? 6 : 10;
+/** El alto máximo de una portada, de lejos y de cerca. Es un tope: que haya sitio no las hace crecer. */
+export const ALTO_PORTADA = { grande: [72, 135], tel: [51, 72] } as const;
+const FILAS = { grande: 4, tel: 2 }; // más ya sería un muro de portadas
+const DEDO = 48; // lo que se toca nunca es más estrecho, aunque el dibujo sí lo sea
+
+// De cerca, cada portada lleva su título al lado. Si así no caben todas, van solas. Si ni solas, se achican
+// un poco, y las que aún chocan se apilan.
+function acomodarCubiertas(tramos: readonly Tramo[], X: (t: number) => number, alto: number, x0: number, ancho: number, W: number, tel: boolean, baja: number) {
+  const [lejos, cerca] = ALTO_PORTADA[tel ? "tel" : "grande"];
+  const mayor = Math.min(lejos + (cerca - lejos) * baja, alto), sep = tel ? 4 : 9;
   const centro = (t: Tramo) => (X(t.desde) + X(t.hasta)) / 2;
   const orden = [...tramos].sort((a, b) => centro(a) - centro(b));
   const juntos = Math.max(1, ...orden.map(t => orden.filter(o => o.desde <= t.desde && o.hasta > t.desde).length));
-  for (let h = mayor; ; h = Math.max(menor, h * 0.92)) {
-    const w = Math.round(h * 2 / 3), cuantas = Math.max(1, Math.floor((alto + sep) / (h + sep)));
-    const filas = Array.from({ length: cuantas }, () => ({ hilera: new Hilera(w, sep, x0 - w / 3, ancho - 8), suyas: [] as Cubierta[] }));
+  const probar = (h: number, conTitulo: boolean, apilar: boolean) => {
+    const w = Math.round(h * 2 / 3), celda = conTitulo ? w + (tel ? 84 : 112) : Math.max(DEDO, w);
+    const cuantas = Math.max(1, Math.min(FILAS[tel ? "tel" : "grande"], Math.floor((alto + sep) / (Math.max(DEDO, h) + sep))));
+    const filas = Array.from({ length: cuantas }, () => ({ hilera: new Hilera(celda, sep, x0 - celda / 3, ancho - 8), suyas: [] as Cubierta[] }));
     const todas: Cubierta[] = [];
-    const ultima = h <= menor;
-    let caben = juntos <= cuantas * Math.max(1, Math.floor(W * 0.8 / (w + sep)));
+    if (!apilar && juntos > cuantas * Math.max(1, Math.floor(W * 0.8 / (celda + sep)))) return;
     for (const t of orden) {
-      const ideal = centro(t) - w / 2;
+      const ideal = centro(t) - celda / 2;
       let mejor = -1, coste = Infinity;
       filas.forEach((f, k) => {
         const { desvio } = f.hilera.probar(ideal);
-        if (desvio <= w * 1.15 && desvio + k * w * 0.35 < coste) { coste = desvio + k * w * 0.35; mejor = k; }
+        if (desvio <= celda * 1.15 && desvio + k * celda * 0.35 < coste) { coste = desvio + k * celda * 0.35; mejor = k; }
       });
       if (mejor < 0) {
-        caben = false;
-        if (!ultima) break;
+        if (!apilar) return;
         // Se suma al mazo del vecino más cercano.
         const cercana = filas.map(f => f.suyas.at(-1)!).filter(Boolean).sort((a, b) => centro(b.tramos.at(-1)!) - centro(a.tramos.at(-1)!))[0];
         cercana.tramos.push(t);
@@ -161,29 +169,33 @@ function acomodarCubiertas(tramos: readonly Tramo[], X: (t: number) => number, a
       filas[mejor].suyas.push(c);
       todas.push(c);
     }
-    if (caben || ultima) return { w, h: Math.round(h), sep, filas: cuantas, todas };
-  }
+    return { w, h: Math.round(h), celda, altoCelda: Math.round(Math.max(DEDO, h)), conTitulo, sep, filas: cuantas, todas };
+  };
+  // Por debajo del ancho del dedo, achicar el dibujo ya no hace sitio a los lados.
+  const menor = Math.min(mayor, Math.max(mayor * 0.85, DEDO * 1.5));
+  return (baja > 0.7 ? probar(mayor, true, false) : undefined) ?? probar(mayor, false, false) ?? probar((mayor + menor) / 2, false, false) ?? probar(menor, false, true)!;
 }
 
 /**
  * Dónde está cada portada mirando desde `izq`. Se queda a la vista mientras su lectura pase por la
  * pantalla, así que un libro largo te acompaña. Es lo único que se recalcula al arrastrar.
+ * `x` es el borde de lo que se toca; `medio`, el centro del dibujo.
  */
 export function situarCubiertas(pl: Plano, izq: number) {
-  const { w, h, sep, filas, todas } = pl.cubiertas;
-  const puestas: { c: Cubierta; x: number; top: number; pie: number; yPie: number }[] = [];
+  const { w, celda, altoCelda, conTitulo, sep, filas, todas } = pl.cubiertas;
+  const puestas: { c: Cubierta; x: number; medio: number; top: number; pie: number; yPie: number }[] = [];
   for (let k = 0; k < filas; k++) {
     const suyas = todas.filter(c => c.fila === k).map(c => {
       const a = pl.X(c.tramos[0].desde), b = Math.max(a, ...c.tramos.map(t => pl.X(t.hasta)));
       // El medio de la parte que se ve. Con una portada de margen, entran y salen por el borde sin saltos.
       const dentro = (x: number) => Math.max(a, Math.min(b, x));
-      return { c, a, b, ideal: (dentro(izq - w) + dentro(izq + pl.W + w)) / 2 };
+      return { c, a, b, ideal: (dentro(izq - celda) + dentro(izq + pl.W + celda)) / 2 };
     }).sort((p, q) => p.ideal - q.ideal);
-    const hilera = new Hilera(w, sep, pl.x0 - w / 3, pl.ancho - 8);
-    suyas.forEach(s => hilera.poner(s.ideal - w / 2));
+    const hilera = new Hilera(celda, sep, pl.x0 - celda / 3, pl.ancho - 8);
+    suyas.forEach(s => hilera.poner(s.ideal - celda / 2));
     hilera.posiciones().forEach((x, i) => {
-      const { c, a, b } = suyas[i];
-      puestas.push({ c, x, top: pl.suelo - h - k * (h + sep), pie: Math.max(a, Math.min(b, x + w / 2)), yPie: pl.yPista(c.tramos[0]) });
+      const { c, a, b } = suyas[i], medio = x + (conTitulo ? w : celda) / 2;
+      puestas.push({ c, x, medio, top: pl.suelo - altoCelda - k * (altoCelda + sep), pie: Math.max(a, Math.min(b, medio)), yPie: pl.yPista(c.tramos[0]) });
     });
   }
   return puestas;
@@ -194,8 +206,8 @@ const hilo = (xa: number, ya: number, xb: number, yb: number) => {
   return `M${xa},${ya} C${xa + (xb - xa) * 0.35},${ya + dy * 0.35} ${xa + (xb - xa) * 0.9},${ya + dy * 0.6} ${xb},${yb}`;
 };
 
-export const hiloDeCubierta = (p: { x: number; top: number; pie: number; yPie: number }, pl: Plano, ox: number) =>
-  hilo(p.pie - ox, p.yPie, p.x - ox + pl.cubiertas.w / 2, p.top + pl.cubiertas.h);
+export const hiloDeCubierta = (p: { medio: number; top: number; pie: number; yPie: number }, pl: Plano, ox: number) =>
+  hilo(p.pie - ox, p.yPie, p.medio - ox, p.top + pl.cubiertas.altoCelda);
 
 /** El color del libro, corregido para que se vea sobre el papel de día y de noche. */
 export const tinte = (libro: Tramo["libro"]) => colorDeTrazo(libro.color);
@@ -259,7 +271,7 @@ export function pintarVentana(h: Historia, pl: Plano, a: number, b: number, foco
   }
 
   // Los tramos: de cuándo a cuándo estuvo cada libro. Más fuerte, los días que consta que se leyó.
-  const grueso = tel ? 3 : 4.2;
+  const grueso = tel ? 3.2 : 5;
   for (const t of h.tramos) {
     const p1 = X(t.desde), p2 = Math.max(p1 + 3, X(t.hasta)), y = pl.yPista(t);
     if (!seVe(p1, Math.max(p2, t.final === "leyendo" ? xHoy : 0))) continue;

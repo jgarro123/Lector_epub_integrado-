@@ -12,19 +12,27 @@ Es la espina de siempre con el tiempo en lugar de las páginas. **Un libro es a 
 - **Firme hasta «Hoy»**, punteada después.
 - **La cabeza** dice dónde empieza la historia.
 
-| De cerca a lejos | Vértebras | Se ve |
+| De lejos a cerca | Vértebras | Se ve |
 |---|---|---|
-| Toda la historia | años | portadas, tramos y barras |
-| Un año | meses | portadas más grandes, símbolos del lápiz y notas de unas palabras |
-| Un mes o un día | días | días leídos de cada libro, fichas con la cita, la nota y la letra a mano |
+| Toda la historia | años | portadas pequeñas, tramos, barras y algunas notas de unas palabras |
+| Un año | meses | los símbolos del lápiz y más notas |
+| Un mes o un día | días | los días leídos y el título de cada libro; fichas con la cita, la nota y la letra a mano |
 | Un libro | capítulos | **su espina de siempre**, sin inventar otra |
 
-Es un solo lienzo que se acerca, no pantallas distintas. Con poca historia ya se abre de cerca: con dos semanas se ven días y fichas; con cinco años, portadas.
+Es un solo lienzo que se acerca, no pantallas distintas. Con poca historia ya se abre de cerca: con dos semanas se ven días y fichas; con cinco años, los libros y las barras.
 
 ### Lo que decidí, y por qué
 - **El tiempo sin libros se pliega.** Los huecos largos se doblan y se marcan con `//`. No se esconden ni se comentan: así un hueco no parece un reproche ni encoge lo que sí se leyó.
 - **La portada te acompaña.** Mientras una lectura pase por la pantalla, su portada se queda a la vista, aunque el libro durara cinco meses.
-- **Las portadas son lo más grandes que quepan.** Cuando no caben ni pequeñas, se apilan en un mazo sin número; tocarlo acerca hasta que se abre.
+- **Las portadas acompañan; mandan la espina y las notas** (Juan, 2026-12-24: «las imágenes más pequeñas»). Tienen un tamaño máximo y no crecen aunque haya sitio:
+
+  | | De lejos | De cerca |
+  |---|---|---|
+  | Tablet y PC | 48 × 72 | 90 × 135 |
+  | Teléfono | 34 × 51 | 48 × 72 |
+
+  Como mucho van en cuatro filas, dos en el teléfono. Las que no caben se apilan en un mazo sin número; tocarlo acerca hasta que se abre. Se tocan siempre en 48 px o más. Al acercar, la espina sube y las notas ocupan más de media pantalla.
+- **Qué libro es, aunque la portada sea pequeña.** De cerca, el título va escrito al lado. De lejos lo dice un rótulo al pasar el ratón, al llegar con Tab o al mantener la portada tocada, que además no la abre. En «Leer» están todos por su nombre.
 - **‹ y › saltan al siguiente mes con lecturas.** Los vacíos solo se ven al arrastrar.
 - **Ninguna cifra.** Un día de muchas notas no sube más que otro: no es una gráfica.
 
@@ -35,7 +43,8 @@ Es un solo lienzo que se acerca, no pantallas distintas. Con poca historia ya se
 - **Tocar:** una portada abre su espina; una nota se despliega allí mismo; un año, mes o día se acerca. Lo vacío no se toca.
 - **Atrás** (Esc, o el de Android) deshace el último paso y vuelve al mismo punto y acercamiento. Al volver de un libro, igual.
 - **Leer** cuenta el mismo rato como relato: «Empezaste…», las notas, «Terminaste…».
-- **Teclado:** flechas, Inicio y Fin, + − 0, Ctrl + ← / →, Tab e Intro. **Ratón:** pasar por una portada destaca lo suyo.
+- **Teclado:** flechas, Inicio y Fin, + − 0, Ctrl + ← / →, Tab e Intro. **Ratón:** pasar por una portada destaca lo suyo; en la pantalla táctil, mantenerla tocada.
+- **El destacado se suelta** al mover, al acercar y al salir. El del libro por el que se entró dura mientras alguna de sus temporadas esté a la vista: nunca queda toda la pantalla desvaída.
 
 ## 3. Los casos
 
@@ -49,7 +58,7 @@ Es un solo lienzo que se acerca, no pantallas distintas. Con poca historia ya se
 | Sin notas | Portada y tramo, sin barras | «Las horas del norte» |
 | Sin portada | Ficha con el título, como en la biblioteca | ídem |
 | Quitado de la biblioteca | Portada en papel de calco con la esquina doblada. Su espina se abre sin capítulos ni «Estás aquí», que se borra al quitarlo | «Un mapa de la niebla» |
-| Las pocas semanas de hoy | Días, portadas grandes y fichas desde el principio | Dos semanas |
+| Las pocas semanas de hoy | Días, portadas con su título y fichas desde el principio | Dos semanas |
 | Meses vacíos | Plegados | Cinco años → 2023 |
 | Sin historia todavía | Una frase que lo cuenta | Recién instalada |
 
@@ -82,13 +91,13 @@ La historia sale solo de lo que MI lector ya guarda. **Alcanza con lo que hay:**
 - Las **cuentas** se hacen para toda la historia, solo al cambiar el acercamiento. El **dibujo** es solo lo visible: en pleno pellizco, la pantalla justa; quieto, algo más de media pantalla a cada lado.
 - Las portadas no se rehacen, se mueven. Las barras de un mismo color van en un solo trazo. La letra a mano entra cuando el dibujo se queda quieto.
 
-Medido en el PC (Chromium, 1280 × 800, 67 libros y 817 notas), a lo largo de un pellizco completo, en dos medidas distintas:
+Medido en el PC (Chromium, 1280 × 800, 67 libros y 817 notas), a lo largo de un pellizco completo, en varias medidas:
 
 | | Habitual | Peor 5 % |
 |---|---|---|
-| Un paso, con la disposición del navegador | 7–11 ms | 14–28 ms |
+| Un paso, con la disposición del navegador | 8–14 ms | 17–34 ms |
 
-Lo más que hubo a la vez en pantalla fueron 65 portadas, 18 fichas y 671 elementos. Con 4902 notas, las cuentas tomaron como mucho 4,3 ms (mediana). **En la tablet no está medido.** Si el PC fuera tres veces más rápido, un pellizco iría allí a entre 30 y 45 dibujos por segundo.
+Lo más que hubo a la vez en pantalla fueron 65 portadas, 29 fichas y 843 elementos. Con 4902 notas, medido antes de achicar las portadas, las cuentas tomaron como mucho 4,3 ms (mediana). **En la tablet no está medido.** Si el PC fuera tres veces más rápido, un pellizco iría allí a entre 25 y 40 dibujos por segundo.
 
 Para la app: leer del dispositivo solo las portadas que se ven, y guardar además una miniatura de unos 120 px para la vista de lejos.
 
@@ -110,16 +119,18 @@ El nombre de la pestaña («Historia» en vez de «Registro») lo elegí yo; si 
 ## 9. Qué se comprobó
 
 En el prototipo, con Chromium, no en la app:
-- 320 vistas: «Dos semanas» y «Cinco años», en 1280 × 800 y en teléfono de pie (390 × 780), con diez acercamientos y ocho lugares cada una. El teléfono tumbado (844 × 390) se midió en una versión anterior, con cinco años. Ni portadas, ni fichas, ni símbolos, ni rótulos se pisan. Lo que está entero en pantalla recibe el toque en su centro.
-- Los recorridos, en las mismas cuatro combinaciones: tocar, flechas, teclado, «Leer», ir y volver desde un libro. El pellizco y el libro quitado se probaron en una versión anterior. Al volver, el punto y el acercamiento son los mismos.
-- La noche, a la vista.
+- 400 vistas, cada una de diez acercamientos y ocho lugares: «Dos semanas» y «Cinco años» en 1280 × 800 y en teléfono de pie (390 × 780), y «Cinco años» en teléfono tumbado (844 × 390). Ni portadas, ni títulos, ni fichas, ni símbolos, ni rótulos, ni botones se pisan. Lo que está entero en pantalla recibe el toque en su centro.
+- Los recorridos, en las cuatro primeras combinaciones: señalar, mantener tocada, abrir y volver, flechas, teclado, «Leer», entrar desde un libro. Al volver, el punto y el acercamiento son los mismos.
+- Que el destacado se suelte: abrir «Las horas que no vuelve», volver con Esc y acercar seis veces, con el ratón y el teclado del navegador.
+- El pellizco simulado y la espina de un libro quitado, en una versión anterior.
+- La noche, a la vista, antes de achicar las portadas.
 
 **Sin comprobar:**
-- la tablet y el teléfono reales, y dedos de verdad (el pellizco se simuló);
+- la tablet y el teléfono reales, y dedos de verdad (el pellizco y mantener tocada se simularon);
 - la fluidez en Android;
 - portadas reales, con formatos y colores distintos;
 - un lector de pantalla.
 
 Las pruebas del proyecto no se ejecutaron.
 
-**Áreas de toque:** los símbolos miden 32 × 58 px en la tablet y 26 × 48 en el teléfono; el ancho no llega a 48. Las portadas más pequeñas miden 56 × 84 y 41 × 62, con 5 px más alrededor.
+**Áreas de toque:** las portadas, 48 px o más. Los símbolos miden 32 × 58 px en la tablet y 26 × 48 en el teléfono: el ancho no llega a 48.

@@ -14,6 +14,7 @@ import { nombrar, periodoDe, vecino, type Historia, type Momento, type Nivel, ty
 /** Dónde se está mirando, sin píxeles: vale aunque gire la pantalla o llegue una nota. */
 interface Sitio { centro: Momento; dias: number } // cuántos «días con historia» caben a lo ancho. 0: todos
 const DESLIZ_MS = 260;
+const SOSTENER_MS = 420;
 const TODO: Sitio = { centro: 0, dias: 0 };
 
 export interface Acciones {
@@ -33,7 +34,7 @@ export class HistoriaLectora {
   private izq = 0; // el desplazamiento, con decimales
   private plano?: Plano;
   private el?: HTMLElement; private mundo?: HTMLElement; private ventana?: HTMLElement; private capaNotas?: HTMLElement;
-  private capaLibros?: HTMLElement; private hilos?: SVGElement;
+  private capaLibros?: HTMLElement; private capaNombre?: HTMLElement; private hilos?: SVGElement;
   private pintada: [number, number] = [0, 0];
   private cubiertas = new Map<string, HTMLElement>();
   private ultimaIzq = 0;
@@ -52,6 +53,13 @@ export class HistoriaLectora {
     this.dialogo.onkeydown = ev => this.tecla(ev);
     this.dialogo.oncancel = ev => { ev.preventDefault(); this.retroceder(); };
     this.dialogo.onclick = ev => this.tocar(ev.target as Element);
+    // Se sigue al puntero también con la historia cerrada: al volver de un libro puede estar quieto sobre otra portada.
+    let puntero = "";
+    for (const tipo of ["pointerdown", "pointermove"] as const) window.addEventListener(tipo, ev => {
+      const donde = ev.clientX + "," + ev.clientY;
+      this.punteroSeMovio = donde !== puntero;
+      puntero = donde;
+    }, { capture: true, passive: true });
     let espera = 0;
     window.addEventListener("resize", () => {
       clearTimeout(espera);
@@ -83,6 +91,7 @@ export class HistoriaLectora {
 
   cerrar() {
     this.recordar();
+    this.soltar();
     cancelAnimationFrame(this.animacion);
     this.dialogo.close();
   }
@@ -147,11 +156,12 @@ export class HistoriaLectora {
     el.className = "abierto todo";
     el.tabIndex = 0;
     el.setAttribute("aria-label", "Tu historia lectora. Con las flechas la recorres; con más y menos, la acercas y la alejas.");
-    el.innerHTML = `<div class="mundo"><div class="ventana"><div class="capa-notas"></div><svg class="hilos" aria-hidden="true"></svg><div class="capa-libros"></div></div></div>`;
+    el.innerHTML = `<div class="mundo"><div class="ventana"><div class="capa-notas"></div><svg class="hilos" aria-hidden="true"></svg><div class="capa-libros"></div><div class="capa-nombre" aria-hidden="true"></div></div></div>`;
     this.mundo = el.querySelector<HTMLElement>(".mundo")!;
     this.ventana = el.querySelector<HTMLElement>(".ventana")!;
     this.capaNotas = el.querySelector<HTMLElement>(".capa-notas")!;
     this.capaLibros = el.querySelector<HTMLElement>(".capa-libros")!;
+    this.capaNombre = el.querySelector<HTMLElement>(".capa-nombre")!;
     this.hilos = el.querySelector<SVGElement>(".hilos")!;
     this.cubiertas.clear();
     this.deslices.clear();
@@ -161,7 +171,7 @@ export class HistoriaLectora {
     this.mover(this.sitio.dias ? this.plano!.X(this.sitio.centro) - this.W / 2 : 0);
     el.addEventListener("scroll", () => {
       // El navegador redondea: si el movimiento es nuestro, vale lo que ya teníamos.
-      if (Math.abs(el.scrollLeft - this.izq) > 1) this.izq = el.scrollLeft;
+      if (Math.abs(el.scrollLeft - this.izq) > 1) { this.izq = el.scrollLeft; this.soltar(); }
       this.pendiente ||= requestAnimationFrame(() => { this.pendiente = 0; if (el.isConnected) this.refrescar(); });
     }, { passive: true });
     lienzoLibre(el, () => this.dialogo.classList.contains("vertical"), (factor, en) => {
@@ -172,22 +182,70 @@ export class HistoriaLectora {
       if ((ev.target as Element).closest("button:not(.vertebra-zona)")) return;
       this.ir(TODO);
     };
-    // Con ratón, pasar por una portada destaca su libro: sus tramos y sus notas.
-    el.onpointerover = ev => {
-      if (ev.pointerType !== "mouse" || ev.buttons) return;
-      const libro = (ev.target as Element).closest<HTMLElement>(".cubierta")?.dataset.libro;
-      this.capaNotas!.dataset.sobre = libro ?? "";
-      this.destacar(libro);
-    };
+    // Pasar el ratón por una portada, o mantenerla tocada, dice qué libro es y destaca sus tramos y sus notas.
+    // Solo cuenta si el puntero se mueve: al acercar, el navegador avisa de lo que queda debajo aunque esté quieto.
+    const portadaDe = (ev: Event) => (ev.target as Element).closest<HTMLElement>(".cubierta") ?? undefined;
+    el.addEventListener("pointermove", ev => {
+      if (ev.pointerType !== "mouse" || ev.buttons || !this.punteroSeMovio) return;
+      this.destacar(portadaDe(ev));
+    });
+    el.addEventListener("pointerleave", ev => { if (ev.pointerType === "mouse") this.destacar(); });
+    let espera = 0, sostenida = false;
+    el.addEventListener("pointerdown", ev => {
+      clearTimeout(espera);
+      sostenida = false;
+      if (ev.pointerType === "mouse") return;
+      this.destacar();
+      const portada = portadaDe(ev);
+      if (portada && ev.isPrimary) espera = window.setTimeout(() => { sostenida = true; this.destacar(portada); }, SOSTENER_MS);
+    });
+    for (const fin of ["pointerup", "pointercancel"]) el.addEventListener(fin, () => clearTimeout(espera));
+    this.soltarEspera = () => clearTimeout(espera);
+    // Mantenerla tocada es preguntar, no abrir.
+    el.addEventListener("click", ev => { if (sostenida && ev.detail) { sostenida = false; ev.stopPropagation(); } }, true);
+    el.addEventListener("contextmenu", ev => { if (portadaDe(ev)) ev.preventDefault(); });
+    el.addEventListener("focusin", ev => { const p = portadaDe(ev); if (p?.matches(":focus-visible")) this.nombrar(p); });
+    el.addEventListener("focusout", () => this.nombrar());
     el.focus({ preventScroll: true });
   }
 
-  private sobre?: string;
-  private destacar(libro?: string) {
+  private sobre?: string; // el libro que se señala ahora mismo
+  private nombrada?: string; // la portada que enseña su título
+  private punteroSeMovio = false;
+  private soltarEspera = () => {};
+
+  private destacar(portada?: HTMLElement) {
+    this.nombrar(portada);
+    const libro = portada?.dataset.libro;
     if (libro === this.sobre) return;
     this.sobre = libro;
     this.pintada = [0, 0];
     this.refrescar();
+  }
+
+  private nombrar(portada?: HTMLElement) {
+    const clave = portada?.dataset.clave;
+    if (clave === this.nombrada) return;
+    this.nombrada = clave;
+    this.ponerCubiertas();
+  }
+
+  /** Al mover o acercar se deja de señalar: el libro señalado puede quedar fuera y lo demás se vería desvaído. */
+  private soltar() {
+    this.soltarEspera();
+    this.nombrada = undefined;
+    if (!this.sobre) return;
+    this.sobre = undefined;
+    this.pintada = [0, 0];
+  }
+
+  /** El libro por el que se entró sigue destacado solo mientras alguna de sus temporadas esté a la vista. */
+  private mirarFoco() {
+    if (!this.foco) return;
+    const { X } = this.plano!, a = this.izq + 24, b = this.izq + this.W - 24;
+    if (this.h!.tramos.some(t => t.libro.id === this.foco && X(t.hasta) > a && X(t.desde) < b)) return;
+    this.foco = undefined;
+    this.pintada = [0, 0];
   }
 
   /** Las cuentas de toda la historia. Solo cuando cambia el acercamiento o la pantalla. */
@@ -201,6 +259,7 @@ export class HistoriaLectora {
   }
 
   private mover(x: number) {
+    this.soltar();
     this.izq = Math.max(0, Math.min(this.plano!.ancho - this.W, x));
     this.el!.scrollLeft = this.izq;
     this.refrescar();
@@ -220,6 +279,7 @@ export class HistoriaLectora {
   /** Tras cada movimiento. Las notas se rehacen solo si la vista se sale de lo ya pintado. */
   private refrescar() {
     const pl = this.plano!, h = this.h!, t0 = performance.now();
+    this.mirarFoco();
     const a = this.izq, b = a + this.W;
     if (a < this.pintada[0] || b > this.pintada[1] || !this.pintada[1]) {
       // En pleno gesto solo se pinta lo que se ve. Al soltar, también lo de los lados, para arrastrar sin huecos.
@@ -251,34 +311,38 @@ export class HistoriaLectora {
 
   // Las portadas no se rehacen: se mueven. Volver a crear una imagen la haría parpadear.
   private ponerCubiertas() {
-    const pl = this.plano!, [a, b] = this.pintada, { w, h } = pl.cubiertas;
+    const pl = this.plano!, [a, b] = this.pintada, { w, h, celda, altoCelda, conTitulo } = pl.cubiertas;
     const foco = this.sobre ?? this.foco, vivas = new Set<string>(), ahora = performance.now();
     const arrastre = Math.abs(this.izq - this.ultimaIzq) < this.W * 0.15;
     this.ultimaIzq = this.izq;
-    let hilos = "", deslizando = false;
+    let hilos = "", deslizando = false, nombre = "";
     for (const p of situarCubiertas(pl, this.izq)) {
-      if (p.x + w < a || p.x > b) { this.deslices.delete(p.c.tramos[0].id); continue; }
+      if (p.x + celda < a || p.x > b) { this.deslices.delete(p.c.tramos[0].id); continue; }
       const [t] = p.c.tramos, clave = t.id + "+" + p.c.tramos.length;
       vivas.add(clave);
       // Al arrastrar, una portada que se despide puede cruzarse con la que se queda. Se deslizan, no saltan.
       const d = this.deslices.get(t.id) ?? { x: p.x, px: this.px, falta: 0, desde: 0 };
       const queda = d.falta * (1 - Math.min(1, (ahora - d.desde) / DESLIZ_MS)) ** 2;
       if (d.px !== this.px || !arrastre || this.quieto.matches) d.falta = 0;
-      else if (Math.abs(p.x - d.x) > w * 0.25) { d.falta = d.x + queda - p.x; d.desde = ahora; }
+      else if (Math.abs(p.x - d.x) > celda * 0.25) { d.falta = d.x + queda - p.x; d.desde = ahora; }
       const falta = d.falta && (d.desde === ahora ? d.falta : queda);
       d.x = p.x; d.px = this.px;
       this.deslices.set(t.id, d);
-      if (Math.abs(falta) > 0.5) { p.x += falta; deslizando = true; } else d.falta = 0;
+      if (Math.abs(falta) > 0.5) { p.x += falta; p.medio += falta; deslizando = true; } else d.falta = 0;
       let el = this.cubiertas.get(clave);
       if (!el) {
         el = this.cubierta(p.c);
+        el.dataset.clave = clave;
         this.cubiertas.set(clave, el);
         this.capaLibros!.append(el);
       }
       const suave = !!foco && !p.c.tramos.some(x => x.libro.id === foco);
       el.classList.toggle("lejano", suave);
-      el.classList.toggle("chica", h < (this.tel ? 80 : 110));
-      el.style.cssText = `--c:${t.libro.color};width:${w}px;height:${h}px;transform:translate(${(p.x - a).toFixed(1)}px,${p.top.toFixed(1)}px)`;
+      el.classList.toggle("chica", h < 100);
+      el.classList.toggle("con-titulo", conTitulo && p.c.tramos.length === 1);
+      if (clave === this.nombrada && !conTitulo) nombre = `<span class="nombre" style="left:${(p.medio - a).toFixed(1)}px;top:${(p.top + altoCelda + 5).toFixed(1)}px">${
+        p.c.tramos.length > 1 ? "Varios libros" : esc(t.libro.titulo) + (pieDeCubierta(t) ? `<small>${pieDeCubierta(t)}</small>` : "")}</span>`;
+      el.style.cssText = `--c:${t.libro.color};--w:${w}px;--h:${h}px;width:${celda}px;height:${altoCelda}px;transform:translate(${(p.x - a).toFixed(1)}px,${p.top.toFixed(1)}px)`;
       hilos += `<path class="${suave ? "lejano" : ""}" d="${hiloDeCubierta(p, pl, a)}" stroke="${tinte(t.libro)}"/>`;
     }
     for (const [clave, el] of this.cubiertas) if (!vivas.has(clave)) {
@@ -290,6 +354,7 @@ export class HistoriaLectora {
     this.hilos!.setAttribute("width", String(b - a));
     this.hilos!.setAttribute("height", String(this.H));
     this.hilos!.innerHTML = hilos;
+    this.capaNombre!.innerHTML = nombre;
     if (deslizando) this.pendiente ||= requestAnimationFrame(() => { this.pendiente = 0; if (this.el?.isConnected) this.ponerCubiertas(); });
   }
 
@@ -302,10 +367,10 @@ export class HistoriaLectora {
       el.setAttribute("aria-label", "Varios libros. Acercar para verlos: " + tramos.map(x => x.libro.titulo).join(", "));
     } else {
       el.setAttribute("aria-label", relatoDeTramo(t) + " Abrir su espina.");
-      el.title = relatoDeTramo(t);
     }
     const pie = tramos.length === 1 ? pieDeCubierta(t) : "";
-    el.innerHTML = imagenDe(t) + (pie ? `<span class="pie">${pie}</span>` : "");
+    el.innerHTML = `<span class="dibujo">${imagenDe(t)}</span>` +
+      (tramos.length === 1 ? `<span class="titulo-libro">${esc(t.libro.titulo)}${pie ? `<small>${pie}</small>` : ""}</span>` : "");
     return el;
   }
 
