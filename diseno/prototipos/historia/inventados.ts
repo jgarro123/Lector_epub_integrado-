@@ -1,10 +1,10 @@
 // Libros, portadas, notas y letra INVENTADOS para el prototipo. Nada de esto es de Juan ni de libros reales.
 import type { DiaDeLectura } from "../../../app/src/core/modelo";
 import type { Nota } from "../../../app/src/core/notas";
-import type { Anterior, LibroLeido } from "./tiempo";
+import type { LibroLeido } from "./tiempo";
 
 export const HOY = new Date(2026, 11, 24, 21, 30);
-export interface Caso { libros: LibroLeido[]; lecturas: DiaDeLectura[]; notas: Nota[]; anteriores: Anterior[]; tinta: Set<string>; avance: Map<string, number> }
+export interface Caso { libros: LibroLeido[]; lecturas: DiaDeLectura[]; notas: Nota[]; tinta: Set<string>; avance: Map<string, number> }
 
 let semilla = 1;
 const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
@@ -52,7 +52,7 @@ const texto = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSta
 const dia = (d: string, mas = 0) => { const [a, m, x] = d.split("-").map(Number); return new Date(a, m - 1, x + mas); };
 
 class Cuaderno {
-  caso: Caso = { libros: [], lecturas: [], notas: [], anteriores: [], tinta: new Set(), avance: new Map() };
+  caso: Caso = { libros: [], lecturas: [], notas: [], tinta: new Set(), avance: new Map() };
   private n = 0;
 
   /** Lee un libro de un día a otro: `cada`, qué parte de los días se abre; `notas`, cuántas por día. */
@@ -143,25 +143,9 @@ function cincoAnos() {
   return c.caso;
 }
 
-/** Las dos semanas de hoy, y lo leído antes: con fecha, con fecha aproximada y sin fecha. */
-function conAntes() {
-  const caso = pocos();
-  caso.anteriores = [
-    { libro: libro("La sombra del norte"), cuando: { desde: "2019-03-02", hasta: "2019-05-18" } },
-    { libro: libro("Los nombres de Aurelia"), cuando: { desde: "2021-01-01", hasta: "2021-12-31", aproximada: true }, recuerdo: "En la casa de mis papás." },
-    { libro: libro("El río que no vuelve", { sinPortada: true }), cuando: { desde: "2015-01-01", hasta: "2016-12-31", aproximada: true } },
-    { libro: libro("Un mapa sin dueño"), cuando: { desde: "2024-08-01", hasta: "2024-08-31", aproximada: true } },
-    { libro: libro("El jardín de sal"), recuerdo: "Me lo prestó Camila en el colegio." },
-    { libro: libro("Las horas en la niebla") },
-    { libro: libro("Cartas de Aurelia", { sinPortada: true }), recuerdo: "Lo perdí en un bus antes de terminarlo." },
-  ];
-  return caso;
-}
-
 export const CASOS: Record<string, { nombre: string; crear(): Caso }> = {
   pocos: { nombre: "Dos semanas", crear: pocos },
   anos: { nombre: "Cinco años", crear: cincoAnos },
-  antes: { nombre: "Dos semanas y lo de antes", crear: conAntes },
   nada: { nombre: "Recién instalada", crear: () => new Cuaderno().caso },
 };
 export function crearCaso(nombre: string) { semilla = 77; cuantos = 0; return CASOS[nombre].crear(); }

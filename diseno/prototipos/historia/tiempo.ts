@@ -27,35 +27,29 @@ export interface LibroLeido {
   terminadoEn?: string;
 }
 
-/** Algo leído antes de MI lector. `cuando` falta si no se recuerda la fecha. */
-export interface Anterior { libro: LibroLeido; cuando?: { desde: string; hasta: string; aproximada?: boolean }; recuerdo?: string }
-
 /** Una temporada con un libro. Dejarlo meses y volver, o releerlo, empieza otra. */
 export interface Tramo {
   id: string; libro: LibroLeido;
   desde: Momento; hasta: Momento; // `hasta` es el final del último día
   dias: [Momento, Momento][]; // los días en que consta que se leyó, juntos si son seguidos
-  origen: "primera" | "retomado" | "releido" | "anterior";
+  origen: "primera" | "retomado" | "releido";
   final: "terminado" | "leyendo" | "abierto";
-  aproximado: boolean;
-  recuerdo?: string;
   pista: number; // a qué altura corre, contando desde la espina
 }
 
 export interface Punto { nota: Nota; t: Momento; libro: LibroLeido; aMano: boolean; tramo?: Tramo }
 
 export interface Historia {
-  tramos: Tramo[]; puntos: Punto[]; sinFecha: Anterior[];
+  tramos: Tramo[]; puntos: Punto[];
   desde: Momento; hoy: Momento; escala: Escala;
-  registro: Momento; // desde cuándo se conocen los días. De lo anterior solo se nombran los años
 }
 
 const OTRA_TEMPORADA = 45; // días sin abrirlo. Menos es una pausa; más, dejarlo y volver
 const SIGUE_ABIERTO = 90; // como «dejado» en la ficha del libro: tres meses
 
-export function construirHistoria({ libros, lecturas, notas, anteriores = [], ahora, conTinta }: {
+export function construirHistoria({ libros, lecturas, notas, ahora, conTinta }: {
   libros: readonly LibroLeido[]; lecturas: readonly DiaDeLectura[]; notas: readonly Nota[];
-  anteriores?: readonly Anterior[]; ahora: Date; conTinta: (n: Nota) => boolean;
+  ahora: Date; conTinta: (n: Nota) => boolean;
 }): Historia {
   const hoy = deInstante(ahora.toISOString());
   const porId = new Map(libros.map(l => [l.id, l]));
@@ -78,7 +72,7 @@ export function construirHistoria({ libros, lecturas, notas, anteriores = [], ah
       const releido = fin !== undefined && d > fin && (!actual || actual.hasta <= fin + 1);
       if (!actual || releido || d - actual.hasta > OTRA_TEMPORADA) {
         const origen = !actual ? "primera" : releido ? "releido" : "retomado";
-        actual = { id: `${id}:${d}`, libro, desde: d, hasta: d + 1, dias: [[d, d + 1]], origen, final: "abierto", aproximado: false, pista: 0 };
+        actual = { id: `${id}:${d}`, libro, desde: d, hasta: d + 1, dias: [[d, d + 1]], origen, final: "abierto", pista: 0 };
         tramos.push(actual);
         continue;
       }
@@ -92,10 +86,6 @@ export function construirHistoria({ libros, lecturas, notas, anteriores = [], ah
     const ultimo = suyosT.at(-1)!;
     if (ultimo.final === "abierto" && hoy - ultimo.hasta < SIGUE_ABIERTO) ultimo.final = "leyendo";
   }
-  for (const a of anteriores) if (a.cuando) tramos.push({
-    id: "antes:" + a.libro.id, libro: a.libro, desde: deDia(a.cuando.desde), hasta: deDia(a.cuando.hasta) + 1, dias: [],
-    origen: "anterior", final: "abierto", aproximado: !!a.cuando.aproximada, recuerdo: a.recuerdo, pista: 0,
-  });
   tramos.sort((a, b) => a.desde - b.desde || a.id.localeCompare(b.id));
 
   // Los que coinciden en el tiempo corren en paralelo. Cada uno toma la pista libre más cercana a la espina.
@@ -111,8 +101,7 @@ export function construirHistoria({ libros, lecturas, notas, anteriores = [], ah
   for (const p of puntos) p.tramo = deLibro.get(p.libro.id)?.find(t => p.t >= t.desde && p.t <= t.hasta);
 
   const desde = Math.min(Math.floor(hoy), ...tramos.map(t => t.desde));
-  return { tramos, puntos, sinFecha: anteriores.filter(a => !a.cuando), desde, hoy, escala: plegar(tramos, desde, hoy),
-    registro: Math.min(Math.floor(hoy), ...tramos.filter(t => t.dias.length).map(t => t.desde)) };
+  return { tramos, puntos, desde, hoy, escala: plegar(tramos, desde, hoy) };
 }
 
 // ——— Cuánto sitio ocupa el tiempo ———
@@ -130,13 +119,10 @@ const SE_NOTA = 45; // desde aquí, además, se marca el pliegue
 
 /**
  * Los días con historia se ven todos del mismo tamaño. Un hueco largo se pliega: sigue en su sitio,
- * y cuanto más largo más ocupa, pero cada vez menos. Diez años en blanco no aplastan dos semanas de lectura.
+ * y cuanto más largo más ocupa, pero cada vez menos. Un año en blanco no aplasta dos semanas de lectura.
  */
 export function plegar(tramos: readonly Tramo[], desde: Momento, hoy: Momento): Escala {
-  const vivos = tramos.flatMap(t => t.dias.length ? t.dias
-    // De lo anterior solo se saben las puntas: lo de en medio se pliega como cualquier hueco.
-    : [[t.desde, t.desde + 1], [t.hasta - 1, t.hasta]] as [Momento, Momento][])
-    .concat([[Math.floor(hoy), hoy]]).sort((a, b) => a[0] - b[0]);
+  const vivos = tramos.flatMap(t => t.dias).concat([[Math.floor(hoy), hoy]]).sort((a, b) => a[0] - b[0]);
   const juntos: [Momento, Momento][] = [];
   for (const [a, b] of vivos) {
     const u = juntos.at(-1);
@@ -188,7 +174,7 @@ export function periodosEntre(nivel: Nivel, a: Momento, b: Momento): Periodo[] {
 
 /** ¿Se leyó o se escribió algo en ese rato? */
 export const pasoAlgo = (h: Historia, { desde, hasta }: Periodo) => h.tramos.some(t => t.desde < hasta && t.hasta > desde &&
-  (!t.dias.length || t.dias.some(([a, b]) => a < hasta && b > desde)));
+  t.dias.some(([a, b]) => a < hasta && b > desde));
 
 /** El periodo vecino en el que pasó algo. Los vacíos no se paran: solo se ven al arrastrar. */
 export function vecino(h: Historia, { nivel, desde, hasta }: Periodo, paso: number): Periodo | undefined {
@@ -197,7 +183,7 @@ export function vecino(h: Historia, { nivel, desde, hasta }: Periodo, paso: numb
     const t = paso > 0 ? (b > hasta ? Math.max(a, hasta) : undefined) : (a < desde ? Math.min(b, desde) - 0.001 : undefined);
     if (t !== undefined && (mejor === undefined || (t - mejor) * paso < 0)) mejor = t;
   };
-  for (const t of h.tramos) if (t.dias.length) t.dias.forEach(([a, b]) => mirar(a, b)); else mirar(t.desde, t.hasta);
+  for (const t of h.tramos) t.dias.forEach(([a, b]) => mirar(a, b));
   return mejor === undefined ? undefined : periodoDe(nivel, mejor);
 }
 
@@ -212,6 +198,9 @@ export const esEnero = (t: Momento) => fecha(t).mes === 0;
 export const diaEntero = (t: Momento) => { const f = fecha(t); return `${f.dia} de ${MESES[f.mes]} de ${f.ano}`; };
 export const diaCorto = (t: Momento) => { const f = fecha(t); return `${f.dia} ${MESES[f.mes].slice(0, 3)}`; };
 
+export const mismoMes = (a: Momento, b: Momento) => periodoDe("mes", a).desde === periodoDe("mes", b).desde;
+export const mismoAno = (a: Momento, b: Momento) => periodoDe("ano", a).desde === periodoDe("ano", b).desde;
+
 /** Cómo se llama lo que se está viendo: «Marzo de 2025», «Marzo – mayo de 2025», «2023 – 2025». */
 export function nombrar(a: Momento, b: Momento): string {
   const x = fecha(a), y = fecha(b);
@@ -219,11 +208,4 @@ export function nombrar(a: Momento, b: Momento): string {
   if (x.ano !== y.ano) return `${x.ano} – ${y.ano}`;
   if (x.mes !== y.mes) return x.mes === 0 && y.mes === 11 ? String(x.ano) : `${mayuscula(MESES[x.mes])} – ${MESES[y.mes]} de ${x.ano}`;
   return y.dia - x.dia < 12 ? `${x.dia} – ${y.dia} de ${MESES[x.mes]} de ${x.ano}` : mayuscula(MESES[x.mes]) + " de " + x.ano;
-}
-
-/** Cuándo, para algo que se recuerda a medias: «hacia 2012», «entre 2015 y 2016». */
-export function cuandoAproximado({ desde, hasta }: Tramo): string {
-  const x = fecha(desde), y = fecha(hasta - 1);
-  if (x.ano !== y.ano) return `entre ${x.ano} y ${y.ano}`;
-  return x.mes === y.mes ? `hacia ${MESES[x.mes]} de ${x.ano}` : `hacia ${x.ano}`;
 }

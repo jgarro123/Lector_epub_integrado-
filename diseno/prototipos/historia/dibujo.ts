@@ -8,7 +8,7 @@ import { esc } from "../../../app/src/pez";
 import { nombreDeMano, simbolo } from "../../../app/src/simbolos-espina";
 import { colorDeTrazo } from "../../../app/src/tema-libro";
 import {
-  cuandoAproximado, diaCorto, diaEntero, esEnero, esPrimeroDeMes, nombrar, pasoAlgo, periodosEntre, rotuloDeAno, rotuloDeDia, rotuloDeMes,
+  diaCorto, diaEntero, esEnero, esPrimeroDeMes, mismoAno, mismoMes, nombrar, pasoAlgo, periodosEntre, rotuloDeAno, rotuloDeDia, rotuloDeMes,
   type Historia, type Nivel, type Punto, type Tramo,
 } from "./tiempo";
 
@@ -234,25 +234,24 @@ export function pintarVentana(h: Historia, pl: Plano, a: number, b: number, foco
   let finRotulo = -Infinity;
   const letra = tel ? 5.4 : 6.2;
   const yRotulo = y0 + pl.rotulo;
-  const vertebras = tb <= ta ? [] : [
-    ...(ta < h.registro ? periodosEntre("ano", ta, Math.min(tb, h.registro)) : []).map(p => ({ ...p, hasta: Math.min(p.hasta, h.registro) })),
-    ...(tb > h.registro ? periodosEntre(nivel, Math.max(ta, h.registro), tb) : []),
-  ];
-  for (const p of vertebras) {
-    const nivel = p.nivel, p1 = X(Math.max(p.desde, nivel === "ano" ? h.desde : h.registro)), p2 = X(Math.min(p.hasta, h.hoy)), ancho = p2 - p1;
-    if (p.desde >= h.desde && (nivel === pl.nivel || pasoAlgo(h, p))) {
+  let previo: number | undefined; // el último nombre escrito: si cambia el mes o el año, el siguiente lo dice
+  for (const p of tb > ta ? periodosEntre(nivel, ta, tb) : []) {
+    const p1 = X(Math.max(p.desde, h.desde)), p2 = X(Math.min(p.hasta, h.hoy)), ancho = p2 - p1;
+    if (p.desde >= h.desde) {
       const mayor = nivel === "dia" ? esPrimeroDeMes(p.desde) : nivel === "mes" && esEnero(p.desde);
       const al = mayor ? muesca * 1.9 : muesca;
       if (ancho > 3) svg += `<line x1="${R(p1)}" y1="${y0 - al}" x2="${R(p1)}" y2="${y0 + al}" stroke="var(--tinta)" stroke-width="${mayor ? 1.8 : 1.2}"/>`;
     }
     const texto = nivel === "ano" ? rotuloDeAno(p.desde) :
-      nivel === "mes" ? rotuloDeMes(p.desde, ancho < 70) + (esEnero(p.desde) || p.desde <= h.registro ? " " + rotuloDeAno(p.desde) : "") :
-      rotuloDeDia(p.desde, ancho > 46) + (esPrimeroDeMes(p.desde) || p.desde < h.registro + 1 || p.desde <= ta ? " " + rotuloDeMes(p.desde, true) : "");
+      nivel === "mes" ? rotuloDeMes(p.desde, ancho < 70) + (previo === undefined || !mismoAno(previo, p.desde) ? " " + rotuloDeAno(p.desde) : "") :
+      rotuloDeDia(p.desde, ancho > 46) + (previo === undefined || !mismoMes(previo, p.desde) ? " " + rotuloDeMes(p.desde, true) : "") +
+        (previo !== undefined && !mismoAno(previo, p.desde) ? " " + rotuloDeAno(p.desde) : "");
     // El nombre va en el medio de lo que se ve de su vértebra.
     const v1 = Math.max(p1, a + pl.W * 0.6), v2 = Math.min(p2, b - pl.W * 0.6), centro = ancho > pl.W * 0.4 && v2 > v1 ? (v1 + v2) / 2 : (p1 + p2) / 2;
     const mitad = texto.length * letra / 2;
     if (centro - mitad > finRotulo + 5 && (ancho > 9 || nivel === "ano")) {
       finRotulo = centro + mitad;
+      previo = p.desde;
       html += `<span class="num" style="left:${R(centro)}px; top:${yRotulo}px">${texto}</span>`;
     }
     // Un mes o un día en blanco no se abre: no hay nada que ver dentro.
@@ -266,20 +265,15 @@ export function pintarVentana(h: Historia, pl: Plano, a: number, b: number, foco
     if (!seVe(p1, Math.max(p2, t.final === "leyendo" ? xHoy : 0))) continue;
     const v1 = R(Math.max(p1, a - 9)), v2 = R(Math.min(p2, b + 9)), color = tinte(t.libro);
     svg += `<g class="tramo-libro${lejos(t.libro.id)}" style="--c:${color}">`;
-    if (t.aproximado) {
-      // No se sabe el día: un trazo de lápiz abierto por los dos lados.
-      svg += `<line class="tenue" x1="${v1}" y1="${y}" x2="${v2}" y2="${y}" stroke-width="${grueso}" stroke-dasharray="1 5" stroke-linecap="round"/>`;
-    } else {
-      const seguido = !t.dias.length || px < 2.5;
-      svg += `<line class="${seguido ? "" : "tenue"}" x1="${v1}" y1="${y}" x2="${v2}" y2="${y}" stroke-width="${seguido ? grueso : 1.4}"/>`;
-      if (!seguido) for (const [d1, d2] of t.dias) {
-        const s1 = X(d1) + 0.6, s2 = X(d2) - 0.6;
-        if (seVe(s1, s2)) svg += `<line x1="${R(Math.max(s1, a - 9))}" y1="${y}" x2="${R(Math.min(s2, b + 9))}" y2="${y}" stroke-width="${grueso}"/>`;
-      }
-      // Terminado: el tramo se cierra. Aún abierto: sigue en puntos hasta hoy. Dejado: solo se acaba.
-      if (t.final === "terminado") svg += `<path d="M${R(p2)},${y - (tel ? 4 : 5.5)} v${tel ? 8 : 11}" stroke-width="${tel ? 2 : 2.6}"/>`;
-      if (t.final === "leyendo" && xHoy - p2 > 5) svg += `<line class="tenue" x1="${v2}" y1="${y}" x2="${R(xHoy)}" y2="${y}" stroke-width="1.6" stroke-dasharray="1.5 4"/>`;
+    const seguido = px < 2.5;
+    svg += `<line class="${seguido ? "" : "tenue"}" x1="${v1}" y1="${y}" x2="${v2}" y2="${y}" stroke-width="${seguido ? grueso : 1.4}"/>`;
+    if (!seguido) for (const [d1, d2] of t.dias) {
+      const s1 = X(d1) + 0.6, s2 = X(d2) - 0.6;
+      if (seVe(s1, s2)) svg += `<line x1="${R(Math.max(s1, a - 9))}" y1="${y}" x2="${R(Math.min(s2, b + 9))}" y2="${y}" stroke-width="${grueso}"/>`;
     }
+    // Terminado: el tramo se cierra. Aún abierto: sigue en puntos hasta hoy. Dejado: solo se acaba.
+    if (t.final === "terminado") svg += `<path d="M${R(p2)},${y - (tel ? 4 : 5.5)} v${tel ? 8 : 11}" stroke-width="${tel ? 2 : 2.6}"/>`;
+    if (t.final === "leyendo" && xHoy - p2 > 5) svg += `<line class="tenue" x1="${v2}" y1="${y}" x2="${R(xHoy)}" y2="${y}" stroke-width="1.6" stroke-dasharray="1.5 4"/>`;
     svg += "</g>";
   }
   // Con un libro destacado, unos arcos cosen sus temporadas.
@@ -374,15 +368,13 @@ export function notaEntera(p: Punto, corte: "leer" | "hoja") {
 
 /** Lo que dice el pie de la portada. Nada si no hay nada especial que contar. */
 export function pieDeCubierta(t: Tramo): string {
-  if (t.aproximado) return cuandoAproximado(t);
   return t.origen === "retomado" ? "Retomado" : t.origen === "releido" ? "Releído" : "";
 }
 
 /** Una frase para quien no ve el dibujo, y para el título al pasar el ratón. */
 export function relatoDeTramo(t: Tramo): string {
   const { titulo, autor, quitado } = t.libro;
-  const cuando = t.aproximado ? cuandoAproximado(t) :
-    `${{ primera: "lo empezaste", retomado: "lo retomaste", releido: "volviste a leerlo", anterior: "lo empezaste" }[t.origen]} el ${diaEntero(t.desde)}` +
+  const cuando = `${{ primera: "lo empezaste", retomado: "lo retomaste", releido: "volviste a leerlo" }[t.origen]} el ${diaEntero(t.desde)}` +
     (t.final === "terminado" ? ` y lo terminaste el ${diaEntero(t.hasta - 1)}` : "");
   return `«${titulo}»${autor ? ", de " + autor : ""}: ${cuando}.${quitado ? " Ya no está en tu biblioteca." : ""}`;
 }

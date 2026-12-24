@@ -137,7 +137,7 @@ export class HistoriaLectora {
     if (!this.h) return;
     this.desplegada = undefined;
     this.tomarMedidas();
-    if (!this.h.tramos.length && !this.h.sinFecha.length) {
+    if (!this.h.tramos.length) {
       this.lienzo.innerHTML = `<div class="vacio-msg" style="left:50%;width:min(520px,80%);top:36%">Tu historia crece con lo que leas.<br>Cada libro dejará aquí su portada, y cada nota, una barra.</div>`;
       return;
     }
@@ -295,7 +295,7 @@ export class HistoriaLectora {
 
   private cubierta({ tramos }: Cubierta) {
     const [t] = tramos, el = document.createElement("button");
-    el.className = "cubierta" + (tramos.length > 1 ? " mazo" : "") + (t.aproximado ? " aproximada" : "") + (t.libro.quitado ? " quitada" : "");
+    el.className = "cubierta" + (tramos.length > 1 ? " mazo" : "") + (t.libro.quitado ? " quitada" : "");
     el.dataset.libro = t.libro.id;
     if (tramos.length > 1) {
       el.dataset.mazo = `${t.desde}:${Math.max(...tramos.map(x => x.hasta))}`;
@@ -310,12 +310,10 @@ export class HistoriaLectora {
   }
 
   private cabeza(pl: Plano) {
-    const { sinFecha, tramos, desde } = this.h!;
+    const { tramos, desde } = this.h!;
     if (this.pintada[0] > pl.x0) return "";
     const ancho = this.tel ? 150 : 236, izq = (this.tel ? 12 : 18) - this.pintada[0];
-    const dentro = sinFecha.length
-      ? `<small>De antes, sin fecha</small><span class="lomos">${sinFecha.slice(0, this.tel ? 3 : 4).map(a => imagenDe({ libro: a.libro })).join("")}</span>`
-      : `<small>Aquí empieza</small><p><time>${diaCorto(desde)}</time>${esc(tramos[0]?.libro.titulo ?? "")}</p>`;
+    const dentro = `<small>Aquí empieza</small><p><time>${diaCorto(desde)}</time>${esc(tramos[0]?.libro.titulo ?? "")}</p>`;
     return `<div class="cabeza" role="button" tabindex="0" data-cabeza style="left:${izq}px;width:${ancho}px;top:${pl.y0}px;transform:translateY(-50%)">${dentro}</div>`;
   }
 
@@ -456,15 +454,12 @@ export class HistoriaLectora {
     const mazo = dato("mazo");
     if (mazo) { const [a, b] = mazo.split(":").map(Number); return this.ir(this.sitioDe(a, b, 0.6)); }
     const cubierta = el.closest<HTMLElement>(".cubierta, .hito");
-    if (cubierta) {
-      const antes = this.h!.tramos.find(t => t.origen === "anterior" && t.libro.id === cubierta.dataset.libro);
-      return antes ? this.contarAnterior(antes) : this.acciones.abrirLibro(cubierta.dataset.libro!);
-    }
+    if (cubierta) return this.acciones.abrirLibro(cubierta.dataset.libro!);
     const nota = dato("nota");
     if (nota) return this.desplegar(nota);
     const mas = dato("mas");
     if (mas) return this.irADia(Number(mas));
-    if (el.closest("[data-cabeza]")) return this.tocarCabeza();
+    if (el.closest("[data-cabeza]")) return this.irAPeriodo(periodoDe("mes", this.h!.desde));
     const periodo = dato("periodo");
     if (periodo) {
       const [nivel, desde] = periodo.split(":");
@@ -478,20 +473,6 @@ export class HistoriaLectora {
   private irADia(dia: number) {
     if (this.W / this.px > 1.2) this.irAPeriodo(periodoDe("dia", dia + 0.01));
     else this.aLeer([dia, dia + 0.999]);
-  }
-
-  private tocarCabeza() {
-    const { sinFecha, desde } = this.h!;
-    if (!sinFecha.length) return this.irAPeriodo(periodoDe("mes", desde));
-    this.mostrarHoja(`<span class="rotulo">De antes, sin fecha</span>` + sinFecha.map(a =>
-      `<div class="sin-fecha">${imagenDe({ libro: a.libro })}<span class="q-libro">${esc(a.libro.titulo)}<small>${esc(a.libro.autor)}</small>${a.recuerdo ? `<i>${esc(a.recuerdo)}</i>` : ""}</span></div>`).join(""), "");
-  }
-
-  /** De lo leído antes de MI lector no hay espina: se cuenta lo que se sabe. */
-  private contarAnterior(t: Tramo) {
-    const cuando = t.aproximado ? pieDeCubierta(t) : `del ${diaEntero(t.desde)} al ${diaEntero(t.hasta - 1)}`;
-    this.mostrarHoja(`<span class="de-libro">${imagenDe(t)}<span class="q-libro">${esc(t.libro.titulo)}<small>${esc(t.libro.autor)} · ${cuando}</small></span></span>` +
-      (t.recuerdo ? `<span class="n">${esc(t.recuerdo)}</span>` : ""), "");
   }
 
   // ——— La ficha desplegada ———
@@ -564,11 +545,11 @@ export class HistoriaLectora {
       if (t.final === "terminado" && t.hasta - 1 >= Math.floor(a) && t.hasta - 1 <= b) de(t.hasta - 1).cierra.push(t);
     }
     for (const p of h.puntos) if (p.t >= Math.floor(a) && p.t <= Math.ceil(b)) de(p.t).notas.push(p);
-    const linea = (t: Tramo, frase: string) => `<button class="hito" data-libro="${esc(t.libro.id)}">${imagenDe(t)}<span>${frase} <i>${esc(t.libro.titulo)}</i>${t.origen === "anterior" && !t.aproximado ? ", hasta el " + diaEntero(t.hasta - 1) : ""}</span></button>`;
-    const frase = { primera: "Empezaste", retomado: "Volviste a", releido: "Empezaste otra vez", anterior: "Leíste" };
+    const linea = (t: Tramo, frase: string) => `<button class="hito" data-libro="${esc(t.libro.id)}">${imagenDe(t)}<span>${frase} <i>${esc(t.libro.titulo)}</i></span></button>`;
+    const frase = { primera: "Empezaste", retomado: "Volviste a", releido: "Empezaste otra vez" };
     const html = [...dias].sort((x, y) => x[0] - y[0]).map(([dia, d]) => `<section>
-      ${Math.floor(a) === Math.floor(b) ? "" : `<h3>${d.abre[0]?.aproximado ? "Más o menos por entonces" : diaEntero(dia)}</h3>`}
-      ${d.abre.map(t => linea(t, t.aproximado ? nombreAproximado(t) : frase[t.origen])).join("")}
+      ${Math.floor(a) === Math.floor(b) ? "" : `<h3>${diaEntero(dia)}</h3>`}
+      ${d.abre.map(t => linea(t, frase[t.origen])).join("")}
       ${d.notas.map((p, i) => `<button class="entrada ${p.nota.tipo === "subrayado" ? "subrayado" : "margen"}" data-entrada="${esc(p.nota.id)}">
         <span class="pag"></span><span class="cuerpo">${d.notas[i - 1]?.libro !== p.libro ? `<span class="rotulo de">${esc(p.libro.titulo)}</span>` : ""}${notaEntera(p, "leer")}</span></button>`).join("")}
       ${d.cierra.map(t => linea(t, "Terminaste")).join("")}</section>`).join("");
@@ -586,8 +567,6 @@ export class HistoriaLectora {
     lector.focus({ preventScroll: true });
   }
 }
-
-const nombreAproximado = (t: Tramo) => { const c = pieDeCubierta(t); return c[0].toUpperCase() + c.slice(1) + " leíste"; };
 
 /** La portada, o una ficha con el título si no la hay: como en la biblioteca. */
 export function imagenDe({ libro }: { libro: Tramo["libro"] }) {

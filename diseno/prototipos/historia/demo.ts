@@ -49,7 +49,7 @@ const vista = new HistoriaLectora({
 }, escritas as never);
 
 function abrirEspina(id: string, sitio?: unknown) {
-  const l = caso.libros.find(x => x.id === id) ?? caso.anteriores.find(a => a.libro.id === id)!.libro;
+  const l = caso.libros.find(x => x.id === id)!;
   const notas = caso.notas.filter(n => n.libroId === id);
   // Sin el EPUB no hay capítulos: la espina de un libro quitado sale de una sola pieza.
   const capitulos = l.quitado ? [] : Array.from({ length: 12 }, (_, i) => ({ etiqueta: `Capítulo ${i + 1}`, fraccion: (i + 0.25 * Math.sin(i * 7 + id.length)) / 12, href: "" })).map((c, i) => i ? c : { ...c, fraccion: 0 });
@@ -57,6 +57,8 @@ function abrirEspina(id: string, sitio?: unknown) {
   if (sitio) interna.sitioLibro = sitio;
   const antes = camino.at(-2);
   $("#espina .volver-cajon").textContent = antes?.que === "historia" ? "Historia" : "Libros";
+  // Al quitar un libro se borra por dónde se iba: su espina no puede decir «Estás aquí».
+  dialogoEspina.classList.toggle("sin-lugar", !!l.quitado);
   interna.miniHistoria = () => miniaturaHistoria(historia, innerWidth < 900 && innerHeight < 900 ? 110 : 160, undefined, id);
   espina.abrir(l.titulo + (l.quitado ? " · ya no está en tu biblioteca" : ""), construirMapa(notas, capitulos, id, escritas.conTinta), new Map(notas.map(n => [n.id, n])));
 }
@@ -85,8 +87,6 @@ function volver() {
   else if (p?.que === "libro") abrirEspina(p.id, p.sitio);
   else $("#pestana-historia").focus();
 }
-const abrirLibro0 = abrirEspina;
-void abrirLibro0;
 new MutationObserver(() => { const p = camino.at(-1); if (p?.que === "libro") ultimoLibro = p.id; }).observe(dialogoEspina, { attributes: true, attributeFilter: ["open"] });
 
 function abrirHistoria() { camino.length = 0; camino.push({ que: "historia" }); vista.abrir(historia, { nombre: "Libros" }); }
@@ -94,7 +94,7 @@ function abrirHistoria() { camino.length = 0; camino.push({ que: "historia" }); 
 // ——— La biblioteca de mentira ———
 async function poner(nombre: string) {
   caso = crearCaso(nombre);
-  await comoMiniaturas([...caso.libros, ...caso.anteriores.map(a => a.libro)]);
+  await comoMiniaturas(caso.libros);
   historia = construirHistoria({ ...caso, ahora: HOY, conTinta: escritas.conTinta });
   document.querySelectorAll<HTMLElement>("[data-caso]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.caso === nombre)));
   const ultimo = (l: LibroLeido) => Math.max(...historia.tramos.filter(t => t.libro === l).map(t => t.hasta));

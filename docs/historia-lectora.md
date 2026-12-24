@@ -10,7 +10,7 @@ Es la espina de siempre con el tiempo en lugar de las páginas. **Un libro es a 
 
 - **Arriba, los libros. Abajo, lo que escribiste.** Cada barra nace en el tramo de su libro, así se sabe de cuál es aunque hubiera tres a la vez.
 - **Firme hasta «Hoy»**, punteada después.
-- **La cabeza** dice dónde empieza la historia o guarda lo leído antes sin fecha.
+- **La cabeza** dice dónde empieza la historia.
 
 | De cerca a lejos | Vértebras | Se ve |
 |---|---|---|
@@ -22,7 +22,7 @@ Es la espina de siempre con el tiempo en lugar de las páginas. **Un libro es a 
 Es un solo lienzo que se acerca, no pantallas distintas. Con poca historia ya se abre de cerca: con dos semanas se ven días y fichas; con cinco años, portadas.
 
 ### Lo que decidí, y por qué
-- **El tiempo sin libros se pliega.** Los huecos largos se doblan y se marcan con `//`. No se esconden ni se comentan: así un año sin leer no parece un reproche, y diez años en blanco no aplastan dos semanas de lectura.
+- **El tiempo sin libros se pliega.** Los huecos largos se doblan y se marcan con `//`. No se esconden ni se comentan: así un hueco no parece un reproche ni encoge lo que sí se leyó.
 - **La portada te acompaña.** Mientras una lectura pase por la pantalla, su portada se queda a la vista, aunque el libro durara cinco meses.
 - **Las portadas son lo más grandes que quepan.** Cuando no caben ni pequeñas, se apilan en un mazo sin número; tocarlo acerca hasta que se abre.
 - **‹ y › saltan al siguiente mes con lecturas.** Los vacíos solo se ven al arrastrar.
@@ -48,10 +48,10 @@ Es un solo lienzo que se acerca, no pantallas distintas. Con poca historia ya se
 | Muchas notas en un día | Se acerca al rato en que se escribió; lo que no cabe, «más notas», y de ahí a «Leer» | 15 de noviembre de 2025 |
 | Sin notas | Portada y tramo, sin barras | «Las horas del norte» |
 | Sin portada | Ficha con el título, como en la biblioteca | ídem |
-| Quitado de la biblioteca | Portada en papel de calco con la esquina doblada. Su espina se abre sin capítulos | «Un mapa de la niebla» |
-| Leído antes, con fecha | Un tramo normal | Dos semanas y lo de antes |
-| Con fecha aproximada | Trazo de puntos y «hacia 2021» o «entre 2015 y 2016». Solo se nombran años, nunca días | ídem |
-| Sin fecha | En la cabeza, «De antes, sin fecha» | ídem |
+| Quitado de la biblioteca | Portada en papel de calco con la esquina doblada. Su espina se abre sin capítulos ni «Estás aquí», que se borra al quitarlo | «Un mapa de la niebla» |
+| Las pocas semanas de hoy | Días, portadas grandes y fichas desde el principio | Dos semanas |
+| Meses vacíos | Plegados | Cinco años → 2023 |
+| Sin historia todavía | Una frase que lo cuenta | Recién instalada |
 
 En una nota, el símbolo dice la forma (lápiz, ficha, libro); en un tramo, el final. El color del libro acompaña, no es lo único que distingue.
 
@@ -68,30 +68,27 @@ En una nota, el símbolo dice la forma (lápiz, ficha, libro); en un tramo, el f
 
 ## 5. Los datos
 
-**Ya alcanza con lo que hay:** `lecturas` (días por libro y dispositivo, desde la v0.2.1), `creadoEn` de cada nota, portada y `terminadoEn`. Un día cuenta si se leyó o si se escribió. Dos equipos el mismo día son un solo día. Una temporada nueva empieza tras 45 días sin abrir el libro.
+La historia sale solo de lo que MI lector ya guarda. **Alcanza con lo que hay:** `lecturas` (días por libro y dispositivo, desde la v0.2.1), `creadoEn` de cada nota, portada y `terminadoEn`. Un día cuenta si se leyó o si se escribió. Dos equipos el mismo día son un solo día. Una temporada nueva empieza tras 45 días sin abrir el libro.
 
 **Falta guardar,** por orden de urgencia:
 
 1. **Quién era un libro quitado.** Hoy `borrarLibro` conserva sus días y sus notas, pero borra la ficha: se pierden el título, el autor, el color y la portada en ese dispositivo. Si se subió a Drive, su ficha sigue allí, sin portada. Hay que dejar un recuerdo local con esos cuatro datos. **Cada libro que se quite antes de hacerlo queda sin nombre en la historia.**
 2. **Más de una fecha de terminado.** `terminadoEn` guarda solo una. Al releer y volver a marcarlo, se pierde la primera. La relectura se sigue viendo por los días, pero no cuándo se terminó cada vez.
-3. **Lo leído antes.** Un libro es hoy la huella de su EPUB, así que algo sin EPUB no cabe. Haría falta un registro aparte: título, autor, portada opcional, `cuando: { desde, hasta, aproximada }` o nada, y un recuerdo en una frase.
 
 **Límites:** las portadas no viajan por Drive (salen del EPUB al descargarlo). En un equipo nuevo se verían como fichas con título hasta entonces. El mismo libro en dos EPUB distintos sale como dos.
-
-**La app anterior:** en el repositorio solo encontré la migración del libro de la v0.1, que trajo su posición pero no sus días. No hay lecturas de ninguna otra app.
 
 ## 6. Rendimiento
 
 - Las **cuentas** se hacen para toda la historia, solo al cambiar el acercamiento. El **dibujo** es solo lo visible: en pleno pellizco, la pantalla justa; quieto, algo más de media pantalla a cada lado.
 - Las portadas no se rehacen, se mueven. Las barras de un mismo color van en un solo trazo. La letra a mano entra cuando el dibujo se queda quieto.
 
-Medido en el PC (Chromium, 1280 × 800, 67 libros y 817 notas), a lo largo de un pellizco completo:
+Medido en el PC (Chromium, 1280 × 800, 67 libros y 817 notas), a lo largo de un pellizco completo, en dos medidas distintas:
 
 | | Habitual | Peor 5 % |
 |---|---|---|
-| Un paso, con la disposición del navegador | 10,5 ms | 27,7 ms |
+| Un paso, con la disposición del navegador | 7–11 ms | 14–28 ms |
 
-Lo más que hubo a la vez en pantalla fueron 65 portadas, 18 fichas y 671 elementos. Con 4902 notas, las cuentas tomaron como mucho 4,3 ms (mediana). **En la tablet no está medido.** Si el PC fuera tres veces más rápido, un pellizco iría allí a unos 30 dibujos por segundo.
+Lo más que hubo a la vez en pantalla fueron 65 portadas, 18 fichas y 671 elementos. Con 4902 notas, las cuentas tomaron como mucho 4,3 ms (mediana). **En la tablet no está medido.** Si el PC fuera tres veces más rápido, un pellizco iría allí a entre 30 y 45 dibujos por segundo.
 
 Para la app: leer del dispositivo solo las portadas que se ven, y guardar además una miniatura de unos 120 px para la vista de lejos.
 
@@ -102,28 +99,26 @@ Para la app: leer del dispositivo solo las portadas que se ven, y guardar ademá
 2. **Las notas de cerca:** símbolos, fichas, letra a mano, ficha desplegada y «más notas».
 3. **El camino de vuelta:** «Toda la historia» en la espina, los arcos y «Leer».
 4. **Espina sin abrir el libro.** Guardar la lista de capítulos de cada libro la primera vez que se abre: su espina saldría al instante y el EPUB solo haría falta al entrar a un capítulo.
-5. **Lo de antes** (§5.3) y las varias fechas de terminado (§5.2).
+5. **Las varias fechas de terminado** (§5.2).
 
 ## 8. Lo que solo puede decidir Juan
 
-1. **¿Plegar los meses sin libros, o verlos de su tamaño?** Recomiendo plegarlos.
-2. **¿Qué quiere traer de antes?** De qué app, y si basta escribir a mano título y fecha aproximada. Recomiendo empezar a mano.
+**¿Plegar los meses sin libros, o verlos de su tamaño?** Recomiendo plegarlos: con los años, lo leído seguiría viéndose bien.
 
 El nombre de la pestaña («Historia» en vez de «Registro») lo elegí yo; si no le gusta, se cambia.
 
 ## 9. Qué se comprobó
 
 En el prototipo, con Chromium, no en la app:
-- 320 vistas (cuatro combinaciones de historia y pantalla, diez acercamientos y ocho lugares cada una): cinco años en 1280 × 800, en teléfono tumbado (844 × 390) y de pie (390 × 780), y «lo de antes» en 1280 × 800. Ni portadas, ni fichas, ni símbolos, ni rótulos se pisan. Lo que está entero en pantalla recibe el toque en su centro.
-- 24 pasos de recorrido, en PC y en teléfono de pie: tocar, flechas, teclado, pellizco, «Leer», libro quitado, ir y volver desde un libro. Al volver, el punto y el acercamiento son los mismos.
+- 320 vistas: «Dos semanas» y «Cinco años», en 1280 × 800 y en teléfono de pie (390 × 780), con diez acercamientos y ocho lugares cada una. El teléfono tumbado (844 × 390) se midió en una versión anterior, con cinco años. Ni portadas, ni fichas, ni símbolos, ni rótulos se pisan. Lo que está entero en pantalla recibe el toque en su centro.
+- Los recorridos, en las mismas cuatro combinaciones: tocar, flechas, teclado, «Leer», ir y volver desde un libro. El pellizco y el libro quitado se probaron en una versión anterior. Al volver, el punto y el acercamiento son los mismos.
 - La noche, a la vista.
 
 **Sin comprobar:**
 - la tablet y el teléfono reales, y dedos de verdad (el pellizco se simuló);
 - la fluidez en Android;
 - portadas reales, con formatos y colores distintos;
-- un lector de pantalla;
-- «Dos semanas» en el teléfono solo se miró, no se midió.
+- un lector de pantalla.
 
 Las pruebas del proyecto no se ejecutaron.
 

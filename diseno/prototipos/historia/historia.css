@@ -14,7 +14,7 @@
 #historia .cubierta:hover { box-shadow: 0 0 0 2px var(--tinta), 0 6px 10px -6px rgb(0 0 0 / .8); }
 #historia .cubierta:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
 #historia .cubierta::before { content: ""; position: absolute; inset: -5px; } /* sitio para el dedo */
-#historia :is(.cubierta, .lomos, .hito, .de-libro, .sin-fecha) img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#historia :is(.cubierta, .hito, .de-libro) img { display: block; width: 100%; height: 100%; object-fit: cover; }
 #historia .sin-portada {
   display: block; width: 100%; height: 100%; overflow: hidden; background: var(--superficie); border: 1px solid var(--borde); border-top: 6px solid var(--c);
   padding: 7px 6px; font: 12px/1.15 var(--letra-pagina); color: var(--tinta); text-align: left; overflow-wrap: anywhere;
@@ -28,8 +28,7 @@
 #historia .chica .pie { display: none; }
 /* Varias en el mismo sitio: un mazo. Sin número: al tocarlo se acerca y se abre. */
 #historia .mazo { box-shadow: 0 0 0 1px var(--borde), 4px -4px 0 -1px var(--hundido), 4px -4px 0 0 var(--tenue), 8px -8px 0 -1px var(--hundido), 8px -8px 0 0 var(--tenue); }
-/* Fecha aproximada: contorno de lápiz. Ya no está en la biblioteca: la portada queda en papel de calco. */
-#historia .aproximada { box-shadow: none; outline: 1.5px dashed var(--tenue); outline-offset: 2px; }
+/* Ya no está en la biblioteca: la portada queda en papel de calco. */
 #historia .quitada { box-shadow: 0 0 0 1px var(--tenue); }
 #historia .quitada :is(img, .sin-portada) { opacity: .45; }
 #historia .quitada::after { content: ""; position: absolute; right: 0; top: 0; border: solid transparent; border-width: 0 16px 16px 0; border-right-color: var(--papel); }
@@ -66,19 +65,15 @@
 #historia .donde { position: absolute; top: 15px; font: 26px/1.15 var(--letra-pagina); pointer-events: none; white-space: nowrap; }
 #historia .donde { left: 312px; }
 #historia .tel .donde { left: 246px; top: 17px; font-size: 18px; }
-#historia .cabeza .lomos { display: flex; gap: 6px; }
-#historia .cabeza .lomos > * { flex: 1; min-width: 0; height: auto; aspect-ratio: 2/3; font-size: 7.5px; padding: 3px 2px; border-top-width: 3px; }
-#historia .cabeza .lomos > img { padding: 0; }
 #historia .con-hoja > .abierto { opacity: .35; }
 #historia .en-historia.desplegada { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; }
 #historia .en-historia.desplegada .acciones { position: sticky; bottom: -12px; background: var(--superficie); padding-bottom: 8px; }
 #historia .en-historia.desplegada .acciones button { min-height: 40px; }
-#historia .de-libro, #historia .sin-fecha { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-#historia :is(.de-libro, .sin-fecha) > :first-child { flex: none; width: 34px; height: 51px; font-size: 6px; padding: 3px 2px; border-top-width: 3px; }
-#historia :is(.de-libro, .sin-fecha) > img { padding: 0; }
+#historia .de-libro { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+#historia .de-libro > :first-child { flex: none; width: 34px; height: 51px; font-size: 6px; padding: 3px 2px; border-top-width: 3px; }
+#historia .de-libro > img { padding: 0; }
 #historia .q-libro { font: 17px/1.2 var(--letra-pagina); }
 #historia .q-libro small { display: block; font: 10.5px/1.4 var(--letra-archivo); color: var(--tenue); margin-top: 2px; }
-#historia .q-libro i { display: block; font-size: 14px; color: var(--tenue); }
 
 #historia .leer h3 { font: 11px var(--letra-archivo); letter-spacing: .06em; color: var(--tenue); margin: 26px 0 12px; padding-bottom: 5px; border-bottom: 1px solid var(--borde); }
 #historia .leer section { content-visibility: auto; contain-intrinsic-size: auto 260px; }
@@ -87,3 +82,5 @@
 #historia .leer .hito > :first-child { flex: none; width: 36px; height: 54px; font-size: 6px; padding: 3px 2px; border-top-width: 3px; }
 #historia .leer .hito > img { padding: 0; }
 @media (prefers-reduced-motion: reduce) { #historia .cubierta > * { transition: none; } }
+/* La espina de un libro quitado: ya no se sabe por dónde se iba. */
+#espina.sin-lugar .aqui, #espina.sin-lugar .pez > svg line[stroke="var(--acento)"] { display: none; }
