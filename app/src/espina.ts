@@ -62,8 +62,9 @@ export class Espina {
       } else if ((ev.key === "Enter" || ev.key === " ") && destino.matches('[role="button"]')) {
         ev.preventDefault();
         destino.click();
-      } else if (this.capitulo && ev.ctrlKey && ["ArrowLeft", "ArrowRight"].includes(ev.key)) {
-        // Las flechas solas mueven el dibujo.
+      } else if (this.capitulo && ["ArrowLeft", "ArrowRight"].includes(ev.key) &&
+          (ev.shiftKey || this.relato || destino.closest("[data-paso]"))) {
+        // En «Espina» las flechas solas mueven el dibujo, salvo desde los propios botones.
         ev.preventDefault();
         this.pasar(ev.key === "ArrowLeft" ? -1 : 1);
       } else if (this.vista && ["+", "=", "-", "0"].includes(ev.key)) {
@@ -252,7 +253,7 @@ export class Espina {
       (m.tipo === "subrayado" && m.cap < c.i && m.original.ancla?.continuaciones?.length &&
         (m.original.ancla.fraccionFin ?? 0) > c.desde));
     const flecha = (paso: number, nombre: string, signo: string, tecla: string) =>
-      `<button data-paso="${paso}" aria-label="${nombre}" title="${nombre} (Ctrl + ${tecla})" aria-keyshortcuts="Control+Arrow${paso < 0 ? "Left" : "Right"}" aria-disabled="${!libro.capitulos[c.i + paso]}">${signo}</button>`;
+      `<button data-paso="${paso}" aria-label="${nombre}" title="${nombre} (Mayús + ${tecla})" aria-keyshortcuts="Shift+Arrow${paso < 0 ? "Left" : "Right"}" aria-disabled="${!libro.capitulos[c.i + paso]}">${signo}</button>`;
     this.lienzo.innerHTML = `<div class="paso-cap" role="group" aria-label="Capítulos">
         ${flecha(-1, "Capítulo anterior", "‹", "←")}
         <button class="mini" title="Volver a todo el libro"><small>Todo el libro</small>${miniatura(libro, c.i, this.tel ? 110 : 160)}</button>

@@ -58,7 +58,33 @@ describe("una hoja compartida por varias notas", () => {
   it("el recorte no se sale de su parte, ni con el aire de alrededor", () => {
     const partes = { desde: 30, hasta: 60 };
     const r = recortarHoja({ x: 10, y: 31, ancho: 50, alto: 28 }, 100, 140, CORTES.leer, partes);
-    expect([r.y, r.y + r.alto]).toEqual([30, 60]);
+    expect(r.y).toBe(30);
+    expect(r.y + r.alto).toBeLessThanOrEqual(60);
+  });
+
+  // A la escala en que se analiza: 240 de ancho para una hoja de 1000 unidades. La raya va 20 unidades por
+  // encima de la etiqueta (5 filas) y lo escrito suele terminar a 50 (12 filas).
+  describe("junto a la etiqueta siguiente", () => {
+    const etiqueta = 200, raya = 195;
+    const pie = (ultimaFila: number, hasta = etiqueta) => {
+      const r = recortarHoja({ x: 20, y: 100, ancho: 150, alto: ultimaFila - 100 + 1 }, 240, 340, CORTES.leer, { desde: 60, hasta });
+      return { fin: r.y + r.alto, sigueAbajo: r.sigueAbajo };
+    };
+
+    it("la raya que la separa no asoma al pie de la nota anterior", () => {
+      for (const ultima of [150, 180, 188, 190]) expect(pie(ultima).fin, String(ultima)).toBeLessThanOrEqual(raya);
+    });
+
+    it("no se come la letra, aunque se escriba hasta la propia etiqueta", () => {
+      for (const ultima of [180, 190, 194, 197, 199]) {
+        expect(pie(ultima).fin, String(ultima)).toBeGreaterThan(ultima);
+        expect(pie(ultima).sigueAbajo).toBe(false);
+      }
+    });
+
+    it("sin otra etiqueta debajo conserva su aire", () => {
+      expect(pie(330, 340).fin).toBeCloseTo(338.2);
+    });
   });
 });
 
