@@ -14,6 +14,9 @@
 
   <!-- data-vista dice qué pantalla se ve: "biblioteca" o "lector" (lo cambia main.ts) -->
   <body data-vista="biblioteca">
+    <!-- Al abrir la app: un libro que se abre (entrada.ts). Va aquí para que nada se vea antes que ella. -->
+    <div id="entrada" aria-hidden="true"><secuencia-png src="/secuencias/entrada" entera alto-fijo></secuencia-png></div>
+
     <!-- La biblioteca y la lectura comparten la barra, con acciones propias de cada vista. -->
     <header id="barra">
       <span class="marca"><span class="mi">MI</span> lector</span>

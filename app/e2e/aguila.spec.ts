@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
 const LIBROS = ["prueba.epub", "con-portada.epub"].map(f => path.join(FIXTURES, f));
 
-const CARPETA = path.join(FIXTURES, "../../public/secuencias/aguila");
+const SECUENCIAS = path.join(FIXTURES, "../../public/secuencias");
 
 const aguila = (page: Page) => page.locator("#aguila");
 const primera = (page: Page) => page.locator("#lista-libros .libro").first();
@@ -33,13 +33,14 @@ const pintada = (page: Page) => page.evaluate(() => {
   return !!lona?.width && lona.getContext("2d")!.getImageData(0, 0, lona.width, lona.height).data.some(Boolean);
 });
 
-test("la secuencia está completa, mide lo mismo y vuela una sola vez", () => {
-  const ficha = JSON.parse(fs.readFileSync(path.join(CARPETA, "secuencia.json"), "utf8"));
+for (const cual of ["aguila", "entrada"]) test(`las imágenes de «${cual}» están completas, miden lo mismo y se ven una sola vez`, () => {
+  const carpeta = path.join(SECUENCIAS, cual);
+  const ficha = JSON.parse(fs.readFileSync(path.join(carpeta, "secuencia.json"), "utf8"));
   expect(ficha.bucle).toBe(false);
-  const imagenes = fs.readdirSync(CARPETA).filter(f => f.endsWith(".png")).sort();
+  const imagenes = fs.readdirSync(carpeta).filter(f => f.endsWith(".png")).sort();
   expect(imagenes).toEqual(Array.from({ length: ficha.fotogramas }, (_, i) => String(i + 1).padStart(4, "0") + ".png"));
   for (const imagen of imagenes) {
-    const png = fs.readFileSync(path.join(CARPETA, imagen));
+    const png = fs.readFileSync(path.join(carpeta, imagen));
     expect([png.readUInt32BE(16), png.readUInt32BE(20)], imagen).toEqual([ficha.ancho, ficha.alto]);
   }
 });

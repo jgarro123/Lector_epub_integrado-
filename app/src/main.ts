@@ -16,6 +16,7 @@ import { anadirLibro, completarColores, completarFichas, guardarPosicion, migrar
 import { colorDePortada, leerDatos, leerMetadatos, leerMetadatosYDatos } from "./metadatos";
 import { PantallaBiblioteca } from "./pantalla-biblioteca";
 import { Aguila } from "./aguila";
+import { montarEntrada } from "./entrada";
 import { PantallaFichaLibro } from "./pantalla-ficha-libro";
 import { PantallaBusqueda } from "./pantalla-busqueda";
 import { camaraDelDispositivo } from "./camara";
@@ -64,6 +65,7 @@ let restaurando = false;
 // ni cambia el avance, ni sube el libro a «Leyendo ahora», ni se reabre la próxima vez.
 let consultando = false;
 const CLAVE_AVANCE = "mi-lector.avance-descartado";
+const entrada = montarEntrada(); // lo primero: tapa la app mientras se prepara
 const CLAVE_VERSION = "mi-lector.version-descartada";
 let posicionAlArrancar: string | undefined;
 let lecturaEnCurso = Promise.resolve();
@@ -250,7 +252,8 @@ async function mostrarBiblioteca() {
   progreso.textContent = "";
   verVista("biblioteca");
   await mostrarFichero();
-  if (!apertura) aguila.volar(); // mientras se dibujaba se pudo tocar otro libro
+  // El águila espera a que termine la entrada. Mientras tanto se pudo abrir un libro.
+  void entrada.fin.then(() => { if (!apertura && document.body.dataset.vista === "biblioteca") aguila.volar(); });
   completarLosDatos();
 }
 
@@ -501,6 +504,7 @@ async function arrancar() {
   const abierto = await cargarLibroAbierto();
   // Android cerró la app con la cámara abierta: se vuelve a ese libro, donde iba, con su foto.
   const fotografiado = vuelta ? undefined : libroDeLaFoto();
+  if (vuelta || fotografiado) entrada.quitar(true); // se vuelve a lo que se estaba haciendo
   if (vuelta) await verNotaEscrita(vuelta);
   else if (fotografiado && await cargarLibro(fotografiado)) {
     if (fotografiado === abierto) {

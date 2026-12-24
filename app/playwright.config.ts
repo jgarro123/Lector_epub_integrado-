@@ -16,6 +16,8 @@ export default defineConfig({
     baseURL: "http://localhost:1430",
     channel: "msedge",
     viewport: { width: 1000, height: 700 },
+    // Sin la animación al abrir, que taparía la app 4 segundos en cada prueba. La suya es entrada.spec.ts.
+    storageState: { cookies: [], origins: [{ origin: "http://localhost:1430", localStorage: [{ name: "mi-lector.entrada", value: "no" }] }] },
   },
   webServer: {
     command: "npm run dev -- --port 1430 --strictPort",

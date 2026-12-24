@@ -320,3 +320,10 @@ En la vista general, tres símbolos en lugar de recortes: **la gota dice «a man
 - **Motor:** `app/src/secuencia.ts` es una copia sin cambios de `secuencias/web/secuencia.ts` de Las notas. Se arregla allá y se vuelve a copiar. `app/src/aguila.ts` solo decide cuándo vuela y dónde se posa.
 - **Imágenes:** 78 PNG de `Aguila-78-PNG.zip`, hecha por Juan con su herramienta de videos. De 1024 × 1024 se redujeron a su cuadrícula real (un tercio), sin perder nada, y se recortaron a 336 × 224 con la esquina en (168, 194). Se prepararon con `secuencias/preparar.mjs --fps 5 --una-vez --quieta 27 --medida 336x224`.
 - No recibe toques. Se esconde si la ficha no está a la vista, y con las animaciones apagadas se ve posada y quieta.
+
+## Al abrir la app: el libro de las mariposas (Juan, 2026-12-23)
+
+- Un libro se abre y suelta sus mariposas, unos 4 segundos, sobre el color del papel. Debajo ya se está abriendo el último libro o la biblioteca. Un toque o una tecla la quita (`app/src/entrada.ts`).
+- Solo cuando la app arranca desde cero. No sale al volver de Las notas o de la cámara, ni con las animaciones apagadas. El águila espera a que termine.
+- **Imágenes:** 23 PNG de `Libro-23-PNG.zip`, hecha por Juan con Codex. De 1024 × 1024 se redujeron a la mitad, su cuadrícula real, y se recortaron a 484 × 314 con el lomo en el centro. Se prepararon con `--fps 6 --una-vez --quieta 23 --medida 484x314`.
+- Las pruebas la apagan con `mi-lector.entrada` = `no` en `localStorage` (`playwright.config.ts`); la suya es `entrada.spec.ts`.

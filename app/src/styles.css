@@ -2437,3 +2437,9 @@ body[data-hojas="abajo"] #hoja-libro { bottom: env(safe-area-inset-bottom); max-
 /* Posada ocupa casi un tercio del dibujo a la derecha de la esquina: el rótulo empieza después. */
 .estante:not([data-plana]) .libro:first-child { margin-top: 44px; }
 .estante:not([data-plana]) .libro:first-child::before { left: calc(var(--ancho-aguila) * .33); }
+
+/* ---------- Al abrir la app (entrada.ts) ----------
+   El libro se amplía un número entero de veces, así que se le da un hueco y él elige lo que cabe. */
+#entrada { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--papel); transition: opacity 350ms; }
+#entrada.yendose { opacity: 0; pointer-events: none; }
+#entrada secuencia-png { width: min(100vw, 760px); height: min(100dvh, 500px); }
