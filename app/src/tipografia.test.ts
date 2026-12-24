@@ -7,6 +7,7 @@ import {
   grosorEfectivo,
   guardarPagina,
   leerPagina,
+  letraEnUso,
   normalizar,
   predeterminada,
   TAMANO,
@@ -75,8 +76,10 @@ describe("preferencias de la página", () => {
     expect(leerPagina("tablet", almacen)).toEqual(predeterminada("tablet"));
     guardarPagina({ ...predeterminada("tablet"), fuente: "eb-garamond", tam: 24 }, almacen);
     expect(leerPagina("tablet", almacen)).toMatchObject({ fuente: "eb-garamond", tam: 24 });
+    expect(letraEnUso(almacen)).toBe("eb-garamond");
     memoria.set("mi-lector.pagina", "{roto");
     expect(leerPagina("pc", almacen)).toEqual(predeterminada("pc"));
+    expect(letraEnUso(almacen)).toBe(FUENTE_PREDETERMINADA);
   });
 });
 

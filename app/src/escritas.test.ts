@@ -276,6 +276,91 @@ describe("escribir a mano en un cuaderno", () => {
     expect(await enviada(2001, "enlaces", "cita-completa")).toBe("a".repeat(1999) + "…");
   });
 
+  it("envía la letra del libro solo con un enlace, y solo si Las notas la sabe usar", async () => {
+    const { s, puente, entrada } = await preparar();
+    const escritas = servicio(puente);
+    const enviada = async (nota: typeof entrada, enlaceLetra: string, ...funciones: string[]) => {
+      s.funciones = funciones;
+      await escritas.comprobar(true);
+      await escritas.abrir(nota, { ...etiquetas, enlaceTexto: "texto", enlaceLetra });
+      return s.pedidas[s.pedidas.length - 1];
+    };
+    expect(await enviada(entrada, "literata", "enlaces", "cita-completa")).not.toHaveProperty("enlaceLetra");
+    expect(await enviada(entrada, "literata", "enlaces", "letra-cita")).toMatchObject({ enlaceId: entrada.id, enlaceLetra: "literata" });
+    // La que se esté usando en cada momento, también sin cerrar MI lector.
+    expect(await enviada(entrada, "caslon", "enlaces", "letra-cita")).toMatchObject({ enlaceLetra: "caslon" });
+    const suelta = await enviada(pasaje, "literata", "enlaces", "letra-cita");
+    for (const dato of ["enlaceId", "enlaceTexto", "enlaceLetra"]) expect(suelta).not.toHaveProperty(dato);
+  });
+
+  describe("la forma de los enlaces", () => {
+    const formas = (escritas: Escritas, entrada: Parameters<Escritas["de"]>[0]) =>
+      escritas.de(entrada)!.paginas.flatMap(p => p.enlaces ?? []).map(l => l.forma);
+    /** Lo que se guardó con una versión de Las notas que aún no tenía cuadritos. */
+    async function sinForma() {
+      const todo = await preparar();
+      todo.s.enlaces[0].forma = undefined;
+      await servicio(todo.puente).refrescar();
+      const paginas = vi.spyOn(todo.puente, "paginas");
+      return { ...todo, paginas };
+    }
+
+    it("se guarda, y la que falte o no se conozca es una cita", async () => {
+      const { s, puente, entrada } = await preparar();
+      s.funciones = ["enlaces", "enlace-cuadro"];
+      s.enlaces = ["cuadro", "cita", undefined, "nube"].map((forma, i) =>
+        ({ paginaId: "p2", enlaceId: i ? "otra-" + i : entrada.id, ...zona, arriba: 0.2 + i / 10, forma }));
+      const escritas = servicio(puente);
+      await escritas.refrescar();
+      expect(formas(escritas, entrada)).toEqual(["cuadro", "cita", "cita", "cita"]);
+    });
+
+    it("al anunciarse, lo ya guardado se relee una sola vez aunque su marca no cambie", async () => {
+      const { s, puente, entrada, paginas } = await sinForma();
+      const imagenes = s.imagenes.length;
+      const escritas = servicio(puente);
+      await escritas.refrescar();
+      expect(paginas).not.toHaveBeenCalled(); // Las notas todavía no la dice
+      expect(formas(escritas, entrada)).toEqual([undefined]);
+
+      s.funciones = ["enlaces", "enlace-cuadro"];
+      s.enlaces[0].forma = "cuadro";
+      await escritas.refrescar();
+      expect(formas(escritas, entrada)).toEqual(["cuadro"]);
+      expect(escritas.tramos(entrada)[0].cuadro).toMatchObject({ y: zona.arriba });
+      await escritas.refrescar();
+      await servicio(puente).refrescar(); // ni al abrir la app otra vez
+      expect(paginas).toHaveBeenCalledTimes(1);
+      expect(s.imagenes).toHaveLength(imagenes); // las imágenes no cambiaron
+    });
+
+    it("una página que Las notas ya no muestra no provoca relecturas sin fin", async () => {
+      const { s, puente, entrada, cuadernoId, paginas } = await sinForma();
+      s.funciones = ["enlaces", "enlace-cuadro"];
+      s.paginas[cuadernoId] = [pagina("p1")]; // «p2», la del enlace, ya no está
+      s.enlaces = [];
+      const escritas = servicio(puente);
+      await escritas.refrescar();
+      await escritas.refrescar();
+      expect(paginas).toHaveBeenCalledTimes(1);
+      expect(escritas.conTinta(entrada)).toBe(true); // y se conserva, porque puede ser la única copia
+      expect(formas(escritas, entrada)).toEqual(["cita"]);
+    });
+
+    it("si la relectura falla, se intenta en la siguiente vuelta", async () => {
+      const { s, puente, entrada } = await sinForma();
+      s.funciones = ["enlaces", "enlace-cuadro"];
+      s.enlaces[0].forma = "cuadro";
+      s.fallan.set("enlaces", new Error("no se pudo"));
+      const escritas = servicio(puente);
+      await escritas.refrescar();
+      expect(formas(escritas, entrada)).toEqual([undefined]);
+      s.fallan.clear();
+      await escritas.refrescar();
+      expect(formas(escritas, entrada)).toEqual(["cuadro"]);
+    });
+  });
+
   it("de la hoja compartida, cada nota enseña solo su parte", async () => {
     const { s, puente, entrada, cuadernoId } = await preparar();
     s.paginas[cuadernoId] = [pagina("p1"), pagina("p2"), pagina("p3")];

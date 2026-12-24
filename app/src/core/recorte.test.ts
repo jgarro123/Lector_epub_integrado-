@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CORTES, recortarHoja, zonaConTinta } from "./recorte";
+import { CORTES, recortarAlrededor, recortarHoja, zonaConTinta } from "./recorte";
 
 type Color = [number, number, number];
 const PAPEL: Color = [250, 247, 240], TINTA: Color = [30, 40, 90], RENGLON: Color = [170, 195, 225];
@@ -85,6 +85,39 @@ describe("una hoja compartida por varias notas", () => {
     it("sin otra etiqueta debajo conserva su aire", () => {
       expect(pie(330, 340).fin).toBeCloseTo(338.2);
     });
+  });
+});
+
+describe("alrededor de un cuadrito", () => {
+  const cuadro = (x: number, y: number) => ({ x, y, ancho: 10, alto: 10 });
+  const recortar = (x: number, y: number, partes = { desde: 0, hasta: 340 }, corte: keyof typeof CORTES = "ficha") =>
+    recortarAlrededor(cuadro(x, y), 240, 340, CORTES[corte], partes);
+
+  it("queda en el centro, con media página de ancho", () => {
+    expect(recortar(115, 165)).toEqual({ x: 60, y: 119, ancho: 120, alto: 102, sigueAbajo: false });
+  });
+
+  it("cerca de un borde se corre sin salirse de la hoja ni encogerse", () => {
+    expect(recortar(0, 0)).toMatchObject({ x: 0, y: 0, ancho: 120, alto: 102 });
+    expect(recortar(230, 330)).toMatchObject({ x: 120, y: 238, ancho: 120, alto: 102 });
+  });
+
+  it("no pasa de la cita de arriba ni de la raya de la de abajo, y nunca parte el cuadrito", () => {
+    const entre = (y: number) => recortar(115, y, { desde: 100, hasta: 180 });
+    for (const y of [100, 130, 165, 170]) {
+      const r = entre(y);
+      expect(r.y, String(y)).toBeGreaterThanOrEqual(100);
+      expect(r.y + r.alto, String(y)).toBeLessThanOrEqual(180);
+      expect(r.y, String(y)).toBeLessThanOrEqual(y);
+      expect(r.y + r.alto, String(y)).toBeGreaterThanOrEqual(y + 10);
+    }
+    const lejosDeLaRaya = entre(130);
+    expect(lejosDeLaRaya.y + lejosDeLaRaya.alto).toBeLessThanOrEqual(175);
+  });
+
+  it("en «Leer» y desplegada enseña lo mismo que la ficha, no la nota entera", () => {
+    for (const corte of ["leer", "hoja"] as const) expect(recortar(115, 165, undefined, corte)).toEqual(recortar(115, 165));
+    expect(recortar(115, 165, undefined, "lista").alto).toBeCloseTo(50.4);
   });
 });
 

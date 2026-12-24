@@ -1,6 +1,6 @@
 // Lo escrito a mano dentro de una ventana de notas: la hoja, si ya tiene tinta, y el lápiz que la
 // abre en Las notas. La misma pieza sirve para el pasaje, el capítulo y el cuaderno.
-import type { EnlaceEscrito, PaginaEscrita } from "./core/escritas";
+import { esCuadro, type EnlaceEscrito, type PaginaEscrita } from "./core/escritas";
 import type { Nota } from "./core/notas";
 import type { Escritas } from "./escritas";
 
@@ -64,9 +64,10 @@ export class HojaEscrita {
   }
 
   // El enlace ya se ve dibujado en la imagen. Encima solo va lo que responde al toque.
-  private zona({ enlaceId, izquierda, arriba, ancho, alto }: EnlaceEscrito) {
+  private zona({ enlaceId, izquierda, arriba, ancho, alto, forma }: EnlaceEscrito) {
     const zona = document.createElement("button");
     zona.className = "zona-enlace";
+    zona.classList.toggle("cuadro", esCuadro({ forma }));
     zona.dataset.enlace = enlaceId;
     zona.setAttribute("aria-label", "Ir a ese pasaje del libro");
     Object.assign(zona.style, {

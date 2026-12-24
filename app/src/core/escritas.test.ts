@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { prepararEntrada } from "./cuadernos";
 import {
-  crearEscrita, crearIndice, esDeLaNota, esSuHoja, etiqueta, idNotaGeneral, leerIndice, nombreDeCapitulo, paginasDeLaNota, paginasVisibles,
+  crearEscrita, crearIndice, esCuadro, esDeLaNota, esSuHoja, etiqueta, idNotaGeneral, leerIndice, nombreDeCapitulo, paginasDeLaNota, paginasVisibles,
   tieneTinta, type Escrita, type PaginaEscrita,
 } from "./escritas";
 import { crearEntradaCuaderno, crearMarcador, crearNotaCapitulo, crearSubrayado, estaVacia } from "./notas";
+import { tramosDeEnlace } from "./tramos";
 
 const libroId = "ab".repeat(32);
 const datos = { libroId, dispositivoId: "tablet" };
@@ -122,6 +123,47 @@ describe("la hoja de una entrada con enlace", () => {
     expect(paginasDeLaNota(copias, una).map(p => p.paginaId)).toEqual(["y"]);
     expect(paginasDeLaNota({ ...copias, paginas: copias.paginas.slice(0, 1) }, una).map(p => p.paginaId)).toEqual(["x"]);
     expect(paginasDeLaNota(hoja, crearEntradaCuaderno({ ...datos, id: idNotaGeneral(libroId) }))).toHaveLength(3);
+  });
+
+  it("con una cita y un cuadrito del mismo enlace, su página es la de la cita", async () => {
+    const una = entrada("libro");
+    const con = (id: string, forma?: "cita" | "cuadro"): PaginaEscrita => ({ ...pagina(id), enlaces: [{ ...enlace(una.id), ...(forma && { forma }) }] });
+    const base = await crearEscrita(una);
+    const suya = (...paginas: PaginaEscrita[]) => paginasDeLaNota({ ...base, paginas }, una).map(p => p.paginaId);
+    expect(suya(con("a", "cuadro"), con("b", "cita"))).toEqual(["b"]);
+    expect(suya(con("a", "cuadro"), con("b"))).toEqual(["b"]); // guardada antes de que hubiera formas
+    expect(suya(con("a", "cita"), con("b", "cuadro"))).toEqual(["a"]);
+    expect(suya(con("a", "cuadro"), con("b", "cuadro"))).toEqual(["a"]);
+  });
+
+  it("entre copias van antes las hojas activas que la papelera, y después cuenta la forma", async () => {
+    const una = entrada("libro");
+    const base = await crearEscrita(una);
+    const con = (id: string, estado: "activa" | "papelera", forma: "cita" | "cuadro"): PaginaEscrita =>
+      ({ ...pagina(id), estado, enlaces: [{ ...enlace(una.id), forma }] });
+    // De la que menos vale a la que más: al quitar la última, manda la anterior.
+    const paginas = [con("d", "papelera", "cuadro"), con("c", "papelera", "cita"), con("b", "activa", "cuadro"), con("a", "activa", "cita")];
+    // También con el cuaderno entero en la papelera, que es cuando la ficha enseña sus hojas borradas.
+    for (const estado of ["activa", "papelera"] as const) for (let n = 4; n > 0; n--) {
+      const hoja = { ...base, estado, paginas: paginas.slice(0, n) };
+      const suya = paginas[n - 1].paginaId;
+      expect(paginasDeLaNota(hoja, una).map(p => p.paginaId)).toEqual([suya]);
+      const visibles = paginasVisibles(hoja);
+      const ficha = tramosDeEnlace(visibles, una.id)[0]?.paginaId;
+      expect(ficha, estado + " " + suya).toBe(visibles.some(p => p.paginaId === suya) ? suya : undefined);
+    }
+  });
+
+  it("la forma viaja en el índice, y una desconocida no lo invalida", async () => {
+    const una = entrada("libro");
+    const { marca: _m, ...hoja } = { marca: "", ...await crearEscrita(una), paginas: [pagina("a", una.id)] };
+    const indice = JSON.parse(JSON.stringify(crearIndice("tablet", "2026-12-24T00:00:00.000Z", [hoja])));
+    expect(indice.schemaVersion).toBe(1); // la 0.11.0 lo sigue leyendo
+    for (const forma of ["cita", "cuadro", "nube", 7, null]) {
+      indice.registros[0].paginas[0].enlaces[0].forma = forma;
+      const leido = leerIndice(indice, "tablet").registros[0].paginas[0].enlaces![0];
+      expect(esCuadro(leido), String(forma)).toBe(forma === "cuadro");
+    }
   });
 
   it("los enlaces viajan en el índice, y uno que no cabe en la imagen lo invalida", async () => {

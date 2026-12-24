@@ -2,7 +2,7 @@
 // de un lado al otro, para lo tecleado y para lo escrito a mano (docs/cuadernos-enlazados.md).
 import { test, expect, type Page } from "@playwright/test";
 import { abrir, cajon, guardado, guardadoQuieto, irACapitulo, paginaLimpia, seleccionar, type Vista } from "./ayudas-cajon";
-import { enLasNotas, escribir, simulada, simularLasNotas, TABLET, volver } from "./ayudas-lasnotas";
+import { darForma, enLasNotas, escribir, simulada, simularLasNotas, TABLET, volver } from "./ayudas-lasnotas";
 import type { Nota } from "../src/core/notas";
 
 const globo = (page: Page) => page.locator("#globo-nota");
@@ -404,6 +404,48 @@ test.describe("a mano, en la tablet", () => {
     await expect(page.locator("#hoja-capitulo")).toBeVisible();
     await expect(page.locator("#aviso-escritas")).toBeHidden();
     expect((await guardadas(page)).map(n => [n.tipo, !!n.capituloCfi])).toEqual([["nota_libro", true]]);
+  });
+
+  test("la cita viaja con la letra que se está leyendo, solo si Las notas la sabe usar", async ({ page }) => {
+    const elegir = (id: string) => page.locator(`#panel-pagina [data-fuente="${id}"]`).dispatchEvent("click");
+    const pedir = async (cuantas: number) => {
+      await lapiz(page).click();
+      await expect.poll(async () => (await pedidas(page)).length).toBe(cuantas);
+      return (await pedidas(page))[cuantas - 1];
+    };
+    await notaNueva(page);
+    await destino(page, "libro").click();
+    expect(await pedir(1)).not.toHaveProperty("enlaceLetra");
+    await enLasNotas(page, s => { s.funciones = "enlaces,letra-cita"; });
+    expect((await pedir(2)).enlaceLetra).toBe("newsreader"); // la de partida también se dice
+    await elegir("literata");
+    expect((await pedir(3)).enlaceLetra).toBe("literata");
+    await destino(page, "suelta").click();
+    expect(await pedir(4)).not.toHaveProperty("enlaceLetra");
+  });
+
+  test("un enlace en cuadrito también lleva a su pasaje, y puede volver a ser cita", async ({ page }) => {
+    await enLasNotas(page, s => { s.funciones = "enlaces,enlace-cuadro"; });
+    await notaNueva(page);
+    await destino(page, "capitulo").click();
+    await lapiz(page).click();
+    await expect.poll(async () => (await pedidas(page)).length).toBe(1);
+    const { enlaceId } = (await pedidas(page))[0];
+    await escribir(page);
+    await volver(page);
+    const enlace = globo(page).locator(".zona-enlace");
+    await expect(enlace).toHaveCount(1);
+    await expect(enlace).not.toHaveClass(/cuadro/);
+    await darForma(page, enlaceId!, "cuadro");
+    await volver(page);
+    await expect(enlace).toHaveClass(/cuadro/);
+    await page.locator("#btn-ver-cuaderno").click();
+    await page.locator("#hoja-capitulo .zona-enlace.cuadro").click();
+    await expect(page.locator("#hoja-capitulo")).toBeHidden();
+    await darForma(page, enlaceId!, "cita");
+    await volver(page);
+    await expect(enlace).toHaveCount(1);
+    await expect(enlace).not.toHaveClass(/cuadro/);
   });
 
   test("con una versión de Las notas sin etiquetas, el cuaderno se abre como antes", async ({ page }) => {

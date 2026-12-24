@@ -264,6 +264,54 @@ test("cada nota de un cuaderno se ve en su pasaje: el símbolo en el libro y su 
   await expect(page.locator("#hoja-cuaderno")).toBeVisible();
 });
 
+/** Cambia la forma de un enlace en lo que este dispositivo tiene guardado. La imagen queda igual. */
+async function enCuadro(page: Page, entrada: string) {
+  await page.evaluate(entrada => new Promise<void>(listo => {
+    const bd = indexedDB.open("mi-lector");
+    bd.onsuccess = () => {
+      const tx = bd.result.transaction("datos", "readwrite");
+      const cursor = tx.objectStore("datos").openCursor(IDBKeyRange.bound("escrita:", "escrita:\uffff"));
+      cursor.onsuccess = () => {
+        const c = cursor.result;
+        if (!c) return;
+        for (const l of (c.value as Escrita).paginas.flatMap(p => p.enlaces ?? [])) if (l.enlaceId === entrada) l.forma = "cuadro";
+        c.update(c.value);
+        c.continue();
+      };
+      tx.oncomplete = () => { bd.result.close(); listo(); };
+    };
+  }), entrada);
+  await page.reload();
+  await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
+}
+
+test("un cuadrito enseña lo que lo rodea y no parte la nota donde está puesto", async ({ page }, info) => {
+  await conCuadernos(page);
+  await enCuadro(page, "e-tres");
+  const pez = await espina(page);
+  await expect(pez.locator('.simbolo[data-saltar="tres"]')).toHaveAttribute("aria-label", /^Nota del libro, escrita a mano/);
+  await pez.locator(".vertebra-zona").first().click();
+  // «dos» recupera lo que había debajo de «tres», y sigue en la otra página.
+  await pez.locator('[data-ficha="dos"]').click();
+  await expect(pez.locator(".desplegada canvas")).toHaveCount(2);
+  expect(await mirar(pez.locator(".desplegada canvas").first())).toEqual({ letra: true, etiqueta: true });
+  await pez.locator(".cerrar").click();
+
+  await pez.getByRole("button", { name: "Capítulo siguiente" }).click();
+  const ficha = pez.locator('[data-ficha="tres"]');
+  await expect(ficha.locator("canvas")).toHaveCount(1);
+  expect(await mirar(ficha.locator("canvas"))).toEqual({ letra: true, etiqueta: true });
+  await page.screenshot({ path: info.outputPath("cuadrito.png") });
+  // Desplegada es el mismo trozo, y no la nota entera.
+  await ficha.click();
+  await expect(pez.locator(".desplegada canvas")).toHaveCount(1);
+  const forma = await pez.locator(".desplegada canvas").evaluate((el: HTMLCanvasElement) => el.height / el.width);
+  expect(forma).toBeCloseTo(0.85, 1);
+  await pez.locator(".cerrar").click();
+  await pez.locator('[data-modo-cap="leer"]').click();
+  await expect(pez.locator(".leer .entrada canvas")).toHaveCount(1);
+});
+
 test("en el capítulo, la ficha enseña la letra y al desplegarla la hoja", async ({ page }, info) => {
   await conHojas(page);
   const pez = await espina(page);

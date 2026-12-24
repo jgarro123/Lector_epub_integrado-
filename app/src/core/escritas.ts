@@ -10,14 +10,24 @@ export const CONTRATO = 1;
 export type TipoEscrita = "general" | "capitulo" | "pasaje";
 export type EstadoEscrita = "activa" | "papelera";
 
-/** Una etiqueta dentro de la hoja que lleva a un pasaje del libro. Las medidas van de 0 a 1 de su imagen. */
+/**
+ * Cómo se ve un enlace en la hoja: la etiqueta con su cita, o un cuadrito con una flecha que Juan pone
+ * donde quiera (docs/espina-y-cuadernos.md §5.1).
+ */
+export type FormaEnlace = "cita" | "cuadro";
+
+/** Un enlace dentro de la hoja que lleva a un pasaje del libro. Las medidas van de 0 a 1 de su imagen. */
 export interface EnlaceEscrito {
   enlaceId: string; // el id de la entrada del cuaderno
   izquierda: number;
   arriba: number;
   ancho: number;
   alto: number;
+  forma?: FormaEnlace; // falta en lo guardado antes de que existieran los cuadritos
 }
+
+/** Lo que falte o no se conozca es una cita: así se lee lo que escriba una versión anterior o una más nueva. */
+export const esCuadro = (l: Pick<EnlaceEscrito, "forma">) => l.forma === "cuadro";
 
 export interface PaginaEscrita {
   paginaId: string;
@@ -90,20 +100,32 @@ export function esSuHoja(e: Omit<Escrita, "marca">, nota: Nota): boolean {
   return e.libroId === nota.libroId && (nota.capituloCfi ? e.tipo === "capitulo" && e.cfi === nota.capituloCfi : e.tipo === "general");
 }
 
+/** Los enlaces de una página, en el orden en que se leen. */
+export const enOrden = (enlaces: readonly EnlaceEscrito[] = []) =>
+  [...enlaces].sort((a, b) => a.arriba - b.arriba || a.izquierda - b.izquierda);
+
 /**
- * De esa hoja, lo que es de la nota. De una entrada enlazada, la página de su enlace. En Las notas se
- * puede copiar la etiqueta: entonces vale la primera que no esté en la papelera, la misma que abre el lápiz.
+ * Dónde está el enlace de una entrada. Puede tener copias, y Las notas elige igual: primero las hojas
+ * activas y después la papelera; en cada una, la primera cita, porque debajo de ella se escribe, y si no
+ * hay, el primer cuadrito. De aquí salen su ficha y la página que se considera suya.
  */
+export function buscarEnlace(paginas: readonly Pick<PaginaEscrita, "enlaces" | "estado">[], enlaceId: string) {
+  const suyos = paginas.flatMap((p, pagina) =>
+    enOrden(p.enlaces).filter(l => l.enlaceId === enlaceId).map(enlace => ({ pagina, enlace, activa: p.estado === "activa" })));
+  const primero = (candidatos: typeof suyos) => candidatos.find(s => !esCuadro(s.enlace)) ?? candidatos[0];
+  return primero(suyos.filter(s => s.activa)) ?? primero(suyos);
+}
+
+/** De esa hoja, lo que es de la nota. De una entrada enlazada, la página de su enlace. */
 export function paginasDeLaNota<P extends PaginaEscrita>(e: Omit<Escrita, "marca" | "paginas"> & { paginas: P[] }, nota: Nota): P[] {
   if (!esSuHoja(e, nota)) return [];
   if (!esEntradaEnlazada(nota)) return e.paginas;
-  const suyas = e.paginas.filter(p => p.enlaces?.some(l => l.enlaceId === nota.id));
-  const pagina = suyas.find(p => p.estado === "activa") ?? suyas[0];
-  return pagina ? [pagina] : [];
+  const suyo = buscarEnlace(e.paginas, nota.id);
+  return suyo ? [e.paginas[suyo.pagina]] : [];
 }
 
 /** Las páginas que se muestran: con algo escrito y fuera de la papelera. */
-export function paginasVisibles(e: Pick<Escrita, "estado" | "paginas">): PaginaEscrita[] {
+export function paginasVisibles<P extends PaginaEscrita>(e: { estado: EstadoEscrita; paginas: P[] }): P[] {
   // Con el cuaderno entero en la papelera se siguen viendo: podrían ser la única copia a mano.
   return e.paginas.filter(p => p.escrita && (p.estado === "activa" || e.estado === "papelera"));
 }
@@ -133,7 +155,7 @@ export const autorDeIndice = (ruta: string) => /^escritas\/([a-zA-Z0-9_-]+)\.jso
 
 export class IndiceMasNuevo extends Error {}
 
-/** Una zona que no cabe en su imagen no se podría tocar donde se ve. */
+/** Una zona que no cabe en su imagen no se podría tocar donde se ve. Su `forma` nunca es motivo para rechazarla. */
 export function enlaceValido(l: EnlaceEscrito): boolean {
   const medida = (v: unknown) => typeof v === "number" && v >= 0 && v <= 1;
   return VALIDO.test(l?.enlaceId) && medida(l.izquierda) && medida(l.arriba) && medida(l.ancho) && medida(l.alto);

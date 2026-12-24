@@ -19,6 +19,8 @@ const REINTENTOS = 6;
 // Las funciones de Las notas que MI lector sabe aprovechar.
 const ENLACES = "enlaces"; // hace falta para escribir en un cuaderno
 const CITA_COMPLETA = "cita-completa"; // admite 2000 letras en la etiqueta de un enlace, y no 300
+const LETRA_CITA = "letra-cita"; // sabe escribir la cita con la letra del libro
+const ENLACE_CUADRO = "enlace-cuadro"; // dice la forma de cada enlace
 
 export class Escritas {
   private porId = new Map<string, Escrita>();
@@ -174,8 +176,8 @@ export class Escritas {
     }
   }
 
-  /** Abre la hoja de esa nota. `enlaceTexto` va entero: aquí se sabe cuánto cabe. La anota ANTES de salir: Android puede cerrar MI lector mientras se escribe. */
-  async abrir(nota: Nota, etiquetas: Pick<Peticion, "libro" | "nombre" | "cita" | "enlaceTexto">): Promise<EstadoLasNotas> {
+  /** Abre la hoja de esa nota. `enlaceTexto` va entero y `enlaceLetra` siempre: aquí se sabe cuánto cabe y qué se entiende. La anota ANTES de salir: Android puede cerrar MI lector mientras se escribe. */
+  async abrir(nota: Nota, { enlaceTexto, enlaceLetra, ...etiquetas }: Pick<Peticion, "libro" | "nombre" | "cita" | "enlaceTexto" | "enlaceLetra">): Promise<EstadoLasNotas> {
     if (!this.puente) return "error";
     await this.lista;
     let e = this.de(nota);
@@ -189,7 +191,8 @@ export class Escritas {
     const yaVista = vista || this.deOtros(nota).some(tieneTinta);
     // Una cita más larga de lo que admite no se rechaza: se corta y termina en «…».
     const enlace = esEntradaEnlazada(nota) ? {
-      enlaceId: nota.id, enlaceTexto: etiqueta(etiquetas.enlaceTexto, this.funciones.has(CITA_COMPLETA) ? 2000 : 300, "Pasaje"),
+      enlaceId: nota.id, enlaceTexto: etiqueta(enlaceTexto, this.funciones.has(CITA_COMPLETA) ? 2000 : 300, "Pasaje"),
+      ...(enlaceLetra && this.funciones.has(LETRA_CITA) && { enlaceLetra }),
     } : {};
     // Va en cada petición: así también la reciben las carpetas creadas antes de que existiera.
     const portada = await cargarLibro(libroId).then(libro => libro?.portada)
@@ -244,7 +247,7 @@ export class Escritas {
     let ocupada = false;
     for (const leido of leidos) {
       const e = this.porId.get(leido.cuadernoId);
-      if (!e || (e.vista && e.marca === leido.marca && e.estado === leido.estado)) continue;
+      if (!e || (e.vista && e.marca === leido.marca && e.estado === leido.estado && !this.faltaForma(e))) continue;
       try {
         ocupada = await this.copiar(puente, e, leido) || ocupada;
         cambio = true;
@@ -256,6 +259,12 @@ export class Escritas {
     }
     if (cambio) this.alCambiar();
     return ocupada;
+  }
+
+  // Lo leído antes de que existieran los cuadritos no dice la forma, y la marca del cuaderno no cambió:
+  // sin esto no se volvería a mirar. Al releerlo, todos sus enlaces quedan con una, así que pasa una vez.
+  private faltaForma(e: Escrita) {
+    return this.funciones.has(ENLACE_CUADRO) && e.paginas.some(p => p.enlaces?.some(l => !l.forma));
   }
 
   // Si MI lector se reinstaló, Las notas todavía conoce sus hojas: se vuelven a unir a sus notas.
@@ -308,7 +317,11 @@ export class Escritas {
       paginas.push({ paginaId, marca, escrita, estado, ...conSuyos });
     }
     // Las que ya no aparecen se conservan al final. Solo la papelera significa que se borró.
-    paginas.push(...[...antes.values()].filter(p => p.escrita));
+    // Nadie dirá ya la forma de sus enlaces: son citas, como todo lo que no la dice. Si se quedaran sin
+    // ella, este cuaderno se releería en cada vuelta.
+    const conForma = !!enlaces && this.funciones.has(ENLACE_CUADRO);
+    paginas.push(...[...antes.values()].filter(p => p.escrita).map(p =>
+      conForma && p.enlaces ? { ...p, enlaces: p.enlaces.map(l => ({ ...l, forma: l.forma ?? "cita" as const })) } : p));
     // Sin la marca del cuaderno, la próxima lectura vuelve a intentarlo.
     const nueva: Escrita = { ...e, vista: true, estado: leido.estado, marca: completa ? leido.marca : undefined, paginas };
     // Primero la nota: si la app se cierra justo aquí, la próxima lectura repite las dos cosas.
@@ -321,8 +334,12 @@ export class Escritas {
   private async leerEnlaces(puente: LasNotas, cuadernoId: string) {
     try {
       const porPagina = new Map<string, EnlaceEscrito[]>();
-      for (const { paginaId, enlaceId, izquierda, arriba, ancho, alto } of await puente.enlaces(cuadernoId)) {
-        const enlace = { enlaceId, izquierda, arriba, ancho, alto };
+      const conForma = this.funciones.has(ENLACE_CUADRO);
+      for (const { paginaId, enlaceId, izquierda, arriba, ancho, alto, forma } of await puente.enlaces(cuadernoId)) {
+        // Una forma que no se conoce es una cita, y se apunta: así no se vuelve a preguntar por ella.
+        const enlace: EnlaceEscrito = {
+          enlaceId, izquierda, arriba, ancho, alto, ...(conForma && { forma: forma === "cuadro" ? "cuadro" : "cita" }),
+        };
         if (enlaceValido(enlace)) porPagina.set(paginaId, [...porPagina.get(paginaId) ?? [], enlace]);
       }
       return porPagina;
