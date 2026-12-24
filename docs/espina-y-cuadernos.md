@@ -25,6 +25,7 @@ Las fichas a mano de hoy gustan: **se quedan como están**, con el desvanecido d
 - Si no hay otra en esa página, sigue hasta el final y continúa en las páginas siguientes hasta la próxima etiqueta. La ficha enseña el comienzo. «Leer» y la ficha desplegada enseñan el tramo completo.
 - **Una raya que Juan trace a mano nunca cambia los límites.** Mover la etiqueta sí los mueve.
 - Con copias del mismo enlace, la entrada empieza en la primera; todas cuentan como límite.
+- Todo esto vale para las etiquetas con cita. Un enlace en forma de cuadrito no es límite: §5.1.
 - Dentro del tramo se usa el recorte actual (`zonaConTinta`, `recortarHoja`). Sin tinta en el tramo, la ficha no inventa nada: queda la cita.
 - La clave de lo ya recortado incluye los límites: mover una etiqueta vecina cambia el recorte.
 - Sirve para lo ya escrito, porque esas etiquetas ya existen.
@@ -83,6 +84,27 @@ Acordado entre las dos apps el 2026-12-23. Quita algo del cuaderno, así que pri
 - Se ve igual en la pantalla, en el PDF, en el SVG y en la imagen que lee MI lector.
 - El límite de `enlaceTexto` sube de 300 a 2000 caracteres. Las notas lo anuncia con `cita-completa` en `funciones`; sin eso, MI lector sigue enviando 300. El contrato sigue siendo 1.
 
+### 5.1 Dos formatos de enlace: cita y cuadrito (las dos)
+
+Aprobado por Juan el 2026-12-24, en el chat de Las notas. El contrato sigue siendo 1.
+
+Un enlace se puede ver como **cita** (la etiqueta de siempre, ahora con fondo blanco, más pequeña y con la letra del libro) o como **cuadrito**: una flecha sin cita, que Juan pone en cualquier parte de la hoja, por ejemplo sobre un punto de una imagen. Los nuevos llegan siempre como cita. El cambio se hace en Las notas y es reversible.
+
+**La letra**
+- `ABRIR_NOTA` lleva el dato opcional `enlaceLetra`, solo junto a `enlaceId` y `enlaceTexto`: el id de `catalogo-fuentes.ts` con que se lee en este dispositivo en ese momento.
+- MI lector siempre lee con una de las 11, nunca con la del EPUB: si Las notas anuncia `letra-cita` en `funciones`, se manda siempre. Sin ese anuncio, nunca.
+- Un id que Las notas no conozca no impide abrir la nota: usa su letra de siempre. Quien añada una letra al catálogo avisa a Las notas.
+
+**El cuadrito**
+- La consulta de enlaces añade la columna `forma`: `cita` o `cuadro`. Se anuncia con `enlace-cuadro`. Si falta la columna, o el valor es desconocido, es `cita`; nunca un motivo para rechazar el enlace, la hoja o el índice.
+- **Un cuadrito no es límite.** Ni empieza ni termina el tramo de otra nota, ni la parte que va antes de la primera etiqueta.
+- **Su ficha enseña la hoja alrededor de él**, centrada en el cuadrito y sin salirse de la página. No pasa de la cita anterior ni de la siguiente, salvo que esté encima de una de ellas. Es un solo recorte, también en «Leer» y en la ficha desplegada: no repite entera la nota donde está puesto.
+- **Con copias del mismo enlace manda la primera `cita`**, para la ficha y para la página que se considera suya. Si todas son cuadritos, la primera.
+- La forma entra en la clave de lo recortado.
+- Se guarda y viaja en el índice como un dato opcional del enlace, sin subir `schemaVersion`. La 0.11.0 lo ignora y lee el resto: allí el cuadrito corta como una cita, sin perder nada.
+- **Al actualizar MI lector, la forma de lo ya leído falta** y la marca del cuaderno no ha cambiado, así que no se volvería a leer. La primera vez que Las notas anuncie `enlace-cuadro` hay que releer los enlaces ya guardados sin forma. Una sola vez: una página que Las notas ya no muestra no puede provocar relecturas sin fin.
+- Lo escrito debajo de una cita que se convierte en cuadrito pasa a ser de la nota anterior, porque ya no hay límite. Volver a mostrar la cita lo devuelve a su sitio.
+
 ## 6. Pruebas que no pueden faltar
 
 - Dos y tres entradas en una página; una que sigue en la siguiente; etiquetas de capítulos distintos mezcladas; copias; una etiqueta movida; una raya trazada a mano entre dos notas.
@@ -91,3 +113,6 @@ Acordado entre las dos apps el 2026-12-23. Quita algo del cuaderno, así que pri
 - Abrir el cuaderno para mirar no crea entradas. Una nota nueva sí, con su lugar.
 - Las notas con y sin `cita-completa`; citas de 1, 300, 301 y 2000 caracteres.
 - Índices de una versión anterior, sin enlaces en las páginas.
+- Un cuadrito entre dos notas, antes de la primera etiqueta y encima de una cita; una copia cita y otra cuadrito, en ese orden y en el contrario; cambiar la forma cambia el recorte.
+- Sin columna `forma` y con un valor desconocido. Un índice de la 0.11.0 y uno nuevo. Hojas guardadas sin forma que se releen una sola vez.
+- `enlaceLetra` solo con `letra-cita`, y la letra que se está usando en ese momento.
