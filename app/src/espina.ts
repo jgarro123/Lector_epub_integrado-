@@ -61,6 +61,11 @@ export class Espina {
       } else if ((ev.key === "Enter" || ev.key === " ") && destino.matches('[role="button"]')) {
         ev.preventDefault();
         destino.click();
+      } else if (this.capitulo && ["ArrowLeft", "ArrowRight"].includes(ev.key) &&
+          (ev.shiftKey || this.relato || destino.closest(".paso-cap"))) {
+        // Sin Mayús, en «Espina» las flechas mueven el dibujo, salvo desde los propios botones.
+        ev.preventDefault();
+        this.pasar(ev.key === "ArrowLeft" ? -1 : 1);
       } else if (this.vista && ["+", "=", "-", "0"].includes(ev.key)) {
         ev.preventDefault();
         const { el, zoom } = this.vista;
@@ -165,6 +170,21 @@ export class Espina {
     this.lienzo.querySelector<HTMLElement>(`.vertebra-zona[data-abrir="${indice}"]`)?.focus();
   }
 
+  /** Al capítulo de al lado, tenga notas o no. «Atrás» sigue llevando a todo el libro. */
+  private pasar(paso: number) {
+    const otro = this.capitulo && this.libro?.capitulos[this.capitulo.i + paso];
+    if (!otro) return;
+    this.capitulo = otro;
+    // Con varios toques seguidos, lo de los capítulos ya pasados no debe retrasar ni tapar al último.
+    this.reiniciarMedidas();
+    this.letra.olvidarPendientes();
+    this.dibujar();
+    this.sitioCapitulo = undefined; // se empieza por el principio
+    const botones = this.lienzo.querySelectorAll<HTMLButtonElement>(".paso-cap button");
+    const mismo = botones[paso < 0 ? 0 : 1];
+    (mismo.disabled ? botones[paso < 0 ? 1 : 0] : mismo).focus();
+  }
+
   private tocar(el: Element) {
     if (el.closest(".volver-cajon")) return this.cerrar();
     if (el.closest(".girar")) {
@@ -185,6 +205,8 @@ export class Espina {
       this.lienzo.querySelector<HTMLElement>(".mini")?.focus();
       return;
     }
+    const paso = el.closest<HTMLElement>("[data-paso]")?.dataset.paso;
+    if (paso) return this.pasar(Number(paso));
     const modo = el.closest<HTMLElement>("[data-modo-cap]")?.dataset.modoCap;
     if (modo) {
       this.relato = modo === "leer";
@@ -232,6 +254,11 @@ export class Espina {
         <div class="modo-cap" role="group" aria-label="Vista del capítulo">
           <button data-modo-cap="espina" aria-pressed="${!this.relato}" class="${this.relato ? "" : "activo"}">Espina</button>
           <button data-modo-cap="leer" aria-pressed="${this.relato}" class="${this.relato ? "activo" : ""}">Leer</button>
+        </div>
+        <div class="paso-cap" role="group" aria-label="Pasar de capítulo">
+          <button data-paso="-1" aria-label="Capítulo anterior" title="Capítulo anterior (Mayús + ←)"${c.i ? "" : " disabled"}>‹</button>
+          <span aria-hidden="true">${c.romano}</span>
+          <button data-paso="1" aria-label="Capítulo siguiente" title="Capítulo siguiente (Mayús + →)"${c.i < libro.capitulos.length - 1 ? "" : " disabled"}>›</button>
         </div>
       </div>
       <div class="preparando" role="status">Abriendo capítulo…</div>`;

@@ -1566,6 +1566,11 @@ body:has(#hoja-busqueda:not([hidden])) #volver-salto { visibility: hidden; }
 #espina .modo-cap { display: inline-flex; border: 1.5px solid var(--tinta); background: var(--papel); }
 #espina .modo-cap button { font: inherit; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--tenue); background: none; border: 0; padding: 4px 10px; cursor: pointer; }
 #espina .modo-cap button.activo { background: var(--tinta); color: var(--papel); }
+/* PROVISIONAL · pasar de capítulo (docs/espina-y-cuadernos.md §4). El número tiene ancho fijo: los botones no se mueven. */
+#espina .paso-cap { display: inline-flex; align-items: center; background: var(--papel); }
+#espina .paso-cap button { min-width: 48px; min-height: 48px; margin-block: -10px; padding: 0; font: 26px/1 var(--letra-pagina); color: var(--tinta); background: none; border: 0; box-shadow: none; cursor: pointer; touch-action: manipulation; }
+#espina .paso-cap button:disabled { opacity: .25; cursor: default; }
+#espina .paso-cap span { width: 58px; text-align: center; font: 11px var(--letra-archivo); letter-spacing: .06em; }
 #espina .titulo-cap { position: absolute; font-family: var(--letra-pagina); font-size: 30px; line-height: 1; color: var(--tinta); pointer-events: none; }
 #espina .titulo-cap small { display: block; font-family: var(--letra-archivo); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); margin-bottom: 4px; }
 #espina .tel .titulo-cap { font-size: 22px; }

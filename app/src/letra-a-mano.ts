@@ -59,6 +59,11 @@ export class LetraAMano {
     }
   }
 
+  /** Deja de recortar lo que ya no se va a ver. Lo que está hecho se conserva. */
+  olvidarPendientes() {
+    this.enCurso.clear();
+  }
+
   vaciar() {
     this.listas.clear();
     this.enCurso.clear();

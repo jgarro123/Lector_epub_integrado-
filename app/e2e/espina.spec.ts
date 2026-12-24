@@ -413,3 +413,58 @@ test("en el PC, Ctrl + rueda, las teclas y el doble clic acercan y alejan", asyn
   await page.mouse.dblclick(60, 700);
   await expect.poll(largo).toBe(lectura);
 });
+
+test("anterior y siguiente recorren todos los capítulos sin salir, con el ratón y con el teclado", async ({ page }) => {
+  await abrir(page);
+  await seleccionar(page);
+  await page.locator("#colores-seleccion button").first().click();
+  await expect(page.locator(".regla-marca")).toHaveCount(1);
+  const antes = await guardadoQuieto(page);
+  await espina(page);
+  const pez = page.locator("#espina");
+  await pez.locator(".vertebra-zona").first().click();
+  const anterior = pez.getByRole("button", { name: "Capítulo anterior" });
+  const siguiente = pez.getByRole("button", { name: "Capítulo siguiente" });
+  const titulo = pez.locator(".titulo-cap");
+  await expect(titulo).toHaveText("CapítuloI");
+  await expect(anterior).toBeDisabled();
+  const sitio = await siguiente.boundingBox();
+
+  // La ficha desplegada se cierra, y el capítulo sin notas también se visita.
+  await pez.locator("[data-ficha]").click();
+  await expect(pez.locator(".desplegada")).toBeVisible();
+  await siguiente.click();
+  await expect(titulo).toHaveText("CapítuloII");
+  await expect(pez.locator(".desplegada, [data-ficha]")).toHaveCount(0);
+  expect(await siguiente.boundingBox()).toEqual(sitio);
+  await siguiente.click();
+  await expect(titulo).toHaveText("CapítuloIII");
+  await expect(siguiente).toBeDisabled();
+  expect(await siguiente.boundingBox()).toEqual(sitio);
+  await expect(anterior).toBeFocused();
+
+  // Varios toques en el mismo instante: solo queda el último, con su propia medición.
+  await pez.locator(".paso-cap").evaluate(() => {
+    for (let i = 0; i < 2; i++) document.querySelector<HTMLElement>('#espina [data-paso="-1"]')!.click();
+  });
+  await expect(pez.locator("[data-ficha]")).toHaveCount(1);
+  await expect(titulo).toHaveText("CapítuloI");
+  await expect(pez.locator(".lamina")).toHaveCount(1);
+  await expect(pez.locator(".preparando")).toHaveCount(0);
+
+  // «Leer» se conserva al pasar. Allí bastan las flechas.
+  await pez.locator('[data-modo-cap="leer"]').click();
+  await expect(pez.locator(".leer .entrada")).toHaveCount(1);
+  await page.keyboard.press("ArrowRight");
+  await expect(pez.locator(".leer h2")).toHaveText("Capítulo 2");
+  await pez.locator('[data-modo-cap="espina"]').click();
+  await expect(titulo).toHaveText("CapítuloII");
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(titulo).toHaveText("CapítuloIII");
+  // Atrás no repasa lo visto: vuelve al libro entero, y ahí sigue el avance de siempre.
+  await page.keyboard.press("Escape");
+  await expect(pez.locator(".pez")).toBeVisible();
+  await expect(pez.locator(".paso-cap")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  expect((await guardado(page)).progreso.cfi).toBe(antes.progreso.cfi);
+});
