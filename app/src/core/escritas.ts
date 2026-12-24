@@ -105,27 +105,23 @@ export const enOrden = (enlaces: readonly EnlaceEscrito[] = []) =>
   [...enlaces].sort((a, b) => a.arriba - b.arriba || a.izquierda - b.izquierda);
 
 /**
- * Dónde está el enlace de una entrada. Puede tener copias: manda la primera cita, porque debajo de ella
- * se escribe. Si todas son cuadritos, el primero. De aquí salen su ficha y la página que se considera suya.
+ * Dónde está el enlace de una entrada. Puede tener copias, y Las notas elige igual: primero las hojas
+ * activas y después la papelera; en cada una, la primera cita, porque debajo de ella se escribe, y si no
+ * hay, el primer cuadrito. De aquí salen su ficha y la página que se considera suya.
  */
-export function buscarEnlace(paginas: readonly Pick<PaginaEscrita, "enlaces">[], enlaceId: string) {
+export function buscarEnlace(paginas: readonly Pick<PaginaEscrita, "enlaces" | "estado">[], enlaceId: string) {
   const suyos = paginas.flatMap((p, pagina) =>
-    enOrden(p.enlaces).filter(l => l.enlaceId === enlaceId).map(enlace => ({ pagina, enlace })));
-  return suyos.find(s => !esCuadro(s.enlace)) ?? suyos[0];
+    enOrden(p.enlaces).filter(l => l.enlaceId === enlaceId).map(enlace => ({ pagina, enlace, activa: p.estado === "activa" })));
+  const primero = (candidatos: typeof suyos) => candidatos.find(s => !esCuadro(s.enlace)) ?? candidatos[0];
+  return primero(suyos.filter(s => s.activa)) ?? primero(suyos);
 }
 
-/**
- * De esa hoja, lo que es de la nota. De una entrada enlazada, la página de su enlace, y antes una que se
- * vea que una de la papelera.
- */
+/** De esa hoja, lo que es de la nota. De una entrada enlazada, la página de su enlace. */
 export function paginasDeLaNota<P extends PaginaEscrita>(e: Omit<Escrita, "marca" | "paginas"> & { paginas: P[] }, nota: Nota): P[] {
   if (!esSuHoja(e, nota)) return [];
   if (!esEntradaEnlazada(nota)) return e.paginas;
-  for (const paginas of [paginasVisibles(e), e.paginas]) {
-    const suyo = buscarEnlace(paginas, nota.id);
-    if (suyo) return [paginas[suyo.pagina]];
-  }
-  return [];
+  const suyo = buscarEnlace(e.paginas, nota.id);
+  return suyo ? [e.paginas[suyo.pagina]] : [];
 }
 
 /** Las páginas que se muestran: con algo escrito y fuera de la papelera. */

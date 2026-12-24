@@ -17,7 +17,7 @@ export interface TramoEscrito {
   cuadro?: Zona;
 }
 
-type Pagina = Pick<PaginaEscrita, "paginaId" | "marca" | "enlaces">;
+type Pagina = Pick<PaginaEscrita, "paginaId" | "marca" | "estado" | "enlaces">;
 
 const IGUAL = 0.005; // dos medidas que se diferencian en menos están a la misma altura
 

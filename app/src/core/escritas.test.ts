@@ -5,6 +5,7 @@ import {
   tieneTinta, type Escrita, type PaginaEscrita,
 } from "./escritas";
 import { crearEntradaCuaderno, crearMarcador, crearNotaCapitulo, crearSubrayado, estaVacia } from "./notas";
+import { tramosDeEnlace } from "./tramos";
 
 const libroId = "ab".repeat(32);
 const datos = { libroId, dispositivoId: "tablet" };
@@ -133,8 +134,24 @@ describe("la hoja de una entrada con enlace", () => {
     expect(suya(con("a", "cuadro"), con("b"))).toEqual(["b"]); // guardada antes de que hubiera formas
     expect(suya(con("a", "cita"), con("b", "cuadro"))).toEqual(["a"]);
     expect(suya(con("a", "cuadro"), con("b", "cuadro"))).toEqual(["a"]);
-    // Un cuadrito que se ve vale más que una cita en la papelera: es lo que enseña su ficha.
-    expect(suya(con("a", "cuadro"), { ...con("b", "cita"), estado: "papelera" })).toEqual(["a"]);
+  });
+
+  it("entre copias van antes las hojas activas que la papelera, y después cuenta la forma", async () => {
+    const una = entrada("libro");
+    const base = await crearEscrita(una);
+    const con = (id: string, estado: "activa" | "papelera", forma: "cita" | "cuadro"): PaginaEscrita =>
+      ({ ...pagina(id), estado, enlaces: [{ ...enlace(una.id), forma }] });
+    // De la que menos vale a la que más: al quitar la última, manda la anterior.
+    const paginas = [con("d", "papelera", "cuadro"), con("c", "papelera", "cita"), con("b", "activa", "cuadro"), con("a", "activa", "cita")];
+    // También con el cuaderno entero en la papelera, que es cuando la ficha enseña sus hojas borradas.
+    for (const estado of ["activa", "papelera"] as const) for (let n = 4; n > 0; n--) {
+      const hoja = { ...base, estado, paginas: paginas.slice(0, n) };
+      const suya = paginas[n - 1].paginaId;
+      expect(paginasDeLaNota(hoja, una).map(p => p.paginaId)).toEqual([suya]);
+      const visibles = paginasVisibles(hoja);
+      const ficha = tramosDeEnlace(visibles, una.id)[0]?.paginaId;
+      expect(ficha, estado + " " + suya).toBe(visibles.some(p => p.paginaId === suya) ? suya : undefined);
+    }
   });
 
   it("la forma viaja en el índice, y una desconocida no lo invalida", async () => {

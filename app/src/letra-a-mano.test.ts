@@ -6,7 +6,7 @@ describe("el nombre de lo ya recortado", () => {
   const enlace = (enlaceId: string, arriba: number, forma: "cita" | "cuadro") =>
     ({ enlaceId, izquierda: 0.1, arriba, ancho: 0.05, alto: 0.05, forma });
   const clave = (una: "cita" | "cuadro", dos: "cita" | "cuadro") => claveDeRecorte("n", "ficha", tramosDeEnlace(
-    [{ paginaId: "p", marca: "m", enlaces: [enlace("uno", 0.2, una), enlace("dos", 0.6, dos)] }], "uno"));
+    [{ paginaId: "p", marca: "m", estado: "activa", enlaces: [enlace("uno", 0.2, una), enlace("dos", 0.6, dos)] }], "uno"));
 
   it("cambia con la forma de su enlace y con la del vecino, aunque la imagen sea la misma", () => {
     const todas = [clave("cita", "cita"), clave("cuadro", "cita"), clave("cita", "cuadro"), clave("cuadro", "cuadro")];
