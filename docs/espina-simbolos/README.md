@@ -1,6 +1,8 @@
 # Símbolos de lo escrito a mano y paso de capítulo en la espina
 
-Propuesta de diseño para §1 y §4 de `docs/espina-y-cuadernos.md` (2026-12-23). Falta que Juan la vea.
+Propuesta de diseño para §1 y §4 de `docs/espina-y-cuadernos.md` (2026-12-23).
+
+**Cambio de Juan, 2026-12-24:** la gota pasa a ser un lápiz inclinado, solo su borde. Lo vigente está en `app/src/simbolos-espina.ts`; lo de abajo y el prototipo muestran la propuesta original.
 
 **Verla:** `prototipo.html`, servido desde la raíz del repositorio (`python -m http.server 4311` y `/docs/espina-simbolos/prototipo.html`). Es la espina de verdad con estos cambios y un libro inventado; no hay nada redibujado aparte. Casos: libro normal, notas muy juntas y 52 capítulos, en claro y oscuro.
 

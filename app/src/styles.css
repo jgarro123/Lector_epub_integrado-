@@ -1652,6 +1652,8 @@ html[data-modo="oscuro"] #espina :is(.corte-ficha, .corte-leer) canvas[data-pape
 }
 #espina .tel svg.mano { width: var(--lado-mano, 13px); height: var(--lado-mano, 13px); }
 #espina svg.mano .contorno { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+#espina svg.mano .lapiz { stroke-width: 1.25; stroke-linecap: round; }
+#espina svg.mano .lapiz.menor { stroke-width: 1; }
 
 /* En la punta de su barra. El botón es mucho mayor que el dibujo: llega desde la barra hasta las fichas. */
 #espina .simbolo {

@@ -312,7 +312,7 @@ Recorrido de la app con la navegación, el cajón, la espina y la lupa de Codex 
 
 ## 11. Lo escrito a mano en la espina (propuesta, 2026-12-23)
 
-En la vista general, tres símbolos en lugar de recortes: **la gota dice «a mano» y lo que la rodea dice dónde** (sola, suelta; en una ficha con pestaña, del capítulo; calada en un libro abierto, del libro). De la espina hacia fuera, cada cosa tiene su franja: barra, símbolo, rótulo y ficha. En el capítulo, las flechas de anterior y siguiente abrazan «Todo el libro». Dibujos, medidas y prototipo: `docs/espina-simbolos/README.md`. Falta que Juan la vea.
+En la vista general, tres símbolos en lugar de recortes: **un lápiz inclinado, solo su borde y sin relleno, dice «a mano», y lo que lo rodea dice dónde** (solo, suelta; en una ficha con pestaña, del capítulo; calado en un libro abierto, del libro). Al principio era una gota de tinta; Juan pidió el lápiz el 2026-12-24. De la espina hacia fuera, cada cosa tiene su franja: barra, símbolo, rótulo y ficha. En el capítulo, las flechas de anterior y siguiente abrazan «Todo el libro». Dibujos, medidas y prototipo: `docs/espina-simbolos/README.md`. Falta que Juan la vea.
 
 ## El águila de «Leyendo ahora» (Juan, 2026-12-23)
 

@@ -9,6 +9,13 @@ describe("los símbolos de lo escrito a mano", () => {
     for (const d of dibujos) expect(d).not.toMatch(/(fill|stroke)="(?!none)/);
   });
 
+  it("la nota suelta es un lápiz de solo borde", () => {
+    const caja = document.createElement("div");
+    caja.innerHTML = simbolo("suelta");
+    // «contorno» es lo que los estilos dejan sin relleno.
+    expect([...caja.querySelectorAll("path")].map(p => p.getAttribute("class"))).toEqual(["contorno lapiz"]);
+  });
+
   it("dicen dónde vive la nota y, con una cita larga, solo su comienzo", () => {
     expect(DESTINOS.map(lugar => nombreDeMano(lugar))).toEqual([
       "Nota suelta, escrita a mano", "Nota del capítulo, escrita a mano", "Nota del libro, escrita a mano"]);
