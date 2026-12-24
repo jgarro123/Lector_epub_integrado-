@@ -562,7 +562,8 @@ async function arrancar() {
   }
   // Los libros añadidos con la v0.2.0 aún no tienen color: se calcula una sola vez.
   await completarColores(colorDePortada).catch((error) => console.error("No se pudo dar color a los libros", error));
-  void completarRecuerdos().catch((error) => console.error("No se pudo recuperar qué libros se quitaron", error));
+  // Si la historia ya se abrió, los nombres que se recuperen aparecen en ella.
+  void completarRecuerdos().then(() => historia.actualizar()).catch((error) => console.error("No se pudo recuperar qué libros se quitaron", error));
 
   const vuelta = await escritas.recogerVuelta();
   void escritas.refrescar();

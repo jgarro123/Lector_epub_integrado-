@@ -41,6 +41,7 @@ export class PantallaHistoria {
   private quieto = matchMedia("(prefers-reduced-motion: reduce)");
   private h?: Historia;
   private resumen = "";
+  private cargando: Promise<void> = Promise.resolve(); // la primera lectura, al entrar
   private abriendo?: string; // el libro cuya espina se está preparando
   private esperaGirar?: ReturnType<typeof setTimeout>;
 
@@ -117,7 +118,7 @@ export class PantallaHistoria {
     tenderLamina(this.dialogo, this.lamina);
     this.medida.empezar();
     try {
-      await this.leerLoGuardado();
+      await (this.cargando = this.leerLoGuardado());
     } catch (error) {
       console.error("No se pudo leer la historia", error);
       this.lienzo.innerHTML = '<p class="preparando" role="status">No se pudo leer tu historia. Vuelve a intentarlo.</p>';
@@ -130,6 +131,8 @@ export class PantallaHistoria {
 
   /** Llegaron cambios (otro dispositivo, un libro quitado). Solo se redibuja si cambia algo que se vea. */
   async actualizar() {
+    // Lo que llega mientras se lee por primera vez puede no haber entrado en esa lectura.
+    await this.cargando.catch(() => undefined);
     if (!this.abierta || !this.h) return;
     const antes = this.resumen;
     await this.leerLoGuardado();

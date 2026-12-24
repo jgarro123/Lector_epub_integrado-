@@ -230,6 +230,29 @@ test("un libro quitado conserva su nombre y otro del que no queda nada sale sin 
   await expect(aviso).toContainText("Lo que escribiste en él sigue guardado");
 });
 
+test("un libro quitado con una versión anterior recupera su nombre aunque la historia ya esté abierta", async ({ page }) => {
+  await sembrarHistoria(page, [{ titulo: "", leido: [6, 5, 4], sinFicha: true }]);
+  await abrirHistoria(page);
+  await expect(portada(page, "Un libro que ya no está aquí")).toBeVisible();
+  // Entonces no se guardaba cuál era, pero su ficha llegó a Drive y hay una copia aquí.
+  const libroId = "1".repeat(64);
+  await page.evaluate(libroId => new Promise<void>((listo, fallo) => {
+    const bd = indexedDB.open("mi-lector");
+    bd.onsuccess = () => {
+      const tx = bd.result.transaction("datos", "readwrite"), datos = tx.objectStore("datos"), fecha = "2026-12-01T12:00:00.000Z";
+      const registros = [{ libroId, titulo: "El faro", autor: "Ana", color: "#2f4b66", nombreArchivo: "faro.epub", tamano: 9, anadidoEn: fecha, schemaVersion: 1 }];
+      datos.put(libroId, "quitado:" + libroId);
+      datos.put({ conflictos: [], ultima: fecha, copias: [{ id: "x", modifiedTime: "1", ruta: "biblioteca/tablet.json",
+        archivo: { schemaVersion: 1, tipo: "biblioteca", dispositivoId: "tablet", escritoEn: fecha, registros } }] }, "estado-sync");
+      tx.oncomplete = () => { bd.result.close(); listo(); };
+      tx.onabort = () => fallo(tx.error);
+    };
+  }), libroId);
+  await page.reload();
+  await page.getByRole("tab", { name: "Historia" }).click(); // sin esperar a que termine de arrancar
+  await expect(portada(page, "El faro")).toHaveAccessibleName(/«El faro», de Ana: lo empezaste .*Ya no está en tu biblioteca\./);
+});
+
 test("señalar una portada destaca su libro y se suelta al mover, al acercar y al volver", async ({ page }) => {
   await sembrarHistoria(page, MESES.slice(0, 2));
   await abrirHistoria(page);
