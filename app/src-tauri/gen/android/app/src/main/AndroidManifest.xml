@@ -34,6 +34,21 @@
             </intent-filter>
         </activity>
 
+        <!-- «Buscar en Chrome» en la barra que sale al seleccionar un texto. Lo atiende BuscarActivity.kt.
+             Android solo muestra ahí las actividades exportadas. -->
+        <activity
+            android:name=".BuscarActivity"
+            android:label="@string/buscar_en_chrome"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:excludeFromRecents="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <provider
           android:name="androidx.core.content.FileProvider"
           android:authorities="${applicationId}.fileprovider"
