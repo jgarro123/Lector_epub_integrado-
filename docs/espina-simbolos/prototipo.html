@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Símbolos de la espina · prototipo</title>
+<!-- Los estilos de la app tal cual, y encima los que se proponen. Las letras salen de node_modules:
+     si no están instaladas, se ve con las del sistema. -->
+<link rel="stylesheet" href="../../app/node_modules/@fontsource-variable/newsreader/index.css">
+<link rel="stylesheet" href="../../app/node_modules/@fontsource-variable/newsreader/wght-italic.css">
+<link rel="stylesheet" href="../../app/node_modules/@fontsource/ibm-plex-mono/latin-400.css">
+<link rel="stylesheet" href="../../app/node_modules/@fontsource/ibm-plex-mono/latin-600.css">
+<link rel="stylesheet" href="../../app/src/styles.css">
+<link rel="stylesheet" href="simbolos-espina.css">
+<style>
+  html, body { height: auto; overflow: auto; }
+  html:has(#espina[open]) { overflow: hidden; }
+  main.muestra { display: block; max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; font: 17px/1.5 var(--letra-pagina); }
+  .muestra h1 { font-weight: 400; font-size: 32px; margin: 0 0 6px; }
+  .muestra table { border-collapse: collapse; width: 100%; margin: 18px 0; }
+  .muestra td, .muestra th { border-bottom: 1px solid var(--borde); padding: 10px 12px 10px 0; text-align: left; vertical-align: middle; font-weight: 400; }
+  .muestra th { font: 11px var(--letra-archivo); letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+  .muestra svg.mano { width: var(--t); height: var(--t); fill: currentColor; overflow: visible; display: block; }
+  .muestra .contorno { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+  .muestra p.botones { display: flex; flex-wrap: wrap; gap: 10px; }
+</style>
+</head>
+<body>
+<main class="muestra">
+  <h1>Símbolos de la espina</h1>
+  <p>La gota dice «a mano». Lo que la rodea dice dónde está escrito.</p>
+  <table>
+    <tr><th></th><th>48</th><th>16</th><th>13</th><th>12 px</th></tr>
+    <tr><td>Nota suelta</td><td><span data-mano-demo="suelta" style="--t:48px"></span></td><td><span data-mano-demo="suelta" style="--t:16px"></span></td><td><span data-mano-demo="suelta" style="--t:13px"></span></td><td><span data-mano-demo="suelta" style="--t:12px"></span></td></tr>
+    <tr><td>Nota del capítulo</td><td><span data-mano-demo="capitulo" style="--t:48px"></span></td><td><span data-mano-demo="capitulo" style="--t:16px"></span></td><td><span data-mano-demo="capitulo" style="--t:13px"></span></td><td><span data-mano-demo="capitulo" style="--t:12px"></span></td></tr>
+    <tr><td>Nota del libro</td><td><span data-mano-demo="libro" style="--t:48px"></span></td><td><span data-mano-demo="libro" style="--t:16px"></span></td><td><span data-mano-demo="libro" style="--t:13px"></span></td><td><span data-mano-demo="libro" style="--t:12px"></span></td></tr>
+  </table>
+  <p>Abre la espina con un libro inventado. Dentro, toca un capítulo para ver los botones de anterior y siguiente. «Lista» vuelve aquí.</p>
+  <p class="botones">
+    <button data-caso="normal">Un libro normal</button>
+    <button data-caso="apretado">Notas muy juntas</button>
+    <button data-caso="largo">52 capítulos</button>
+    <button id="cambiar-modo">Claro / oscuro</button>
+  </p>
+</main>
+    <dialog id="espina" aria-label="Espina del libro">
+      <div class="pantalla">
+        <div class="barra-espina">
+          <i class="titulo"></i>
+          <div class="interruptor" role="group" aria-label="Vista">
+            <button class="volver-cajon" aria-pressed="false">Lista</button>
+            <button class="activo" aria-pressed="true">Espina</button>
+          </div>
+        </div>
+        <div class="lienzo"></div>
+      </div>
+      <div class="girar"><span class="telefono-ico"></span><b>Gira el teléfono</b><span>la espina se lee a lo largo</span></div>
+    </dialog>
+<script src="prototipo.js"></script>
+</body>
+</html>
