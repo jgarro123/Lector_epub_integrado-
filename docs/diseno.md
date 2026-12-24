@@ -313,3 +313,10 @@ Recorrido de la app con la navegación, el cajón, la espina y la lupa de Codex 
 ## 11. Lo escrito a mano en la espina (propuesta, 2026-12-23)
 
 En la vista general, tres símbolos en lugar de recortes: **la gota dice «a mano» y lo que la rodea dice dónde** (sola, suelta; en una ficha con pestaña, del capítulo; calada en un libro abierto, del libro). De la espina hacia fuera, cada cosa tiene su franja: barra, símbolo, rótulo y ficha. En el capítulo, las flechas de anterior y siguiente abrazan «Todo el libro». Dibujos, medidas y prototipo: `docs/espina-simbolos/README.md`. Falta que Juan la vea.
+
+## El águila de «Leyendo ahora» (Juan, 2026-12-23)
+
+- Llega volando, se posa en la esquina de la primera ficha y se va; queda su piedra. Se ve una vez al entrar a «Libros», nunca al leer. Dura unos 15 segundos.
+- **Motor:** `app/src/secuencia.ts` es una copia sin cambios de `secuencias/web/secuencia.ts` de Las notas. Se arregla allá y se vuelve a copiar. `app/src/aguila.ts` solo decide cuándo vuela y dónde se posa.
+- **Imágenes:** 78 PNG de `Aguila-78-PNG.zip`, hecha por Juan con su herramienta de videos. De 1024 × 1024 se redujeron a su cuadrícula real (un tercio), sin perder nada, y se recortaron a 336 × 224 con la esquina en (168, 194). Se prepararon con `secuencias/preparar.mjs --fps 5 --una-vez --quieta 27 --medida 336x224`.
+- No recibe toques. Se esconde si la ficha no está a la vista, y con las animaciones apagadas se ve posada y quieta.

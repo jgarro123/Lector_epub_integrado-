@@ -15,6 +15,7 @@ import {
 import { anadirLibro, completarColores, completarFichas, guardarPosicion, migrarDesdeV01, quitarLibro, registrarLectura } from "./biblioteca";
 import { colorDePortada, leerDatos, leerMetadatos, leerMetadatosYDatos } from "./metadatos";
 import { PantallaBiblioteca } from "./pantalla-biblioteca";
+import { Aguila } from "./aguila";
 import { PantallaFichaLibro } from "./pantalla-ficha-libro";
 import { PantallaBusqueda } from "./pantalla-busqueda";
 import { camaraDelDispositivo } from "./camara";
@@ -73,6 +74,7 @@ function verVista(vista: "biblioteca" | "lector") {
   barras.ocultar();
   document.body.dataset.vista = vista;
   pantalla.alLeer(vista === "lector");
+  if (vista === "lector") aguila.quitar();
 }
 
 const lector = new Lector(zona, {
@@ -205,6 +207,7 @@ const biblioteca = new PantallaBiblioteca($("lista-libros"), $("bienvenida"), {
   estadoDescarga: (id) => panelDrive.estadoDescarga(id),
   verFicha: (libroId) => void fichaLibro.abrir(libroId),
 });
+const aguila = new Aguila($("biblioteca"), $("lista-libros"));
 
 const fichaLibro = new PantallaFichaLibro(dispositivo, {
   abrir: (libroId) => void abrirLibro(libroId),
@@ -247,6 +250,7 @@ async function mostrarBiblioteca() {
   progreso.textContent = "";
   verVista("biblioteca");
   await mostrarFichero();
+  if (!apertura) aguila.volar(); // mientras se dibujaba se pudo tocar otro libro
   completarLosDatos();
 }
 

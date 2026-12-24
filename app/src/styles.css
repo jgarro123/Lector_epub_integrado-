@@ -2426,3 +2426,14 @@ body[data-hojas="abajo"] #hoja-libro { bottom: env(safe-area-inset-bottom); max-
   border-color: transparent; box-shadow: none; background: transparent; color: var(--tenue); font-size: 10.5px;
 }
 #btn-quitar-libro.armado { color: var(--acento); border-color: var(--acento); background: var(--superficie); transform: rotate(-1deg); }
+
+/* ---------- El águila de «Leyendo ahora» (aguila.ts) ----------
+   Se posa en la esquina de la ficha. En el dibujo, de 336 × 224, esa esquina está en el centro a lo
+   ancho y a 194 de alto: por eso se corre media anchura y el 86,6 % de su altura. */
+#aguila { position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none; }
+#aguila secuencia-png { width: var(--ancho-aguila); margin-left: calc(var(--ancho-aguila) / -2); transform: translateY(-86.607%); }
+:root { --ancho-aguila: 336px; }
+@media (max-width: 599px) { :root { --ancho-aguila: 256px; } }
+/* Posada ocupa casi un tercio del dibujo a la derecha de la esquina: el rótulo empieza después. */
+.estante:not([data-plana]) .libro:first-child { margin-top: 44px; }
+.estante:not([data-plana]) .libro:first-child::before { left: calc(var(--ancho-aguila) * .33); }
