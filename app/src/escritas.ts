@@ -7,7 +7,7 @@ import {
   listarRecibidos,
 } from "./almacen";
 import {
-  crearEscrita, enlaceValido, esSuHoja, idNotaGeneral, masRecientes, paginasDeLaNota, paginasVisibles, tieneTinta,
+  crearEscrita, enlaceValido, esSuHoja, etiqueta, idNotaGeneral, masRecientes, paginasDeLaNota, paginasVisibles, tieneTinta,
   type EnlaceEscrito, type Escrita, type EscritaPublicada, type PaginaEscrita,
 } from "./core/escritas";
 import { esEntradaEnlazada } from "./core/cuadernos";
@@ -16,7 +16,9 @@ import { crearEntradaCuaderno, editarNota, restaurarNota, type Nota } from "./co
 import { Ocupada, type CuadernoLeido, type EstadoLasNotas, type LasNotas, type Peticion } from "./las-notas";
 
 const REINTENTOS = 6;
-const ENLACES = "enlaces"; // la función de Las notas que hace falta para escribir en un cuaderno
+// Las funciones de Las notas que MI lector sabe aprovechar.
+const ENLACES = "enlaces"; // hace falta para escribir en un cuaderno
+const CITA_COMPLETA = "cita-completa"; // admite 2000 letras en la etiqueta de un enlace, y no 300
 
 export class Escritas {
   private porId = new Map<string, Escrita>();
@@ -27,7 +29,7 @@ export class Escritas {
   private enCurso?: Promise<void>;
   private repetir = false;
   private pedidas = new Set<string>(); // entradas que se abrieron con el lápiz en esta sesión
-  private conEnlaces = false; // ¿admite enlaces la versión instalada de Las notas?
+  private funciones = new Set<string>(); // lo que dijo saber hacer la versión instalada de Las notas
 
   /** `alCambiar` avisa cuando llega tinta nueva, para volver a dibujar lo que esté abierto. */
   constructor(
@@ -159,20 +161,20 @@ export class Escritas {
     // admite abriría el cuaderno sin el enlace, como si todo hubiera ido bien.
     for (let intento = 0; ; intento++) {
       try {
-        this.conEnlaces = (await this.puente.cuadernos()).funciones.includes(ENLACES);
-        return this.conEnlaces ? "lista" : "sin-enlaces";
+        this.funciones = new Set((await this.puente.cuadernos()).funciones);
+        return this.funciones.has(ENLACES) ? "lista" : "sin-enlaces";
       } catch (error) {
         if (!(error instanceof Ocupada)) return fallo(error);
         // Ocupada: vale lo último que se supo. Si alguna vez mostró un enlace, los admite. Si no,
         // no se puede asegurar que haga falta actualizarla, así que tampoco se pide.
-        if (this.conEnlaces || this.huboEnlaces()) return "lista";
+        if (this.funciones.has(ENLACES) || this.huboEnlaces()) return "lista";
         if (intento >= 2) return "ocupada";
         await new Promise(r => setTimeout(r, this.espera / 3));
       }
     }
   }
 
-  /** Abre la hoja de esa nota. La anota ANTES de salir: Android puede cerrar MI lector mientras se escribe. */
+  /** Abre la hoja de esa nota. `enlaceTexto` va entero: aquí se sabe cuánto cabe. La anota ANTES de salir: Android puede cerrar MI lector mientras se escribe. */
   async abrir(nota: Nota, etiquetas: Pick<Peticion, "libro" | "nombre" | "cita" | "enlaceTexto">): Promise<EstadoLasNotas> {
     if (!this.puente) return "error";
     await this.lista;
@@ -185,7 +187,10 @@ export class Escritas {
     // Si otro dispositivo ya la mostró y aquí no está, Las notas pregunta antes de empezar una en
     // blanco. Así no aparecen dos hojas distintas para la misma nota sin que nadie se entere.
     const yaVista = vista || this.deOtros(nota).some(tieneTinta);
-    const enlace = esEntradaEnlazada(nota) ? { enlaceId: nota.id } : {};
+    // Una cita más larga de lo que admite no se rechaza: se corta y termina en «…».
+    const enlace = esEntradaEnlazada(nota) ? {
+      enlaceId: nota.id, enlaceTexto: etiqueta(etiquetas.enlaceTexto, this.funciones.has(CITA_COMPLETA) ? 2000 : 300, "Pasaje"),
+    } : {};
     // Va en cada petición: así también la reciben las carpetas creadas antes de que existiera.
     const portada = await cargarLibro(libroId).then(libro => libro?.portada)
       .catch(error => void console.warn("No se pudo leer la portada", error));
@@ -230,7 +235,7 @@ export class Escritas {
   /** Devuelve true si Las notas estaba ocupada con alguna hoja. */
   private async leer(puente: LasNotas): Promise<boolean> {
     const { cuadernos: leidos, funciones } = await puente.cuadernos();
-    this.conEnlaces = funciones.includes(ENLACES);
+    this.funciones = new Set(funciones);
     await this.reconocer(leidos);
     const presentes = new Set(leidos.map(c => c.cuadernoId));
     const faltan = [...this.porId.values()].filter(e => e.vista && !presentes.has(e.cuadernoId)).map(e => e.cuadernoId);
@@ -276,8 +281,8 @@ export class Escritas {
     let completa = true, ocupada = false;
     const leidas = await puente.paginas(e.cuadernoId);
     // También en la hoja de un pasaje: allí se pudo copiar la etiqueta de un cuaderno.
-    const enlaces = this.conEnlaces ? await this.leerEnlaces(puente, e.cuadernoId) : undefined;
-    if (!enlaces && this.conEnlaces) completa = false;
+    const enlaces = this.funciones.has(ENLACES) ? await this.leerEnlaces(puente, e.cuadernoId) : undefined;
+    if (!enlaces && this.funciones.has(ENLACES)) completa = false;
     for (const leida of leidas) {
       const { paginaId, marca, estado } = leida;
       const anterior = antes.get(paginaId);

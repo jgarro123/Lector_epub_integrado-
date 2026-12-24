@@ -558,7 +558,7 @@ export class PantallaNotas {
   private escribirEnCuaderno(cuaderno: Cuaderno, cfi: string, cita: string | undefined, entrada: () => Promise<Nota>) {
     const capitulo = cuaderno === "capitulo" ? this.lector.capituloDe(cfi) : null;
     const nombre = capitulo ? nombreDelCapitulo(capitulo) : NOMBRE_CUADERNO;
-    return this.escribirAMano(entrada, { nombre, enlaceTexto: etiqueta(cita, 300, "Pasaje") });
+    return this.escribirAMano(entrada, { nombre, enlaceTexto: cita || "Pasaje" });
   }
 
   /** Devuelve si se abrió Las notas. */

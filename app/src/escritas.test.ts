@@ -261,6 +261,21 @@ describe("escribir a mano en un cuaderno", () => {
     expect(escritas.conTinta({ ...entrada, id: "otra" })).toBe(false);
   });
 
+  it("envía la cita entera si Las notas la admite, y si no la corta donde siempre", async () => {
+    const { s, puente, entrada } = await preparar();
+    const enviada = async (letras: number, ...funciones: string[]) => {
+      s.funciones = funciones;
+      const escritas = servicio(puente);
+      await escritas.comprobar(true);
+      await escritas.abrir(entrada, { ...etiquetas, enlaceTexto: "a".repeat(letras) });
+      return s.pedidas[s.pedidas.length - 1].enlaceTexto!;
+    };
+    for (const n of [1, 300]) expect(await enviada(n, "enlaces")).toBe("a".repeat(n));
+    expect(await enviada(301, "enlaces")).toBe("a".repeat(299) + "…");
+    for (const n of [1, 300, 301, 2000]) expect(await enviada(n, "enlaces", "cita-completa")).toBe("a".repeat(n));
+    expect(await enviada(2001, "enlaces", "cita-completa")).toBe("a".repeat(1999) + "…");
+  });
+
   it("de la hoja compartida, cada nota enseña solo su parte", async () => {
     const { s, puente, entrada, cuadernoId } = await preparar();
     s.paginas[cuadernoId] = [pagina("p1"), pagina("p2"), pagina("p3")];
