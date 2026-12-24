@@ -2223,9 +2223,12 @@ html[data-modo="oscuro"] .letra-fichero canvas[data-papel="claro"] { filter: inv
 #btn-ver-cuaderno::after { content: " ›"; }
 #globo-nota[data-destino="capitulo"]:not(.de-claude)::before { content: "En el cuaderno del capítulo"; }
 #globo-nota[data-destino="libro"]:not(.de-claude)::before { content: "En el cuaderno del libro"; }
-.pagina-escrita { position: relative; }
+.pagina-escrita { position: relative; overflow: clip; } /* un cuadrito al borde no debe ensanchar la ventana */
 .zona-enlace { position: absolute; min-height: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
 .zona-enlace::after { content: ""; position: absolute; inset: 50% 0 auto; height: max(100%, 48px); transform: translateY(-50%); } /* dedo cómodo */
+/* Un cuadrito es estrecho también a lo ancho, y puede estar puesto sobre una cita: va encima. */
+.zona-enlace.cuadro { z-index: 1; }
+.zona-enlace.cuadro::after { inset: 50% auto auto 50%; width: max(100%, 48px); transform: translate(-50%, -50%); }
 .zona-enlace:hover, .zona-enlace:focus-visible { background: color-mix(in oklab, var(--apoyo) 18%, transparent); }
 .lista-entradas { list-style: none; margin: 0; padding: 0; }
 #lista-capitulo:not(:empty) { margin-top: var(--e3); border-top: 1px dashed var(--borde); }

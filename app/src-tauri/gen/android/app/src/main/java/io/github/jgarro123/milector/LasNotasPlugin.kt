@@ -85,7 +85,7 @@ class LasNotasPlugin(private val activity: Activity) : Plugin(activity) {
     if (estado != "lista") return responder(invoke, estado)
     val datos = invoke.getArgs()
     val intent = Intent(ABRIR).setPackage(LAS_NOTAS)
-    for (clave in listOf("tipo", "cuadernoId", "libroId", "libro", "nombre", "cita", "enlaceId", "enlaceTexto")) {
+    for (clave in listOf("tipo", "cuadernoId", "libroId", "libro", "nombre", "cita", "enlaceId", "enlaceTexto", "enlaceLetra")) {
       if (datos.has(clave)) intent.putExtra(clave, datos.getString(clave))
     }
     intent.putExtra("contrato", CONTRATO)
@@ -173,11 +173,14 @@ class LasNotasPlugin(private val activity: Activity) : Plugin(activity) {
         val lista = JSArray()
         val enlace = c.getColumnIndexOrThrow("enlaceId")
         val pagina = c.getColumnIndexOrThrow("paginaId")
+        // Las versiones anteriores no la tienen: sin ella, todo son citas.
+        val forma = c.getColumnIndex("forma")
         val medidas = listOf("izquierda", "arriba", "ancho", "alto").map { it to c.getColumnIndexOrThrow(it) }
         while (c.moveToNext()) lista.put(JSObject().apply {
           put("enlaceId", c.getString(enlace))
           put("paginaId", c.getString(pagina))
           for ((nombre, columna) in medidas) put(nombre, c.getDouble(columna))
+          if (forma >= 0 && !c.isNull(forma)) put("forma", c.getString(forma))
         })
         JSObject().apply { put("enlaces", lista) }
       }

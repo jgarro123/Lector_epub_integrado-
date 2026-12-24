@@ -62,6 +62,27 @@ export function zonaConTinta(pixeles: ArrayLike<number>, ancho: number, alto: nu
 // Está dentro de esta distancia, en partes del ancho de la hoja, y no es de quien escribió arriba.
 const RAYA_SIGUIENTE = 0.04;
 
+/**
+ * La ventana de hoja que se enseña alrededor de un cuadrito: media página de ancho, con él en el centro.
+ * Cerca de un borde o de otra nota se corre, sin salirse. No se mira dónde hay letra: el cuadrito puede
+ * señalar una foto o un sitio en blanco, y su propia flecha ya parecería letra.
+ */
+export function recortarAlrededor(cuadro: Zona, ancho: number, alto: number, corte: Corte,
+  { desde, hasta }: Franja = { desde: 0, hasta: alto }) {
+  // Los límites nunca lo parten, aunque toque la raya de la etiqueta siguiente.
+  const techo = Math.min(desde, cuadro.y);
+  const suelo = Math.max(hasta < alto ? hasta - RAYA_SIGUIENTE * ancho : hasta, Math.min(alto, cuadro.y + cuadro.alto));
+  const w = ancho * 0.5;
+  // El mismo alto en «Leer» y en la ficha desplegada: entera, repetiría la nota donde está puesto.
+  const h = Math.max(1, Math.min(suelo - techo, w * Math.min(corte.alto, CORTES.ficha.alto)));
+  const centrar = (centro: number, tamano: number, minimo: number, maximo: number) =>
+    Math.max(minimo, Math.min(maximo - tamano, centro - tamano / 2));
+  return {
+    x: centrar(cuadro.x + cuadro.ancho / 2, w, 0, ancho), y: centrar(cuadro.y + cuadro.alto / 2, h, techo, suelo),
+    ancho: w, alto: h, sigueAbajo: false,
+  };
+}
+
 /** El rectángulo de la página que se enseña, y si por abajo quedó letra fuera. */
 export function recortarHoja(zona: Zona, ancho: number, alto: number, corte: Corte,
   { desde, hasta }: Franja = { desde: 0, hasta: alto }) {

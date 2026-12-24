@@ -18,6 +18,7 @@ export interface Peticion {
   // El enlace que debe quedar en la hoja de un cuaderno. Los dos van juntos (docs/cuadernos-enlazados.md §5.2).
   enlaceId?: string;
   enlaceTexto?: string;
+  enlaceLetra?: string; // con qué letra se está leyendo, para que la cita se vea como en el libro (§5.1 de la espina)
   portada?: Blob; // para la carpeta del libro; la nota se abre igual sin ella
 }
 
@@ -29,7 +30,8 @@ export interface Vuelta {
 
 export interface CuadernoLeido { cuadernoId: string; estado: EstadoEscrita; marca: string }
 export interface PaginaLeida { paginaId: string; marca: string; escrita: boolean; estado: EstadoEscrita }
-export interface EnlaceLeido extends EnlaceEscrito { paginaId: string }
+/** `forma` llega tal cual la diga Las notas: una versión futura podría tener otras. */
+export interface EnlaceLeido extends Omit<EnlaceEscrito, "forma"> { paginaId: string; forma?: string }
 /** `funciones`: lo que esta versión de Las notas sabe hacer además del acuerdo original. */
 export interface Lectura { cuadernos: CuadernoLeido[]; funciones: string[] }
 

@@ -24,6 +24,7 @@ import { CajonLibro } from "./cajon-libro";
 import { guardarHastaElFinal, HojasNotas, NOMBRE_CUADERNO, nombreDelCapitulo } from "./hojas-notas";
 import { abrirHoja, cerrarHoja } from "./hojas";
 import { marcadorEnPagina, Marcadores, ubicacionMarcador } from "./marcadores";
+import { letraEnUso } from "./tipografia";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -599,7 +600,7 @@ export class PantallaNotas {
     let estado = await this.escritas.comprobar(!!enlaceTexto);
     if (estado === "lista") estado = await this.escritas.abrir(await nota(), {
       libro: etiqueta($("titulo-libro").textContent ?? "", 200, "Libro"), nombre,
-      cita: etiqueta(cita, 300, "") || undefined, enlaceTexto,
+      cita: etiqueta(cita, 300, "") || undefined, ...(enlaceTexto && { enlaceTexto, enlaceLetra: letraEnUso() }),
     });
     if (estado !== "lista") avisarEscritas(EXPLICACION[estado]);
     return estado === "lista";

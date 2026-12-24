@@ -3,7 +3,8 @@
 //
 // ¿Cómo añadir una letra nueva? Se instala su paquete de Fontsource (npm install), se importan
 // aquí sus archivos .woff2 con «?url» y se añade una entrada a CATALOGO. Las pruebas
-// (tipografia.test.ts) comprueban que tenga redonda y cursiva.
+// (tipografia.test.ts) comprueban que tenga redonda y cursiva. Hay que avisar a Las notas: escribe las
+// citas de los cuadernos con estas mismas letras y las reconoce por su `id`, que ya no se puede cambiar.
 //
 // Solo se empaqueta el alfabeto latino básico (sirve para español, con tildes, ñ, ¿ y ¡):
 // así cada letra pesa poco. Newsreader, la predeterminada, trae además el latino extendido.

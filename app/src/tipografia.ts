@@ -92,6 +92,9 @@ export function leerPagina(tipo: TipoDispositivo, almacen: Pick<Storage, "getIte
   }
 }
 
+/** La letra con que se lee ahora en este dispositivo: siempre una del catálogo. La de partida es la misma en todos. */
+export const letraEnUso = (almacen?: Pick<Storage, "getItem">) => leerPagina("tablet", almacen).fuente;
+
 export function guardarPagina(pagina: Pagina, almacen: Pick<Storage, "setItem"> = localStorage): void {
   almacen.setItem(CLAVE, JSON.stringify(pagina));
 }

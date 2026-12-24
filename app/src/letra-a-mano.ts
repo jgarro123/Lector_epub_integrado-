@@ -3,7 +3,7 @@
 // veces por segundo y una imagen que se cargara de nuevo parpadearía.
 import type { TramoEscrito } from "./core/tramos";
 import type { Nota } from "./core/notas";
-import { CORTES, recortarHoja, zonaConTinta, type NombreCorte } from "./core/recorte";
+import { CORTES, recortarAlrededor, recortarHoja, zonaConTinta, type NombreCorte } from "./core/recorte";
 
 /** De dónde salen las hojas. Lo cumple `Escritas`. */
 export interface FuenteEscrita {
@@ -14,6 +14,14 @@ export interface FuenteEscrita {
 }
 
 const ANALISIS = 240; // ancho de la copia pequeña donde se busca la letra
+
+/**
+ * El nombre de lo ya recortado. Lleva sus límites, porque mover la etiqueta de al lado cambia lo que se
+ * recorta de la misma imagen, y el cuadrito: con la misma franja, no se enseña lo mismo que de una cita.
+ */
+export const claveDeRecorte = (notaId: string, corte: NombreCorte, tramos: readonly TramoEscrito[]) =>
+  corte + "|" + notaId + "|" + tramos.map(({ paginaId, marca, desde, hasta, cuadro: c }) =>
+    [paginaId, marca, desde, hasta, ...(c ? ["cuadro", c.x, c.y, c.ancho, c.alto] : [])].join(":")).join();
 
 /** `sinTinta`: se miró todo lo suyo y no hay nada escrito. Es distinto de que falte la imagen. */
 interface Recorte { lienzos: HTMLCanvasElement[]; sinTinta: boolean }
@@ -77,8 +85,7 @@ export class LetraAMano {
 
   private pedir(nota: Nota, corte: NombreCorte) {
     const tramos = this.fuente.tramos(nota).filter(t => t.marca); // sin marca, su imagen no ha llegado
-    // Con sus límites: mover la etiqueta de al lado cambia lo que se recorta de la misma imagen.
-    return { tramos, clave: corte + "|" + nota.id + "|" + tramos.map(t => [t.paginaId, t.marca, t.desde, t.hasta].join(":")).join() };
+    return { tramos, clave: claveDeRecorte(nota.id, corte, tramos) };
   }
 
   private recortar(clave: string, tramos: readonly TramoEscrito[], corte: NombreCorte) {
@@ -115,8 +122,8 @@ export class LetraAMano {
   }
 }
 
-/** Nada si es la parte de una nota en una hoja compartida y ahí no hay tinta. */
-async function dibujar(imagen: Blob, nombre: NombreCorte, { desde, hasta, parcial }: TramoEscrito) {
+/** Nada si es la parte de una nota en una hoja compartida y ahí no hay tinta. De un cuadrito, siempre lo que lo rodea. */
+async function dibujar(imagen: Blob, nombre: NombreCorte, { desde, hasta, parcial, cuadro }: TramoEscrito) {
   const mapa = await createImageBitmap(imagen);
   try {
     const lienzo = (ancho: number, alto: number) => {
@@ -135,10 +142,12 @@ async function dibujar(imagen: Blob, nombre: NombreCorte, { desde, hasta, parcia
     // Una fila de margen junto a cada etiqueta: su borde, difuminado al reducir, parecería letra.
     const franja = { desde: desde ? Math.min(h, Math.ceil(desde * h) + 1) : 0, hasta: hasta < 1 ? Math.floor(hasta * h) - 1 : h };
     const { zona, claro, vacia } = zonaConTinta(pequena.c.getImageData(0, 0, w, h).data, w, h, franja);
-    if (vacia && parcial) return;
+    if (vacia && parcial && !cuadro) return;
 
     const corte = CORTES[nombre];
-    const r = recortarHoja(zona, w, h, corte, franja);
+    const r = cuadro
+      ? recortarAlrededor({ x: cuadro.x * w, y: cuadro.y * h, ancho: cuadro.ancho * w, alto: cuadro.alto * h }, w, h, corte, franja)
+      : recortarHoja(zona, w, h, corte, franja);
     const escala = mapa.width / w;
     const ancho = Math.min(corte.ancho, r.ancho * escala); // nunca más grande que el original
     const { el, c } = lienzo(ancho, ancho * r.alto / r.ancho);

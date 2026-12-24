@@ -236,6 +236,25 @@ describe("los enlaces de una hoja por Drive", () => {
     expect((await servicio()).paginas(entrada)[0].enlaces).toHaveLength(2);
   });
 
+  it("también la forma: al conocerse se publica, sin volver a subir la imagen", async () => {
+    const n = nube();
+    const entrada = prepararEntrada([nota], { pasaje: nota, cuaderno: "libro" }, "", { dispositivoId: "tablet" });
+    const { paginas: _ninguna, ...general } = await crearEscrita(entrada);
+    const con = (forma?: "cuadro") => copiada([{ ...pagina("p1", "a"), enlaces: [{ enlaceId: entrada.id, ...zona, ...(forma && { forma }) }] }], general);
+    await con(); // como lo dejó la versión anterior
+    await ciclo(n, "tablet");
+    await ciclo(n, "pc");
+    expect((await servicio()).tramos(entrada)[0].cuadro).toBeUndefined();
+    const subidas = n.drive.crearImagen.mock.calls.length;
+
+    await con("cuadro");
+    expect(await hayEscritasPorSubir()).toBe(true);
+    await ciclo(n, "tablet");
+    await ciclo(n, "pc");
+    expect((await servicio()).tramos(entrada)).toMatchObject([{ paginaId: "p1", marca: "a", cuadro: { y: 0.2 } }]);
+    expect(n.drive.crearImagen).toHaveBeenCalledTimes(subidas);
+  });
+
   it("si la imagen nueva no sube, se siguen anunciando los enlaces de la anterior", async () => {
     const n = nube();
     const { paginas: _ninguna, ...general } = await crearEscrita(prepararEntrada([nota], { pasaje: nota, cuaderno: "libro" }, "", { dispositivoId: "tablet" }));

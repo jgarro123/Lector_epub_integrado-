@@ -12,10 +12,10 @@ export interface Simulada {
   ocupada: number; // cuántas imágenes responderá «ocupada» antes de entregarlas
   cuadernos: Record<string, { estado: string; marca: string; paginas: PaginaSimulada[] }>;
   funciones: string; // lo que esta versión añade al acuerdo original
-  enlaces: Record<string, { paginaId: string; enlaceId: string; izquierda: number; arriba: number; ancho: number; alto: number; estado: string }[]>;
+  enlaces: Record<string, { paginaId: string; enlaceId: string; izquierda: number; arriba: number; ancho: number; alto: number; estado: string; forma?: string }[]>;
   pedidas: {
     tipo: string; cuadernoId: string; libroId: string; yaVista: boolean; libro: string; nombre: string;
-    cita?: string; portada?: string; enlaceId?: string; enlaceTexto?: string;
+    cita?: string; portada?: string; enlaceId?: string; enlaceTexto?: string; enlaceLetra?: string;
   }[];
   imagenes: number;
   vuelta?: { cuadernoId: string; libroId?: string; enlaceId?: string };
@@ -58,7 +58,7 @@ export async function simularLasNotas(page: Page) {
               const suyos = s.enlaces[datos.cuadernoId!] ??= [];
               if (datos.enlaceId && !suyos.some((l: { enlaceId: string }) => l.enlaceId === datos.enlaceId)) {
                 const c = s.cuadernos[datos.cuadernoId!];
-                suyos.push({ paginaId: c.paginas[0].paginaId, enlaceId: datos.enlaceId, izquierda: 0.1, arriba: 0.1 + suyos.length * 0.2, ancho: 0.8, alto: 0.1, estado: "activa" });
+                suyos.push({ paginaId: c.paginas[0].paginaId, enlaceId: datos.enlaceId, izquierda: 0.1, arriba: 0.1 + suyos.length * 0.2, ancho: 0.8, alto: 0.1, estado: "activa", forma: "cita" });
                 c.marca = "enlace" + suyos.length;
                 Object.assign(c.paginas[0], { escrita: true, marca: c.marca, tono: "#ddddee" });
               }
@@ -76,7 +76,9 @@ export async function simularLasNotas(page: Page) {
               return { contrato: 1, funciones: s.funciones, cuadernos: Object.entries(s.cuadernos).map(([cuadernoId, c]) =>
                 ({ cuadernoId, estado: (c as { estado: string }).estado, marca: (c as { marca: string }).marca })) };
             case "paginas": return { paginas: s.cuadernos[datos.cuadernoId!].paginas };
-            case "enlaces": return { enlaces: s.enlaces[datos.cuadernoId!] ?? [] };
+            // La columna `forma` solo existe en las versiones que la anuncian.
+            case "enlaces": return { enlaces: (s.enlaces[datos.cuadernoId!] ?? []).map((l: { forma?: string }) =>
+              s.funciones.split(",").includes("enlace-cuadro") ? l : { ...l, forma: undefined }) };
             case "imagen": {
               s.imagenes++;
               const ocupada = s.ocupada > 0;
@@ -108,6 +110,16 @@ export const escribir = (page: Page, tono = "#336699") => enLasNotas(page, s => 
   const c = s.cuadernos[s.pedidas.at(-1)!.cuadernoId];
   c.marca = tono.slice(1);
   Object.assign(c.paginas[0], { escrita: true, marca: tono.slice(1), tono });
+});
+
+/** Cambia la forma de un enlace: «cita» o «cuadro». La imagen también cambia, y con ella su marca. */
+export const darForma = (page: Page, enlaceId: string, forma: string) => enLasNotas(page, s => {
+  for (const [cuadernoId, enlaces] of Object.entries(s.enlaces)) for (const l of enlaces) {
+    if (l.enlaceId !== enlaceId) continue;
+    const c = s.cuadernos[cuadernoId];
+    l.forma = forma;
+    c.marca = c.paginas.find(p => p.paginaId === l.paginaId)!.marca = forma + c.marca;
+  }
 });
 
 /** Volver a MI lector. Con `aLaNota`, con el botón «Volver al libro»; sin él, cambiando de app. */
