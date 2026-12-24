@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { construirMapa, finDeTramo, filtrarMapa, marcasDeRegla, ordenarPorFecha } from "./mapa";
-import { prepararEntrada } from "./cuadernos";
+import { crearEntradaDeLugar, prepararEntrada } from "./cuadernos";
 import type { Nota } from "./notas";
 
 const capitulos = [
@@ -140,6 +140,15 @@ describe("lo escrito a mano, y dónde vive", () => {
       { notaId: "1", lugar: "suelta" }, { notaId: "cap", lugar: "capitulo" }, { notaId: "lib", lugar: "libro" }]);
     expect(m.cuaderno.every(e => !e.sinPasaje)).toBe(true);
     expect(mapaCon([nota(5, "nota_capitulo", 0.7)], "5").capitulos[1].marcas[0].manuscritas).toEqual([{ notaId: "5", lugar: "capitulo" }]);
+  });
+
+  it("una nota sin pasaje tiene su sitio, y no se ve mientras esté en blanco", () => {
+    const nueva = { ...crearEntradaDeLugar({ libroId: "libro", dispositivoId: "pc", lugar: { cfi: "pos", fraccion: 0.7 }, capitulo: "Dos" }), id: "n", enlaces: ["n"] };
+    expect(mapaCon([nueva]).cuaderno).toEqual([]);
+    const [m] = mapaCon([nueva], "n").cuaderno;
+    expect(m).toMatchObject({ aMano: true, sinPasaje: { capitulo: 1, fraccion: 0.7 } });
+    expect(m.cita).toMatch(/ · Dos$/);
+    expect(mapaCon([{ ...nueva, contenido: "Tecleada después" }]).cuaderno).toHaveLength(1);
   });
 
   it("si se borró el subrayado, la entrada ocupa su lugar del libro", () => {

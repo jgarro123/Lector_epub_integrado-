@@ -1,5 +1,5 @@
 // El cajón y la espina comparten estas coordenadas. No dependen del tamaño de pantalla.
-import { cuadernoDeEntrada, esEntradaEnlazada, type Destino } from "./cuadernos";
+import { cuadernoDeEntrada, esDeLugar, esEntradaEnlazada, nombreDeLugar, type Destino } from "./cuadernos";
 import { estaVacia, type Ancla, type EstiloMarca, type Nota } from "./notas";
 
 export interface CapituloLibro {
@@ -113,8 +113,9 @@ export function construirMapa(
   for (const nota of notas) {
     if (nota.libroId !== libroId || nota.borrado || nota.tipo === "consulta") continue;
     const contenido = sinMarkdown(nota.contenido);
-    const cita = nota.ancla?.cita.replace(/\s+/g, " ").trim() ?? "";
     const aMano = conTinta(nota);
+    if (esDeLugar(nota) && estaVacia(nota, aMano)) continue; // se empezó y no se llegó a escribir
+    const cita = esDeLugar(nota) ? nombreDeLugar(nota) : nota.ancla?.cita.replace(/\s+/g, " ").trim() ?? "";
     const ficha: Ficha = {
       notaId: nota.id, creadoEn: nota.creadoEn, tieneNota: !estaVacia(nota, aMano), aMano,
       extracto: recortar(contenido, 80), cita: recortar(cita, 120),

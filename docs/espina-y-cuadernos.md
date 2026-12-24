@@ -27,6 +27,9 @@ Las fichas a mano de hoy gustan: **se quedan como están**, con el desvanecido d
 - Dentro del tramo se usa el recorte actual (`zonaConTinta`, `recortarHoja`). Sin tinta en el tramo, la ficha no inventa nada: queda la cita.
 - La clave de lo ya recortado incluye los límites: mover una etiqueta vecina cambia el recorte.
 - Sirve para lo ya escrito, porque esas etiquetas ya existen.
+- La nota del capítulo y el cuaderno del libro enseñan lo que hay antes de la primera etiqueta.
+- Dos etiquetas una al lado de la otra comparten lo de abajo: no hay cómo saber de cuál es.
+- Una entrada cuyo subrayado se borró tiene ficha propia en su lugar del libro.
 
 ## 3. Escribir en el cuaderno sin partir de un pasaje (las dos)
 
@@ -37,6 +40,14 @@ Hoy esa escritura no tiene lugar en el libro ni límite: se confundiría con la 
 - Si no llegó a escribir nada, no debe quedar una entrada vacía a la vista.
 - La entrada no tiene pasaje: no inventar un subrayado. Comprobar que la versión publicada lee este registro sin fallar ni perderlo.
 - Lo escrito antes sin enlace no recibe lugar ni marca: no se inventa.
+
+**Cómo quedó en MI lector (2026-12-23):**
+- **La entrada se enlaza a sí misma** (`enlaces: [su propio id]`) y su `ancla` lleva la cita vacía. La 0.10.0 solo respeta una entrada en blanco si tiene algún enlace: sin él, abrirla con «Editar» y cerrarla la borraría en todos los dispositivos.
+- Los botones son «Nota nueva a mano», que crea la entrada, y «Abrir el cuaderno a mano», que no crea nada. El segundo solo sale cuando ya hay algo escrito.
+- El lugar, en el cuaderno del libro, es la página por donde va la lectura, aunque se esté consultando otra. En el de un capítulo, la página que se ve.
+- La entrada se guarda antes de abrir Las notas, y no se ve hasta que su etiqueta aparece en la hoja.
+- **Por acordar con Las notas:** si se vuelve sin escribir nada, la etiqueta queda puesta y la entrada se ve como «Escrita a mano». Lo más limpio es que Las notas retire la etiqueta recién puesta que se quedó sin nada debajo.
+- Sin `enlaces` en Las notas, «Nota nueva a mano» abre el cuaderno como antes, sin lugar.
 
 ## 4. Pasar de capítulo dentro de la espina (MI lector)
 

@@ -32,7 +32,8 @@ export interface Nota {
   estilo?: EstiloMarca;
   contenido: string; // Markdown sencillo; "" en un subrayado sin nota
   etiquetas: string[];
-  enlaces: string[]; // ids de otras notas. En una entrada de cuaderno, la del pasaje al que lleva
+  enlaces: string[]; // ids de otras notas. En una entrada de cuaderno, la del pasaje al que lleva,
+    // o el suyo propio si solo lleva a un lugar del libro (core/cuadernos.ts, esDeLugar)
   respondeA?: string; // id de la nota a la que responde (hilos)
   consulta?: { pregunta: string; estado: "pendiente" | "respondida" };
   creadoEn: string; // INMUTABLE: nunca cambia (§2.2.1)

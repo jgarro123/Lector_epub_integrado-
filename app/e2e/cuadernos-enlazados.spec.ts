@@ -342,6 +342,81 @@ test.describe("a mano, en la tablet", () => {
     await expect(lapiz(page)).toHaveText("Escribir a mano en el capítulo");
   });
 
+  test("una nota nueva desde el cuaderno lleva su lugar; abrirlo para mirar no crea nada", async ({ page }) => {
+    const libro = async () => (await guardadas(page)).filter(n => n.tipo === "nota_libro" && !n.id.startsWith("general-"));
+    await irACapitulo(page, 2);
+    await cajon(page);
+    await page.locator("#btn-cajon-cuaderno").click();
+    await page.locator("#btn-cuaderno-a-mano").click();
+    await expect.poll(async () => (await pedidas(page)).length).toBe(1);
+    const [pedida] = await pedidas(page);
+    expect(pedida.tipo).toBe("general");
+    expect(pedida.enlaceTexto).toMatch(/^\d+ de \S+ de \d{4} · Capítulo 2$/);
+    // Todavía sin nada escrito: está guardada, para que el enlace sepa volver, pero no se ve.
+    const [entrada] = await libro();
+    expect(entrada).toMatchObject({ id: pedida.enlaceId, enlaces: [pedida.enlaceId], contenido: "" });
+    expect(entrada.ancla).toMatchObject({ cita: "" });
+    await expect(page.locator(".entrada-cuaderno")).toHaveCount(0);
+
+    await escribir(page);
+    await volver(page);
+    const fila = page.locator(`.entrada-cuaderno[data-nota-id="${pedida.enlaceId}"]`);
+    await expect(fila).toContainText("Capítulo 2");
+    await expect(fila.locator(".ficha-a-mano")).toHaveText("Escrita a mano");
+    await expect(page.locator("#hoja-cuaderno")).toBeVisible();
+    await page.screenshot({ path: "test-results/nota-nueva-a-mano.png" });
+
+    // Abrir el cuaderno, y seguir en esa nota, no añade ninguna.
+    await page.getByRole("button", { name: "Abrir el cuaderno a mano" }).click();
+    await expect.poll(async () => (await pedidas(page)).length).toBe(2);
+    await fila.getByRole("button", { name: "Seguir escribiendo a mano" }).click();
+    await expect.poll(async () => (await pedidas(page)).length).toBe(3);
+    const [, mirar, seguir] = await pedidas(page);
+    expect(mirar).not.toHaveProperty("enlaceId");
+    expect(seguir).toMatchObject({ enlaceId: pedida.enlaceId, enlaceTexto: pedida.enlaceTexto });
+    expect(await libro()).toHaveLength(1);
+
+    // Su lugar funciona como cualquier enlace, y en la espina ocupa ese sitio.
+    await page.locator("#btn-cerrar-cuaderno").click();
+    await irACapitulo(page, 1);
+    await cajon(page);
+    await page.locator("#btn-espina").click();
+    await expect(page.locator("#espina .escrita-pez")).toHaveAttribute("aria-label", "Nota del libro, escrita a mano");
+    await page.locator("#espina .vertebra-zona").nth(1).click();
+    await expect(page.locator("#espina [data-ficha]")).toContainText("Capítulo 2");
+    await page.locator("#espina .volver-cajon").click();
+    await page.locator('.marca-cajon[data-tipo="nota_libro"] button', { hasText: "Capítulo 2" }).click();
+    await fila.locator(".enlace-pasaje").click();
+    await expect(page.locator("#progreso")).toContainText("Capítulo 2");
+  });
+
+  test("mirar el cuaderno de un capítulo recién estrenado no le añade una nota en blanco", async ({ page }) => {
+    await cajon(page);
+    await page.locator("#btn-cajon-capitulo").click();
+    await page.locator("#btn-capitulo-a-mano").click();
+    await expect.poll(async () => (await pedidas(page)).length).toBe(1);
+    await escribir(page);
+    await volver(page);
+    await expect(page.locator("#lista-capitulo .entrada-cuaderno")).toHaveCount(1);
+    await page.getByRole("button", { name: "Abrir el cuaderno a mano" }).click();
+    await expect.poll(async () => (await pedidas(page)).length).toBe(2);
+    await volver(page);
+    await expect(page.locator("#hoja-capitulo")).toBeVisible();
+    await expect(page.locator("#aviso-escritas")).toBeHidden();
+    expect((await guardadas(page)).map(n => [n.tipo, !!n.capituloCfi])).toEqual([["nota_libro", true]]);
+  });
+
+  test("con una versión de Las notas sin etiquetas, el cuaderno se abre como antes", async ({ page }) => {
+    await enLasNotas(page, s => { s.funciones = ""; });
+    await cajon(page);
+    await page.locator("#btn-cajon-capitulo").click();
+    await page.locator("#btn-capitulo-a-mano").click();
+    await expect.poll(async () => (await pedidas(page)).length).toBe(1);
+    expect((await pedidas(page))[0]).not.toHaveProperty("enlaceId");
+    expect((await guardadas(page)).filter(n => n.tipo === "nota_libro")).toEqual([]);
+    await expect(page.locator("#aviso-escritas")).toBeHidden();
+  });
+
   test("si Android cerró la app, tocar el enlace abre el libro en su pasaje, aunque la entrada se borrara", async ({ page }) => {
     await notaNueva(page);
     await destino(page, "libro").click();

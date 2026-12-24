@@ -24,12 +24,15 @@ export class HojaEscrita {
     this.mostrar(undefined);
   }
 
-  /** Sin nota todavía (un capítulo en blanco) solo queda el lápiz. */
-  mostrar(nota: Nota | undefined, rotulo = "Escribir a mano") {
+  /**
+   * Sin nota todavía solo queda el lápiz. `rotulo` y `conTinta` son lo que dice en blanco y con algo
+   * escrito; con un texto vacío no sale.
+   */
+  mostrar(nota: Nota | undefined, rotulo = "Escribir a mano", conTinta = "Seguir escribiendo a mano") {
     const paginas = nota ? this.escritas.paginas(nota) : [];
     const tinta = !!nota && this.escritas.conTinta(nota);
-    this.lapiz.hidden = !this.escritas.puedeEscribir;
-    this.lapiz.textContent = tinta ? "Seguir escribiendo a mano" : rotulo;
+    this.lapiz.textContent = tinta ? conTinta : rotulo;
+    this.lapiz.hidden = !this.escritas.puedeEscribir || !this.lapiz.textContent;
     // Con tinta pero sin imagen: falta copiarla de Las notas o descargarla de Drive.
     const copiadas = paginas.filter(p => p.marca);
     const aviso = (nota && this.escritas.aviso(nota)) || (tinta && !copiadas.length ? "Hay una hoja escrita a mano. Se verá aquí cuando termine de llegar." : "");

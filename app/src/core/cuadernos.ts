@@ -21,6 +21,36 @@ export function esEntradaEnlazada(n: Nota): n is EntradaEnlazada {
   return n.tipo === "nota_libro" && !!n.ancla && n.enlaces.length > 0;
 }
 
+/**
+ * ¿Lleva a un lugar del libro y no a un pasaje? Es la nota a mano que se empieza desde el cuaderno.
+ * Se enlaza a sí misma a propósito: las versiones ya instaladas solo respetan una entrada en blanco
+ * si tiene algún enlace. Sin él, abrirla con «Editar» y cerrarla la borraría en todos los dispositivos.
+ */
+export function esDeLugar(n: Nota): n is EntradaEnlazada {
+  return esEntradaEnlazada(n) && n.enlaces.every(id => id === n.id);
+}
+
+/** La nota del pasaje al que lleva una entrada, si sale de alguno. */
+export const pasajeDe = (entrada: Nota) => entrada.enlaces.find(id => id !== entrada.id);
+
+/** Lo que hace las veces de cita en una entrada sin pasaje: cuándo y dónde se empezó. */
+export function nombreDeLugar(entrada: Nota): string {
+  const fecha = new Date(entrada.creadoEn).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
+  return fecha + (entrada.capitulo ? " · " + entrada.capitulo : "");
+}
+
+/** Se guarda antes de saber si se escribirá algo. Mientras no tenga nada, no se enseña. */
+export function crearEntradaDeLugar(
+  datos: DatosNota & { lugar: Pick<Ancla, "cfi" | "fraccion">; capitulo?: string; capituloCfi?: string },
+): EntradaEnlazada {
+  const { lugar, capitulo, capituloCfi, ...resto } = datos;
+  const nueva = crearEntradaCuaderno(resto);
+  return {
+    ...nueva, enlaces: [nueva.id], ...(capitulo && { capitulo }), ...(capituloCfi && { capituloCfi }),
+    ancla: { cfi: lugar.cfi, fraccion: lugar.fraccion, cita: "", prefijo: "", sufijo: "" },
+  };
+}
+
 /** Los marcadores y las notas de Claude se quedan donde están. */
 export function puedeIrACuaderno(n: Nota): boolean {
   return (n.tipo === "subrayado" || n.tipo === "nota_margen") && n.autor === "yo" && !!n.ancla;

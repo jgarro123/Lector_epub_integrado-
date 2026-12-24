@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cuadernoDeEntrada, entradaDePasaje, entradasDeCapitulo, esEntradaEnlazada, mudarTexto, prepararEntrada, puedeIrACuaderno,
+  crearEntradaDeLugar, cuadernoDeEntrada, entradaDePasaje, entradasDeCapitulo, esDeLugar, esEntradaEnlazada, mudarTexto, nombreDeLugar, pasajeDe, prepararEntrada, puedeIrACuaderno,
 } from "./cuadernos";
 import { borrarNota, crearEntradaCuaderno, crearMarcador, crearSubrayado, cuadernoDelLibro, editarNota, type Nota } from "./notas";
 
@@ -117,5 +117,30 @@ describe("mudar el texto de una nota", () => {
     const notas = [borrarNota(pasaje), entrada];
     expect(cuadernoDelLibro(notas, libroId)).toEqual([entrada]);
     expect(entrada.ancla.cfi).toBe(pasaje.ancla!.cfi);
+  });
+});
+
+describe("una nota a mano sin pasaje", () => {
+  const lugar = { cfi: "epubcfi(/6/4!/4/2)", fraccion: 0.4 };
+  const nueva = crearEntradaDeLugar({ libroId, ...datos, lugar, capitulo: "Capítulo 3", capituloCfi: "epubcfi(/6/4)" });
+
+  it("lleva su lugar y su fecha, sin inventar una cita ni un subrayado", () => {
+    expect(nueva).toMatchObject({ tipo: "nota_libro", contenido: "", ancla: { ...lugar, cita: "" }, capitulo: "Capítulo 3" });
+    expect(nombreDeLugar({ ...nueva, creadoEn: "2026-12-23T15:00:00.000Z" })).toBe("23 de diciembre de 2026 · Capítulo 3");
+    expect([esDeLugar(nueva), pasajeDe(nueva), cuadernoDeEntrada(nueva)]).toEqual([true, undefined, "capitulo"]);
+  });
+
+  it("para las versiones instaladas es una entrada enlazada: no la borran por estar en blanco", () => {
+    // Así decide la 0.10.0 qué entradas respeta al cerrarlas sin texto.
+    expect(nueva.enlaces.length > 0 && !!nueva.ancla).toBe(true);
+    expect(esEntradaEnlazada(nueva)).toBe(true);
+  });
+
+  it("no se confunde con la entrada de un pasaje", () => {
+    const pasaje = subrayado("p");
+    const suya = prepararEntrada([pasaje, nueva], { pasaje, cuaderno: "capitulo", capitulo }, "x", datos);
+    expect(suya.id).not.toBe(nueva.id);
+    expect([esDeLugar(suya), pasajeDe(suya)]).toEqual([false, "p"]);
+    expect(entradasDeCapitulo([suya, nueva], "epubcfi(/6/4)")).toHaveLength(2);
   });
 });

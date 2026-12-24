@@ -24,7 +24,7 @@ test("en el PC no hay lápiz", async ({ page }) => {
   await seleccionar(page);
   await page.locator("#btn-nota-seleccion").click();
   await expect(globo(page)).toBeVisible();
-  await expect(page.locator(".btn-lapiz:visible, #btn-cuaderno-a-mano:visible")).toHaveCount(0);
+  await expect(page.locator(".btn-lapiz:visible, #btn-cuaderno-a-mano:visible, #btn-capitulo-a-mano:visible")).toHaveCount(0);
 });
 
 test.describe("en la tablet", () => {
@@ -67,7 +67,7 @@ test.describe("en la tablet", () => {
     await expect(page.locator("#btn-cajon-capitulo")).toBeEnabled();
     await cajon(page);
     await page.locator("#btn-cajon-capitulo").click();
-    await lapiz(page, "#hoja-capitulo").click();
+    await page.locator("#btn-capitulo-a-mano").click();
     await expect.poll(async () => (await simulada(page))?.pedidas.length).toBe(1);
     const [pedida] = (await simulada(page)).pedidas;
     expect(pedida.libro).toBe("Libro con portada");
@@ -108,7 +108,7 @@ test.describe("en la tablet", () => {
     await enLasNotas(page, s => { s.estado = "no-instalada"; });
     await cajon(page);
     await page.locator("#btn-cajon-capitulo").click();
-    await lapiz(page, "#hoja-capitulo").click();
+    await page.locator("#btn-capitulo-a-mano").click();
     await expect(page.locator("#aviso-escritas")).toContainText("hace falta la app Las notas");
     await page.locator("#btn-cerrar-capitulo").click();
     await expect(page.locator("#cajon-vacio")).toBeVisible();
@@ -121,7 +121,10 @@ test.describe("en la tablet", () => {
       await page.locator("#btn-cajon-capitulo").click();
     };
     await abrirCapitulo();
-    await lapiz(page, "#hoja-capitulo").click();
+    await page.locator("#editor-capitulo").fill("Lo tecleado");
+    await expect(page.locator("#btn-borrar-capitulo")).toBeVisible();
+    await expect(lapiz(page, "#hoja-capitulo")).toBeHidden(); // todavía no hay cuaderno que abrir
+    await page.locator("#btn-capitulo-a-mano").click();
     await expect.poll(async () => (await simulada(page))?.pedidas.length).toBe(1);
     await escribir(page);
     await volver(page);
@@ -131,12 +134,15 @@ test.describe("en la tablet", () => {
     await expect(page.locator("#texto-deshacer")).toHaveText("Nota borrada. La hoja sigue en Las notas");
 
     await abrirCapitulo();
-    await expect(page.locator("#hoja-capitulo .paginas-escritas img")).toHaveCount(0);
-    await lapiz(page, "#hoja-capitulo").click();
+    // Se borró lo tecleado. La hoja sigue donde estaba, y abrirla para mirar no empieza otra nota.
+    await expect(page.locator("#hoja-capitulo .paginas-escritas img")).toBeVisible();
+    await expect(lapiz(page, "#hoja-capitulo").first()).toHaveText("Abrir el cuaderno a mano");
+    await lapiz(page, "#hoja-capitulo").first().click();
     await expect.poll(async () => (await simulada(page)).pedidas.length).toBe(2);
     const [antes, ahora] = (await simulada(page)).pedidas;
     expect(ahora.cuadernoId).toBe(antes.cuadernoId);
     expect(ahora).toMatchObject({ tipo: "capitulo", yaVista: true });
+    expect(ahora).not.toHaveProperty("enlaceId");
     expect(ahora.nombre).toMatch(/^\d\d · Capítulo 1$/);
   });
 
@@ -149,9 +155,10 @@ test.describe("en la tablet", () => {
     await expect(page.locator(".entrada-cuaderno")).toHaveCount(0);
     await escribir(page);
     await volver(page);
-    const entrada = page.locator(".entrada-cuaderno");
+    const entrada = page.locator('.entrada-cuaderno[data-nota-id^="general-"]');
     await expect(entrada.locator(".paginas-escritas img")).toBeVisible();
-    await expect(page.locator("#btn-cuaderno-a-mano")).toBeHidden();
+    await expect(entrada.locator(".btn-lapiz")).toHaveText("Abrir el cuaderno a mano");
+    await expect(page.locator(".entrada-cuaderno")).toHaveCount(2); // la hoja entera y la nota que se empezó
     await page.screenshot({ path: "test-results/escrita-cuaderno.png" });
 
     await entrada.getByRole("button", { name: "Editar" }).click();

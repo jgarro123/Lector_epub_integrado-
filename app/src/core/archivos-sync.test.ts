@@ -7,7 +7,7 @@ import {
 import {
   descargasPendientes, leerCopia, planificarSincronizacion, type Copia, type EntradaSincronizacion,
 } from "./archivos-sync";
-import { prepararEntrada } from "./cuadernos";
+import { crearEntradaDeLugar, prepararEntrada } from "./cuadernos";
 import { PALETA_INICIAL } from "./paleta";
 
 const t1 = "2026-12-14T13:00:00.000Z";
@@ -319,10 +319,11 @@ describe("entradas de cuaderno con enlace", () => {
   }
 
   it("la versión instalada las acepta y esta conserva sus enlaces", () => {
-    const entradas = [enlazada("capitulo"), enlazada("libro")];
+    const deLugar = crearEntradaDeLugar({ ...origen, id: "lugar", lugar: { cfi: "epubcfi(/6/2)", fraccion: 0.1 }, capitulo: "I" });
+    const entradas = [enlazada("capitulo"), enlazada("libro"), deLugar];
     const { subidas } = ciclo("tablet", [], { notas: [nota, ...entradas] }, t1);
     const enDrive = JSON.parse(JSON.stringify(subidas[0].archivo.registros)) as Record<string, unknown>[];
-    expect(enDrive.filter(r => r.tipo === "nota_libro").map(valida092)).toEqual([true, true]);
+    expect(enDrive.filter(r => r.tipo === "nota_libro").map(valida092)).toEqual([true, true, true]);
     const pc = ciclo("pc", guardar([], subidas));
     for (const e of entradas) expect(pc.datos.notas).toContainEqual(e);
   });

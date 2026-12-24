@@ -673,6 +673,12 @@ export class Lector {
     if (ubicacion) this.eventos.alMoverse(ubicacion);
   }
 
+  /** La página por donde va la lectura. Si se está consultando otra, la que se dejó. */
+  lugarDeLectura(): { cfi: string; fraccion: number; capitulo?: string } | undefined {
+    const pagina = this.paginaActual();
+    return this.saltos.primera ?? (pagina ? { ...pagina.ancla, capitulo: pagina.capitulo } : undefined);
+  }
+
   /** Por dónde va la lectura, aunque se esté consultando otra página. */
   get fraccionDeLectura() {
     return this.saltos.primera?.fraccion ?? this.ultimaFraccion;

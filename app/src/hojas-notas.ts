@@ -2,7 +2,7 @@
 // Cada uno es una lista de entradas. El del capítulo tiene además, arriba, su texto libre.
 // Solo se edita una entrada a la vez: abrir otra termina la edición anterior.
 import { abrirHoja, cerrarHoja } from "./hojas";
-import { entradasDeCapitulo, esEntradaEnlazada } from "./core/cuadernos";
+import { entradasDeCapitulo, esDeLugar, esEntradaEnlazada, nombreDeLugar } from "./core/cuadernos";
 import { idNotaGeneral, nombreDeCapitulo } from "./core/escritas";
 import { crearEntradaCuaderno, crearNotaCapitulo, estaVacia, type Nota } from "./core/notas";
 import type { Escritas } from "./escritas";
@@ -17,6 +17,7 @@ type Capitulo = NonNullable<ReturnType<Lector["capituloActual"]>>;
 type EnOrden = (accion: () => Promise<void>) => Promise<void>;
 
 export const NOMBRE_CUADERNO = "Cuaderno del libro";
+const ABRIR = "Abrir el cuaderno a mano"; // para mirarlo o seguir en él: no empieza ninguna nota
 export const nombreDelCapitulo = (c: Capitulo) => nombreDeCapitulo(c.posicion, c.total, c.etiqueta);
 
 /**
@@ -37,6 +38,11 @@ export interface AccionesHojas {
   alBorrar(nota: Nota): void; // ofrece «Deshacer»
   /** Abre la hoja de una nota en Las notas. La nota se pide solo si de verdad se puede abrir. */
   escribir(nota: () => Promise<Nota>, nombre: string, cita?: string): Promise<unknown>;
+  /**
+   * Empieza una nota a mano en el cuaderno del libro, o en el de ese capítulo, con su etiqueta y su
+   * lugar. Devuelve false si esta versión de Las notas no sabe poner etiquetas.
+   */
+  escribirNueva(capitulo?: Capitulo): Promise<boolean>;
   /** Abre Las notas junto al enlace de una entrada. */
   escribirEntrada(entrada: Nota): Promise<unknown>;
   /** Va al pasaje de una entrada, por su id. */
@@ -66,31 +72,45 @@ export class HojasNotas {
   private entrada?: EdicionEntrada; // la entrada que se está editando, en cualquiera de los dos
   private cfiCapitulo?: string;
   private libroId = "";
-  private aMano = $("btn-cuaderno-a-mano");
+  private nuevaEnCuaderno = $("btn-cuaderno-a-mano");
+  private nuevaEnCapitulo = $("btn-capitulo-a-mano");
+  private capituloAbierto?: Capitulo;
   private hojaCapitulo: HojaEscrita;
   private hojaCuaderno: HojaEscrita;
-  private crearNotaCapitulo?: () => Promise<Nota>;
+  private notaParaAbrir?: () => Promise<Nota>;
   private nombreCapitulo = "";
 
   constructor(private dispositivo: Promise<string>, private escritas: Escritas, private acciones: AccionesHojas) {
     const { enOrden } = acciones;
+    const abrirCapitulo = async () => {
+      if (this.notaParaAbrir) await acciones.escribir(this.notaParaAbrir, this.nombreCapitulo);
+    };
     this.hojaCapitulo = new HojaEscrita(escritas, () => void enOrden(async () => {
       await this.guardar();
-      const crear = this.crearNotaCapitulo;
-      if (crear) await acciones.escribir(crear, this.nombreCapitulo);
+      await abrirCapitulo();
     }), id => acciones.seguir(id));
+    this.nuevaEnCapitulo.onclick = () => void enOrden(async () => {
+      if (!this.capituloAbierto) return;
+      await this.guardar();
+      if (!await acciones.escribirNueva(this.capituloAbierto)) await abrirCapitulo();
+    });
     $("escrita-capitulo").replaceWith(this.hojaCapitulo.caja);
-    const escribirCuaderno = () => void enOrden(async () => {
+    const abrirCuaderno = async () => {
       const { libroId } = this;
-      if (this.cuaderno.hidden) return;
-      await this.terminarEntrada();
       // Esta nota no se guarda todavía: aparecerá en el cuaderno cuando su hoja tenga algo escrito.
       const dispositivoId = await this.dispositivo;
       const general = async () => crearEntradaCuaderno({ id: idNotaGeneral(libroId), libroId, dispositivoId });
       await acciones.escribir(general, NOMBRE_CUADERNO);
+    };
+    const enCuaderno = (accion: () => Promise<void>) => void enOrden(async () => {
+      if (this.cuaderno.hidden) return;
+      await this.terminarEntrada();
+      await accion();
     });
-    this.hojaCuaderno = new HojaEscrita(escritas, escribirCuaderno, id => acciones.seguir(id));
-    this.aMano.onclick = escribirCuaderno;
+    this.hojaCuaderno = new HojaEscrita(escritas, () => enCuaderno(abrirCuaderno), id => acciones.seguir(id));
+    this.nuevaEnCuaderno.onclick = () => enCuaderno(async () => {
+      if (!await acciones.escribirNueva()) await abrirCuaderno();
+    });
     this.borrar.onclick = () => void enOrden(async () => {
       if (!this.texto?.nota || this.capitulo.hidden) return;
       // Las últimas letras pueden no estar guardadas todavía, y «Deshacer» debe devolverlas también.
@@ -110,16 +130,18 @@ export class HojasNotas {
   /** `elegida`: la nota del capítulo, si ya se tiene. `entradaId`: la entrada que se quiere ver. */
   async abrirCapitulo(libroId: string, actual: Capitulo, elegida?: Nota, entradaId?: string) {
     const existente = elegida ?? (await notasDe(libroId)).find((n) => n.tipo === "nota_capitulo" && n.ancla?.cfi === actual.cfi);
-    const entradas = entradasDeCapitulo(await listarNotasDeLibro(libroId), actual.cfi);
+    const entradas = entradasDeCapitulo(await listarNotasDeLibro(libroId), actual.cfi).filter(n => this.seVe(n));
     this.libroId = libroId;
+    this.capituloAbierto = actual;
+    this.nuevaEnCapitulo.hidden = !this.escritas.puedeEscribir;
     this.cfiCapitulo = actual.cfi;
     $("titulo-capitulo").textContent = actual.etiqueta;
     this.borrar.hidden = !existente;
     this.editorCapitulo.value = existente?.contenido ?? "";
     const texto: Edicion = { editor: this.editorCapitulo, nota: existente ? Promise.resolve(existente) : null };
     this.texto = texto;
-    // La primera letra y el lápiz crean la misma nota. Conservamos la promesa para que cerrar
-    // enseguida espere esa misma alta.
+    // La primera letra crea la nota. Conservamos la promesa para que cerrar enseguida espere esa
+    // misma alta.
     const ancla = { cfi: actual.cfi, fraccion: actual.fraccion, cita: "", prefijo: "", sufijo: "" };
     const crear = () => {
       this.borrar.hidden = false;
@@ -128,23 +150,26 @@ export class HojasNotas {
     this.editorCapitulo.oninput = () => {
       if (!texto.nota && this.editorCapitulo.value.trim()) void crear();
     };
-    this.crearNotaCapitulo = crear;
+    // Esta nota no se guarda: sirve para encontrar la hoja del capítulo, que puede tener tinta aunque
+    // nadie haya tecleado nada.
+    const enBlanco = crearNotaCapitulo({ libroId, dispositivoId: "", ancla, capitulo: actual.etiqueta });
+    // Abrir el cuaderno para mirarlo no crea nada si sus entradas ya lo representan. Se mira la lista
+    // en ese momento: la primera pudo llegar con la hoja abierta.
+    this.notaParaAbrir = async () => texto.nota ?? (this.listaCapitulo.childElementCount ? enBlanco : crear());
     this.nombreCapitulo = nombreDelCapitulo(actual);
-    // La hoja del capítulo puede tener tinta aunque nadie haya tecleado nada: basta una entrada
-    // escrita a mano. Esta nota no se guarda, solo sirve para encontrarla.
-    this.hojaCapitulo.mostrar(existente ?? crearNotaCapitulo({ libroId, dispositivoId: "", ancla, capitulo: actual.etiqueta }));
+    this.hojaCapitulo.mostrar(existente ?? enBlanco, "", ABRIR);
     this.listaCapitulo.replaceChildren(...entradas.map(n => this.crearFila(n)));
     abrirHoja(this.capitulo);
     if (!this.verEntrada(entradaId)) this.editorCapitulo.focus();
   }
 
   async abrirCuaderno(libroId: string, entradaId?: string) {
-    const entradas = await cuadernoDe(libroId);
+    const entradas = (await cuadernoDe(libroId)).filter(n => this.seVe(n));
     this.libroId = libroId;
+    this.nuevaEnCuaderno.hidden = !this.escritas.puedeEscribir;
     this.lista.replaceChildren();
     for (const nota of entradas) this.lista.append(this.crearFila(nota));
     $("cuaderno-vacio").hidden = entradas.length > 0;
-    this.ubicarLapiz();
     abrirHoja(this.cuaderno);
     this.lista.scrollTop = 0;
     if (!this.verEntrada(entradaId)) $("btn-nueva-entrada").focus();
@@ -173,9 +198,9 @@ export class HojasNotas {
     this.editarEntrada(fila, nota);
   }
 
-  // Un solo lápiz para el cuaderno: arriba mientras no haya hoja y, después, junto a ella.
-  private ubicarLapiz() {
-    this.aMano.hidden = !this.escritas.puedeEscribir || !!this.filaDe(idNotaGeneral(this.libroId));
+  /** Una nota que se empezó a mano y se quedó en blanco no ocupa sitio en el cuaderno. */
+  private seVe(nota: Nota) {
+    return !esDeLugar(nota) || !estaVacia(nota, this.escritas.conTinta(nota));
   }
 
   /** Llegó tinta nueva de Las notas: se dibuja en la ventana abierta sin tocar lo que se escribe. */
@@ -185,17 +210,19 @@ export class HojasNotas {
     if (!this.capitulo.hidden) {
       const ancla = { cfi: this.cfiCapitulo!, fraccion: 0, cita: "", prefijo: "", sufijo: "" };
       this.hojaCapitulo.mostrar(await this.texto?.nota ??
-        crearNotaCapitulo({ libroId: this.libroId, dispositivoId: "", ancla, capitulo: "" }));
+        crearNotaCapitulo({ libroId: this.libroId, dispositivoId: "", ancla, capitulo: "" }), "", ABRIR);
     }
-    // A una entrada puede haberle llegado su primera tinta: cambia lo que ofrece.
+    // A una entrada puede haberle llegado su primera tinta: cambia lo que ofrece, o aparece.
     for (const nota of notas) {
-      const fila = esEntradaEnlazada(nota) && !nota.borrado ? this.filaDe(nota.id) : undefined;
-      if (fila && this.entrada?.fila !== fila) fila.replaceWith(this.crearFila(nota));
+      if (!esEntradaEnlazada(nota) || nota.borrado) continue;
+      const fila = this.filaDe(nota.id);
+      if (!fila) { if (this.seVe(nota)) this.reponer(nota); }
+      else if (this.entrada?.fila !== fila) fila.replaceWith(this.crearFila(nota));
     }
     if (this.cuaderno.hidden) return;
     const general = notas.find(n => n.id === idNotaGeneral(this.libroId) && !n.borrado);
     if (!general) return;
-    if (this.filaDe(general.id)) this.hojaCuaderno.mostrar(general);
+    if (this.filaDe(general.id)) this.hojaCuaderno.mostrar(general, "", ABRIR);
     else this.reponer(general);
   }
 
@@ -217,14 +244,13 @@ export class HojasNotas {
       const siguiente = Array.from(this.lista.children)
         .find(li => (li.querySelector("time")?.dateTime ?? "") < nota.creadoEn);
       this.lista.insertBefore(fila, siguiente ?? null);
-      this.ubicarLapiz();
       $("cuaderno-vacio").hidden = true;
     } else if (nota.tipo === "nota_capitulo" && this.cfiAbierto === nota.ancla?.cfi && this.texto && !this.texto.nota) {
       // Sin esto, la hoja seguiría en blanco y lo que se escribiera crearía una segunda nota.
       this.texto.nota = Promise.resolve(nota);
       this.editorCapitulo.value = nota.contenido;
       this.borrar.hidden = false;
-      this.hojaCapitulo.mostrar(nota);
+      this.hojaCapitulo.mostrar(nota, "", ABRIR);
     }
   }
 
@@ -251,7 +277,7 @@ export class HojasNotas {
     fila.append(fecha, editar);
     if (esEntradaEnlazada(nota)) fila.append(this.enlaceAlPasaje(nota), ...this.lapizDeEntrada(nota));
     else if (this.escritas.conTinta(nota)) {
-      this.hojaCuaderno.mostrar(nota);
+      this.hojaCuaderno.mostrar(nota, "", ABRIR);
       fila.append(this.hojaCuaderno.caja);
     }
     fila.append(texto);
@@ -263,9 +289,9 @@ export class HojasNotas {
     const enlace = document.createElement("button");
     enlace.className = "enlace-pasaje";
     enlace.style.setProperty("--color-nota", this.acciones.colorDe(nota) ?? "transparent");
-    enlace.setAttribute("aria-label", "Ir al pasaje: " + (nota.ancla?.cita || "sin texto"));
     const cita = document.createElement("span");
-    cita.textContent = nota.ancla?.cita || "Ese lugar del libro";
+    cita.textContent = nota.ancla?.cita || nombreDeLugar(nota);
+    enlace.setAttribute("aria-label", "Ir a ese lugar del libro: " + cita.textContent);
     enlace.append(cita);
     enlace.onclick = () => this.acciones.seguir(nota.id);
     const caja = document.createElement("div");
@@ -388,7 +414,7 @@ export class HojasNotas {
     this.texto = undefined;
     this.cfiCapitulo = undefined;
     this.editorCapitulo.oninput = null;
-    this.crearNotaCapitulo = undefined;
+    this.capituloAbierto = this.notaParaAbrir = undefined;
     this.listaCapitulo.replaceChildren();
     this.hojaCapitulo.vaciar();
     this.hojaCuaderno.vaciar();
