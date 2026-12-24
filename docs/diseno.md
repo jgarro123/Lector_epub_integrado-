@@ -271,6 +271,7 @@ Ideas del usuario, prototipadas y registradas en la especificación (§2.2.1). S
 | **La regla del pie y la espina de pescado** (Fase 2) | `d-notas.html` | El pie del lector es una regla con marcas cada 10 %: notas como cuadritos encima y subrayados como rayitas finas debajo. Al tocarla se abre una hoja con el libro como espina, los capítulos como vértebras, «Estás aquí» y cada nota como una espina con su fichita |
 | **Hojear** | `h-hojear.html` | Alejar con dos dedos (o Ctrl + rueda) para recorrer el libro como una tira de páginas reducidas al 55 %. Los capítulos son pestañas que se quedan arriba; a la derecha, una regla del libro entero con capítulos, notas y «dónde estabas», que se arrastra. Tocar un párrafo ofrece «Leer desde aquí» o «Volver». Hojear no mueve la posición |
 | **El registro** | `e-historia.html` | La historia de lectura por años, como la tarjeta de préstamo de un libro de biblioteca. Cada año es una ficha de 12 meses; cada libro, un renglón con una franja de su color; las rayitas son notas; los terminados llevan sello. Con una miniatura «Tu año» en la biblioteca |
+| **La historia lectora** (propuesta, 2026-12-24) | `i-historia-espina.html` | Todos los libros en una sola espina, con el tiempo en lugar de las páginas: portadas encima, lo escrito debajo. Tocar una portada abre la espina de ese libro. Sustituiría a «El registro». Detalle en `docs/historia-lectora.md` |
 
 Las tres direcciones que se consideraron al principio siguen en `a-rubrica.html`, `b-lampara.html` y `c-ficha.html`.
 

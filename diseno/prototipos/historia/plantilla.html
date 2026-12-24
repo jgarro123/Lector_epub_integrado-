@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tu historia lectora · prototipo</title>
+<style>/*ESTILOS*/</style>
+<style>
+  html, body { height: auto; overflow: auto; }
+  html:has(dialog[open]) { overflow: hidden; }
+  body { display: block; }
+  .muestra { max-width: 980px; margin: 0 auto; padding: 20px 18px 60px; }
+  .muestra > p { font: 16px/1.5 var(--letra-pagina); max-width: 640px; margin: 10px 0 14px; }
+  .muestra .fila { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; }
+  .muestra .fila button { min-height: 40px; }
+  .muestra .fila [aria-pressed="true"] { background: var(--tinta); color: var(--papel); }
+  .muestra #pestanas { padding-left: 0; }
+  #estante-demo { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 18px; padding: 22px 0; }
+  #estante-demo button { padding: 0; border: 0; min-height: 0; aspect-ratio: 2/3; background: none; box-shadow: 0 4px 9px -5px rgb(0 0 0 / .6); text-transform: none; letter-spacing: 0; }
+  #estante-demo img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  #estante-demo .sin-portada { display: block; height: 100%; padding: 8px; background: var(--superficie); border: 1px solid var(--borde); border-top: 6px solid var(--c); font: 13px/1.2 var(--letra-pagina); text-align: left; white-space: normal; }
+  #aviso-demo { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 99; background: var(--tinta); color: var(--papel); padding: 9px 16px; font: 13px var(--letra-archivo); max-width: 90vw; }
+  #aviso-demo[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main class="muestra">
+  <p>Prototipo con libros, portadas y notas inventados. Elige una historia y toca la pestaña <b>Historia</b>. También puedes tocar un libro para ver su espina y subir desde ella.</p>
+  <div class="fila"><span id="casos" style="display:contents"></span><button id="cambiar-modo">Claro / oscuro</button></div>
+  <nav id="pestanas" role="tablist" aria-label="Biblioteca">
+    <button role="tab" aria-selected="true">Libros</button>
+    <button role="tab" aria-selected="false" disabled>Notas</button>
+    <button role="tab" aria-selected="false" id="pestana-historia">Historia</button>
+  </nav>
+  <div id="estante-demo"></div>
+</main>
+<dialog id="historia" aria-label="Tu historia lectora">
+  <div class="pantalla">
+    <div class="barra-espina">
+      <i class="titulo">Tu historia lectora</i>
+      <div class="interruptor" role="group" aria-label="Vista"><button class="volver-cajon">Libros</button><button class="activo" aria-current="true">Historia</button></div>
+    </div>
+    <div class="lienzo"></div>
+  </div>
+</dialog>
+<dialog id="espina" aria-label="Espina del libro">
+  <div class="pantalla">
+    <div class="barra-espina">
+      <i class="titulo"></i>
+      <div class="interruptor" role="group" aria-label="Vista"><button class="volver-cajon">Lista</button><button class="activo" aria-pressed="true">Espina</button></div>
+    </div>
+    <div class="lienzo"></div>
+  </div>
+  <div class="girar" hidden></div>
+</dialog>
+<div id="aviso-demo" role="status" hidden></div>
+<script>/*GUION*/</script>
+</body>
+</html>

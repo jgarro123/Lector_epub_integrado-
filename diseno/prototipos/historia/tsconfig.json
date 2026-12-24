@@ -1,0 +1,1 @@
+{ "extends": "../../../app/tsconfig.json", "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable"], "target": "ES2022", "typeRoots": ["../../../app/node_modules/@types"], "types": [] }, "include": ["*.ts", "../../../app/src/vite-env.d.ts", "../../../app/src/foliate.d.ts"] }
